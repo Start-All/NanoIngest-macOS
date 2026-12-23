@@ -52,7 +52,7 @@ struct TelegramClient {
               (200...299).contains(http.statusCode),
               decoded?.ok == true else {
             throw TelegramError.api(
-                decoded?.description ?? "Telegram 返回了无效响应"
+                decoded?.description ?? String(localized: "Telegram 返回了无效响应")
             )
         }
     }
@@ -67,13 +67,13 @@ enum TelegramError: LocalizedError {
     var errorDescription: String? {
         switch self {
         case .invalidToken:
-            return "Bot Token 格式不正确"
+            return String(localized: "Bot Token 格式不正确")
         case .missingChatID:
-            return "请填写 Telegram Chat ID 或 @频道用户名"
+            return String(localized: "请填写 Telegram Chat ID 或 @频道用户名")
         case .network:
-            return "无法连接 Telegram，请检查网络后重试"
+            return String(localized: "无法连接 Telegram，请检查网络后重试")
         case .api(let message):
-            return "Telegram 发送失败：\(message)"
+            return String(localized: "Telegram 发送失败：\(message)")
         }
     }
 }

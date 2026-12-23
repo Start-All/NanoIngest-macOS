@@ -30,17 +30,17 @@ final class AppModel: ObservableObject {
     }
     @Published private(set) var ledgerRecords: [ImportLedgerRecord] = []
     @Published private(set) var mountedVolumes: [VolumeDescriptor] = []
-    @Published private(set) var statusText = "等待设备"
-    @Published private(set) var detailText = "连接并在 Osmo Nano 上选择文件传输"
+    @Published private(set) var statusText = String(localized: "等待设备")
+    @Published private(set) var detailText = String(localized: "连接并在 Osmo Nano 上选择文件传输")
     @Published private(set) var progress: TransferProgress?
     @Published private(set) var isWorking = false
-    @Published private(set) var telegramStatusText = "尚未测试"
+    @Published private(set) var telegramStatusText = String(localized: "尚未测试")
     @Published private(set) var fullDiskAccess = PermissionCheck.checking()
     @Published private(set) var sourceAccess = PermissionCheck.checking()
     @Published private(set) var destinationAccess = PermissionCheck.checking()
     @Published private(set) var stagingAccess = PermissionCheck.checking()
     @Published private(set) var localNetworkAccess = PermissionCheck.notConfigured(
-        "未启用 NAS 自动发现"
+        String(localized: "未启用 NAS 自动发现")
     )
     @Published private(set) var notificationAccess = PermissionCheck.checking()
     @Published var showingPermissionSetup = false
@@ -133,7 +133,7 @@ final class AppModel: ObservableObject {
     }
 
     func refreshPermissionStatus(showGuideIfNeeded: Bool = false) {
-        fullDiskAccess = .checking("正在验证受保护目录读取能力…")
+        fullDiskAccess = .checking(String(localized: "正在验证受保护目录读取能力…"))
         let fullDiskResult = PermissionSupport.checkFullDiskAccess()
         fullDiskAccess = fullDiskResult
 
@@ -142,16 +142,16 @@ final class AppModel: ObservableObject {
             refreshFilePermissionStatus()
             startMonitoringIfNeeded()
             if !isWorking {
-                statusText = "等待设备"
-                detailText = "完全磁盘访问已就绪，等待 Nano 挂载事件"
+                statusText = String(localized: "等待设备")
+                detailText = String(localized: "完全磁盘访问已就绪，等待 Nano 挂载事件")
             }
         } else {
             stopMonitoring()
-            sourceAccess = .actionRequired("请先授予完全磁盘访问")
-            destinationAccess = .actionRequired("请先授予完全磁盘访问")
-            stagingAccess = .actionRequired("请先授予完全磁盘访问")
-            statusText = "需要完全磁盘访问"
-            detailText = "自动导入已暂停；授权后返回应用并重新检查"
+            sourceAccess = .actionRequired(String(localized: "请先授予完全磁盘访问"))
+            destinationAccess = .actionRequired(String(localized: "请先授予完全磁盘访问"))
+            stagingAccess = .actionRequired(String(localized: "请先授予完全磁盘访问"))
+            statusText = String(localized: "需要完全磁盘访问")
+            detailText = String(localized: "自动导入已暂停；授权后返回应用并重新检查")
             if showGuideIfNeeded {
                 showingPermissionSetup = true
             }
@@ -190,18 +190,18 @@ final class AppModel: ObservableObject {
     func scanNow() {
         guard hasRequiredFullDiskAccess, monitoringStarted else {
             showingPermissionSetup = true
-            statusText = "需要完全磁盘访问"
-            detailText = "授权通过前不会扫描或处理任何设备"
+            statusText = String(localized: "需要完全磁盘访问")
+            detailText = String(localized: "授权通过前不会扫描或处理任何设备")
             return
         }
-        statusText = "检查已挂载设备"
-        detailText = "这是一次手动触发的扫描，不会启动定时轮询"
+        statusText = String(localized: "检查已挂载设备")
+        detailText = String(localized: "这是一次手动触发的扫描，不会启动定时轮询")
         volumeMonitor.scanMountedVolumes(force: true)
     }
 
     func addProfile() {
         var profile = IngestProfile()
-        profile.name = "新导入规则"
+        profile.name = String(localized: "新导入规则")
         profile.source.volumeName = ""
         configuration.profiles.append(profile)
     }
@@ -211,7 +211,7 @@ final class AppModel: ObservableObject {
             return
         }
         copy.id = UUID()
-        copy.name += " 副本"
+        copy.name += String(localized: " 副本")
         configuration.profiles.append(copy)
     }
 
@@ -223,7 +223,7 @@ final class AppModel: ObservableObject {
     }
 
     func chooseDestination(for profileID: UUID) {
-        chooseFolder(title: "选择传输目标文件夹") { [weak self] reference in
+        chooseFolder(title: String(localized: "选择传输目标文件夹")) { [weak self] reference in
             guard let self else { return }
             self.updateProfile(profileID) { $0.destination = reference }
             self.testDestination(for: profileID)
@@ -231,7 +231,7 @@ final class AppModel: ObservableObject {
     }
 
     func chooseStagingFolder() {
-        chooseFolder(title: "选择本地待传文件夹") { [weak self] reference in
+        chooseFolder(title: String(localized: "选择本地待传文件夹")) { [weak self] reference in
             guard let self else { return }
             self.configuration.stagingFolder = reference
             self.testStagingFolder()
@@ -239,7 +239,7 @@ final class AppModel: ObservableObject {
     }
 
     func pairSource(for profileID: UUID) {
-        chooseFolder(title: "选择 Nano 的 DCIM 文件夹") { [weak self] reference in
+        chooseFolder(title: String(localized: "选择 Nano 的 DCIM 文件夹")) { [weak self] reference in
             guard let self, let url = try? reference.resolvedURL() else { return }
             let values = try? url.resourceValues(forKeys: [
                 .volumeNameKey,
@@ -273,7 +273,7 @@ final class AppModel: ObservableObject {
             relativeFolders: profile.source.relativeFolders
         )
         if sourceAccess.state == .granted {
-            statusText = "Nano 读取测试成功"
+            statusText = String(localized: "Nano 读取测试成功")
             detailText = sourceAccess.detail
         } else {
             presentedError = sourceAccess.detail
@@ -290,9 +290,9 @@ final class AppModel: ObservableObject {
                 profile.destination,
                 createIfMissing: false
             )
-            destinationAccess = .granted("NAS 目标已通过实际写入和删除测试")
-            statusText = "目标测试成功"
-            detailText = "NanoIngest 可以写入 \(url.path)"
+            destinationAccess = .granted(String(localized: "NAS 目标已通过实际写入和删除测试"))
+            statusText = String(localized: "目标测试成功")
+            detailText = String(localized: "NanoIngest 可以写入 \(url.path)")
         } catch {
             destinationAccess = .actionRequired(error.localizedDescription)
             presentedError = error.localizedDescription
@@ -306,9 +306,9 @@ final class AppModel: ObservableObject {
                 configuration.stagingFolder,
                 createIfMissing: true
             )
-            stagingAccess = .granted("本地待传目录已通过实际写入和删除测试")
-            statusText = "待传目录测试成功"
-            detailText = "NanoIngest 可以写入 \(url.path)"
+            stagingAccess = .granted(String(localized: "本地待传目录已通过实际写入和删除测试"))
+            statusText = String(localized: "待传目录测试成功")
+            detailText = String(localized: "NanoIngest 可以写入 \(url.path)")
         } catch {
             stagingAccess = .actionRequired(error.localizedDescription)
             presentedError = error.localizedDescription
@@ -317,12 +317,12 @@ final class AppModel: ObservableObject {
 
     func connectSMB() {
         guard let url = normalizedSMBURL() else {
-            presentedError = "请先填写有效的 SMB 地址，例如 smb://nas.example/Media"
+            presentedError = String(localized: "请先填写有效的 SMB 地址，例如 smb://nas.example/Media")
             return
         }
         guard !isConfiguredNASConnected(to: url) else {
-            statusText = "NAS 已连接"
-            detailText = "目标网络卷当前可用，不需要重新连接 SMB"
+            statusText = String(localized: "NAS 已连接")
+            detailText = String(localized: "目标网络卷当前可用，不需要重新连接 SMB")
             return
         }
         requestSMBConnection(url)
@@ -338,14 +338,14 @@ final class AppModel: ObservableObject {
             configuration.launchAtLogin = enabled
         } catch {
             configuration.launchAtLogin = SMAppService.mainApp.status == .enabled
-            presentedError = "无法修改登录项：\(error.localizedDescription)"
+            presentedError = String(localized: "无法修改登录项：\(error.localizedDescription)")
         }
     }
 
     func setNotificationsEnabled(_ enabled: Bool) {
         configuration.notificationsEnabled = enabled
         if enabled {
-            notificationAccess = .checking("正在请求 macOS 通知权限…")
+            notificationAccess = .checking(String(localized: "正在请求 macOS 通知权限…"))
             requestNotificationPermission()
         } else {
             refreshNotificationPermission()
@@ -354,7 +354,7 @@ final class AppModel: ObservableObject {
 
     func requestNotificationAccess() {
         configuration.notificationsEnabled = true
-        notificationAccess = .checking("正在请求 macOS 通知权限…")
+        notificationAccess = .checking(String(localized: "正在请求 macOS 通知权限…"))
         requestNotificationPermission()
     }
 
@@ -364,11 +364,11 @@ final class AppModel: ObservableObject {
 
     func clearTelegramToken() {
         configuration.telegram.botToken = ""
-        telegramStatusText = "Bot Token 已从应用配置中移除"
+        telegramStatusText = String(localized: "Bot Token 已从应用配置中移除")
     }
 
     func testTelegram() {
-        telegramStatusText = "正在发送测试消息…"
+        telegramStatusText = String(localized: "正在发送测试消息…")
         let token = configuration.telegram.botToken
         let chatID = configuration.telegram.chatID
         Task {
@@ -379,14 +379,14 @@ final class AppModel: ObservableObject {
                 try await TelegramClient.sendMessage(
                     token: token,
                     chatID: chatID,
-                    text: """
+                    text: String(localized: """
                     ✅ NanoIngest Telegram 通知测试成功
-                    Mac mini 已可以通过此机器人发送导入状态。
+                    这台 Mac 已可以通过此机器人发送导入状态。
                     时间：\(formatter.string(from: Date()))
-                    """
+                    """)
                 )
                 await MainActor.run {
-                    self.telegramStatusText = "测试消息发送成功"
+                    self.telegramStatusText = String(localized: "测试消息发送成功")
                 }
             } catch {
                 await MainActor.run {
@@ -405,8 +405,8 @@ final class AppModel: ObservableObject {
                     recordIDs: recordIDs
                 )
                 ledgerRecords = await database.ledgerSnapshot()
-                statusText = "已请求重新传输"
-                detailText = "\(count) 个文件将在对应 Nano 下次连接时原子覆盖原目标"
+                statusText = String(localized: "已请求重新传输")
+                detailText = String(localized: "\(count) 个文件将在对应 Nano 下次连接时原子覆盖原目标")
             } catch {
                 presentedError = error.localizedDescription
             }
@@ -421,8 +421,8 @@ final class AppModel: ObservableObject {
                     recordIDs: recordIDs
                 )
                 ledgerRecords = await database.ledgerSnapshot()
-                statusText = "已取消重新传输"
-                detailText = "\(count) 条账本记录已恢复正常去重"
+                statusText = String(localized: "已取消重新传输")
+                detailText = String(localized: "\(count) 条账本记录已恢复正常去重")
             } catch {
                 presentedError = error.localizedDescription
             }
@@ -437,8 +437,8 @@ final class AppModel: ObservableObject {
                     recordIDs: recordIDs
                 )
                 ledgerRecords = await database.ledgerSnapshot()
-                statusText = "已修改导入账本"
-                detailText = "移除了 \(count) 条记录；没有删除任何素材文件"
+                statusText = String(localized: "已修改导入账本")
+                detailText = String(localized: "移除了 \(count) 条记录；没有删除任何素材文件")
             } catch {
                 presentedError = error.localizedDescription
             }
@@ -452,7 +452,7 @@ final class AppModel: ObservableObject {
 
     func resetToInitialState() {
         guard !isWorking else {
-            presentedError = "传输进行中，完成后才能重置 NanoIngest"
+            presentedError = String(localized: "传输进行中，完成后才能重置 NanoIngest")
             return
         }
 
@@ -461,7 +461,7 @@ final class AppModel: ObservableObject {
                 try SMAppService.mainApp.unregister()
             }
         } catch {
-            presentedError = "无法关闭登录项，重置已取消：\(error.localizedDescription)"
+            presentedError = String(localized: "无法关闭登录项，重置已取消：\(error.localizedDescription)")
             return
         }
 
@@ -482,13 +482,13 @@ final class AppModel: ObservableObject {
                 mountedVolumes = []
                 telegramNotifiedMountPaths.removeAll()
                 progress = nil
-                telegramStatusText = "尚未测试"
-                statusText = "NanoIngest 已重置"
-                detailText = "设置和导入账本已清空，所有素材文件均已保留"
+                telegramStatusText = String(localized: "尚未测试")
+                statusText = String(localized: "NanoIngest 已重置")
+                detailText = String(localized: "设置和导入账本已清空，所有素材文件均已保留")
                 presentedError = nil
                 refreshPermissionStatus()
             } catch {
-                presentedError = "无法重置 NanoIngest：\(error.localizedDescription)"
+                presentedError = String(localized: "无法重置 NanoIngest：\(error.localizedDescription)")
                 refreshPermissionStatus()
             }
         }
@@ -504,7 +504,8 @@ final class AppModel: ObservableObject {
 
     func exportConfiguration() {
         let panel = NSSavePanel()
-        panel.title = "导出 NanoIngest 设置"
+        panel.title = String(localized: "导出 NanoIngest 设置")
+        panel.message = String(localized: "导出文件可能含有明文 Telegram 令牌、聊天 ID、文件夹路径和访问书签。请仅在可信的位置保存，切勿上传到公开问题或代码仓库。")
         panel.nameFieldStringValue = "NanoIngest-configuration.json"
         panel.allowedContentTypes = [.json]
         guard panel.runModal() == .OK, let url = panel.url else { return }
@@ -514,14 +515,14 @@ final class AppModel: ObservableObject {
             encoder.outputFormatting = [.prettyPrinted, .sortedKeys]
             try encoder.encode(configuration).write(to: url, options: .atomic)
         } catch {
-            presentedError = "无法导出设置：\(error.localizedDescription)"
+            presentedError = String(localized: "无法导出设置：\(error.localizedDescription)")
         }
     }
 
     func importConfiguration() {
         let panel = NSOpenPanel()
-        panel.title = "导入 NanoIngest 设置"
-        panel.prompt = "导入"
+        panel.title = String(localized: "导入 NanoIngest 设置")
+        panel.prompt = String(localized: "导入")
         panel.canChooseFiles = true
         panel.canChooseDirectories = false
         panel.allowsMultipleSelection = false
@@ -535,10 +536,10 @@ final class AppModel: ObservableObject {
                 from: data
             )
             configuration = imported
-            statusText = "设置已导入"
-            detailText = "请检查文件夹权限和卷匹配信息"
+            statusText = String(localized: "设置已导入")
+            detailText = String(localized: "请检查文件夹权限和卷匹配信息")
         } catch {
-            presentedError = "无法导入设置：\(error.localizedDescription)"
+            presentedError = String(localized: "无法导入设置：\(error.localizedDescription)")
         }
     }
 
@@ -564,7 +565,7 @@ final class AppModel: ObservableObject {
                isConfiguredNASConnected(to: smbURL) {
                 lastSMBConnectAttempt = .distantPast
             }
-            statusText = "检测到网络卷"
+            statusText = String(localized: "检测到网络卷")
             detailText = descriptor.mountURL.path
             flushStaging()
             return
@@ -574,9 +575,9 @@ final class AppModel: ObservableObject {
             profileLikelyMatches($0, descriptor)
         }
         guard !matchingProfiles.isEmpty else {
-            statusText = "检测到设备，但未匹配导入规则"
+            statusText = String(localized: "检测到设备，但未匹配导入规则")
             detailText =
-                "\(descriptor.volumeName)（UUID：\(descriptor.volumeUUID.isEmpty ? "不可用" : descriptor.volumeUUID)）；请检查规则中的卷名和 UUID"
+                String(localized: "\(descriptor.volumeName)（UUID：\(descriptor.volumeUUID.isEmpty ? String(localized: "不可用") : descriptor.volumeUUID)）；请检查规则中的卷名和 UUID")
             flushStaging()
             return
         }
@@ -589,8 +590,8 @@ final class AppModel: ObservableObject {
             connectSMBIfNeeded()
         }
         beginJob()
-        statusText = "正在检查 \(descriptor.volumeName)"
-        detailText = "确认是否存在需要传输的新素材"
+        statusText = String(localized: "正在检查 \(descriptor.volumeName)")
+        detailText = String(localized: "确认是否存在需要传输的新素材")
         let snapshot = configuration
         Task {
             let exactMatchingProfileIDs = await transferEngine
@@ -602,11 +603,11 @@ final class AppModel: ObservableObject {
                 descriptor,
                 configuration: snapshot,
                 progress: progressHandler(),
-                onTransferStarted: { [weak self] context in
+                onTransferStarted: { [weak self = self] context in
                     Task { @MainActor [weak self] in
                         guard let self else { return }
-                        self.statusText = "开始传输 \(context.filename)"
-                        self.detailText = "已确认新素材，正在执行传输任务"
+                        self.statusText = String(localized: "开始传输 \(context.filename)")
+                        self.detailText = String(localized: "已确认新素材，正在执行传输任务")
                         self.sendTelegramStartNotification(context: context)
                     }
                 }
@@ -614,7 +615,7 @@ final class AppModel: ObservableObject {
             let flushed = await transferEngine.flushStaging(
                 configuration: snapshot,
                 progress: progressHandler(),
-                onTransferStarted: { [weak self] context in
+                onTransferStarted: { [weak self = self] context in
                     Task { @MainActor [weak self] in
                         self?.sendTelegramStagingFlushStartNotification(
                             context: context
@@ -653,7 +654,7 @@ final class AppModel: ObservableObject {
             let events = await transferEngine.flushStaging(
                 configuration: snapshot,
                 progress: progressHandler(),
-                onTransferStarted: { [weak self] context in
+                onTransferStarted: { [weak self = self] context in
                     Task { @MainActor [weak self] in
                         self?.sendTelegramStagingFlushStartNotification(
                             context: context
@@ -674,7 +675,7 @@ final class AppModel: ObservableObject {
         { [weak self] progress in
             Task { @MainActor [weak self] in
                 self?.progress = progress
-                self?.statusText = "正在传输 \(progress.filename)"
+                self?.statusText = String(localized: "正在传输 \(progress.filename)")
                 let formatter = ByteCountFormatter()
                 formatter.countStyle = .file
                 self?.detailText = "\(formatter.string(fromByteCount: progress.completedBytes)) / \(formatter.string(fromByteCount: progress.totalBytes))"
@@ -701,23 +702,23 @@ final class AppModel: ObservableObject {
             if failures.isEmpty {
                 let imported = events.filter { $0.status == .imported }.count
                 let staged = events.filter { $0.status == .staged }.count
-                statusText = "处理完成"
-                detailText = "已导入 \(imported) 个，待传 \(staged) 个"
+                statusText = String(localized: "处理完成")
+                detailText = String(localized: "已导入 \(imported) 个，待传 \(staged) 个")
                 sendNotification(
-                    title: "NanoIngest 处理完成",
+                    title: String(localized: "NanoIngest 处理完成"),
                     body: detailText
                 )
             } else {
-                statusText = "处理完成，但有错误"
-                detailText = failures.first?.message ?? "请检查导入账本和当前配置"
+                statusText = String(localized: "处理完成，但有错误")
+                detailText = failures.first?.message ?? String(localized: "请检查导入账本和当前配置")
                 sendNotification(
-                    title: "NanoIngest 需要注意",
+                    title: String(localized: "NanoIngest 需要注意"),
                     body: detailText
                 )
             }
         } else if !isWorking {
-            statusText = "等待设备"
-            detailText = "没有发现需要处理的新素材"
+            statusText = String(localized: "等待设备")
+            detailText = String(localized: "没有发现需要处理的新素材")
         }
         sendTelegramIngestNotifications(events: ingestEvents)
         sendTelegramStagingFlushResultNotification(events: flushEvents)
@@ -755,7 +756,7 @@ final class AppModel: ObservableObject {
 
         ejectDevice(
             descriptor,
-            telegramReason: "传输已完成"
+            telegramReason: String(localized: "传输已完成")
         )
     }
 
@@ -775,8 +776,8 @@ final class AppModel: ObservableObject {
         let profileIDs = Set(matchingProfiles.map(\.id))
         cancelPendingNoMediaEject(for: standardized)
 
-        statusText = "没有需要传输的媒体"
-        detailText = "将在 10 秒后安全弹出 \(descriptor.volumeName)"
+        statusText = String(localized: "没有需要传输的媒体")
+        detailText = String(localized: "将在 10 秒后安全弹出 \(descriptor.volumeName)")
 
         let token = UUID()
         let task = Task { @MainActor [weak self] in
@@ -816,7 +817,7 @@ final class AppModel: ObservableObject {
             }
             self.ejectDevice(
                 descriptor,
-                telegramReason: "没有需要传输的媒体"
+                telegramReason: String(localized: "没有需要传输的媒体")
             )
         }
         pendingNoMediaEjects[mountPath] = (token, task)
@@ -829,9 +830,9 @@ final class AppModel: ObservableObject {
         volumeMonitor.eject(descriptor.mountURL) { [weak self] error in
             Task { @MainActor [weak self] in
                 if let error {
-                    self?.presentedError = "自动弹出失败：\(error)"
+                    self?.presentedError = String(localized: "自动弹出失败：\(error)")
                 } else {
-                    self?.statusText = "设备已安全弹出"
+                    self?.statusText = String(localized: "设备已安全弹出")
                     self?.detailText = descriptor.volumeName
                     self?.sendTelegramSafeEjectNotification(
                         descriptor: descriptor,
@@ -872,9 +873,9 @@ final class AppModel: ObservableObject {
     }
 
     private func bonjourServiceAppeared(_ serviceName: String) {
-        localNetworkAccess = .granted("Bonjour 已发现本地网络中的 SMB 服务")
-        statusText = "检测到 \(serviceName)"
-        detailText = "SMB 服务已出现，正在处理待传任务"
+        localNetworkAccess = .granted(String(localized: "Bonjour 已发现本地网络中的 SMB 服务"))
+        statusText = String(localized: "检测到 \(serviceName)")
+        detailText = String(localized: "SMB 服务已出现，正在处理待传任务")
         if configuration.autoConnectSMB {
             connectSMBIfNeeded()
         }
@@ -885,17 +886,17 @@ final class AppModel: ObservableObject {
         switch state {
         case .idle:
             localNetworkAccess = configuration.autoConnectSMB
-                ? .checking("等待启动 Bonjour")
-                : .notConfigured("未启用 NAS 自动发现")
+                ? .checking(String(localized: "等待启动 Bonjour"))
+                : .notConfigured(String(localized: "未启用 NAS 自动发现"))
         case .ready:
-            localNetworkAccess = .granted("本地网络权限可用，Bonjour 正在监听")
+            localNetworkAccess = .granted(String(localized: "本地网络权限可用，Bonjour 正在监听"))
         case .waiting(let message):
             localNetworkAccess = .actionRequired(
-                "Bonjour 正在等待：\(message)。请检查本地网络权限"
+                String(localized: "Bonjour 正在等待：\(message)。请检查本地网络权限")
             )
         case .failed(let message):
             localNetworkAccess = .actionRequired(
-                "Bonjour 无法启动：\(message)"
+                String(localized: "Bonjour 无法启动：\(message)")
             )
         }
     }
@@ -913,7 +914,7 @@ final class AppModel: ObservableObject {
     private func requestSMBConnection(_ url: URL) {
         lastSMBConnectAttempt = Date()
         NSWorkspace.shared.open(url)
-        statusText = "正在请求连接 NAS"
+        statusText = String(localized: "正在请求连接 NAS")
         detailText = url.absoluteString
     }
 
@@ -1011,13 +1012,13 @@ final class AppModel: ObservableObject {
                     relativeFolders: $0.source.relativeFolders
                 )
             },
-            empty: .notConfigured("没有启用的导入规则")
+            empty: .notConfigured(String(localized: "没有启用的导入规则"))
         )
         destinationAccess = PermissionSupport.aggregate(
             enabledProfiles.map {
                 PermissionSupport.checkDestination($0.destination)
             },
-            empty: .notConfigured("没有启用的导入规则")
+            empty: .notConfigured(String(localized: "没有启用的导入规则"))
         )
         stagingAccess = PermissionSupport.checkStaging(
             configuration.stagingFolder
@@ -1086,7 +1087,7 @@ final class AppModel: ObservableObject {
         guard hasStarted, monitoringStarted, hasRequiredFullDiskAccess else {
             bonjourMonitor.stop()
             if !configuration.autoConnectSMB {
-                localNetworkAccess = .notConfigured("未启用 NAS 自动发现")
+                localNetworkAccess = .notConfigured(String(localized: "未启用 NAS 自动发现"))
             }
             return
         }
@@ -1095,14 +1096,14 @@ final class AppModel: ObservableObject {
                 serviceName: configuration.bonjourServiceName
             )
             if didStart {
-                localNetworkAccess = .checking("正在启动 Bonjour…")
+                localNetworkAccess = .checking(String(localized: "正在启动 Bonjour…"))
             }
             bonjourMonitor.update(
                 serviceName: configuration.bonjourServiceName
             )
         } else {
             bonjourMonitor.stop()
-            localNetworkAccess = .notConfigured("未启用 NAS 自动发现")
+            localNetworkAccess = .notConfigured(String(localized: "未启用 NAS 自动发现"))
         }
     }
 
@@ -1114,8 +1115,8 @@ final class AppModel: ObservableObject {
     private func requireFullDiskAccess() -> Bool {
         guard hasRequiredFullDiskAccess else {
             showingPermissionSetup = true
-            statusText = "需要完全磁盘访问"
-            detailText = "完成系统授权并重新检查后才能执行此操作"
+            statusText = String(localized: "需要完全磁盘访问")
+            detailText = String(localized: "完成系统授权并重新检查后才能执行此操作")
             return false
         }
         return true
@@ -1139,7 +1140,7 @@ final class AppModel: ObservableObject {
     ) {
         let panel = NSOpenPanel()
         panel.title = title
-        panel.prompt = "选择"
+        panel.prompt = String(localized: "选择")
         panel.canChooseFiles = false
         panel.canChooseDirectories = true
         panel.allowsMultipleSelection = false
@@ -1149,7 +1150,7 @@ final class AppModel: ObservableObject {
         do {
             completion(try FolderReference.make(from: url))
         } catch {
-            presentedError = "无法保存文件夹权限：\(error.localizedDescription)"
+            presentedError = String(localized: "无法保存文件夹权限：\(error.localizedDescription)")
         }
     }
 
@@ -1161,8 +1162,8 @@ final class AppModel: ObservableObject {
             do {
                 try Self.saveConfiguration(snapshot, to: url)
             } catch {
-                Task { @MainActor [weak self] in
-                    self?.presentedError = "无法保存设置：\(error.localizedDescription)"
+                Task { @MainActor [weak self = self] in
+                    self?.presentedError = String(localized: "无法保存设置：\(error.localizedDescription)")
                 }
             }
         }
@@ -1243,11 +1244,11 @@ final class AppModel: ObservableObject {
                     self?.presentedError = error.localizedDescription
                 } else if granted {
                     self?.notificationAccess = .granted(
-                        "macOS 通知已允许"
+                        String(localized: "macOS 通知已允许")
                     )
                 } else {
                     self?.notificationAccess = .actionRequired(
-                        "macOS 通知已被拒绝；可在系统设置中重新允许"
+                        String(localized: "macOS 通知已被拒绝；可在系统设置中重新允许")
                     )
                 }
             }
@@ -1260,17 +1261,17 @@ final class AppModel: ObservableObject {
                 .notificationSettings()
             switch settings.authorizationStatus {
             case .authorized, .provisional, .ephemeral:
-                notificationAccess = .granted("macOS 通知已允许")
+                notificationAccess = .granted(String(localized: "macOS 通知已允许"))
             case .denied:
                 notificationAccess = .actionRequired(
-                    "macOS 通知已被拒绝；请在系统设置中重新允许"
+                    String(localized: "macOS 通知已被拒绝；请在系统设置中重新允许")
                 )
             case .notDetermined:
                 notificationAccess = configuration.notificationsEnabled
-                    ? .actionRequired("尚未请求通知权限；请关闭后重新开启通知开关")
-                    : .notConfigured("未启用 macOS 通知")
+                    ? .actionRequired(String(localized: "尚未请求通知权限；请关闭后重新开启通知开关"))
+                    : .notConfigured(String(localized: "未启用 macOS 通知"))
             @unknown default:
-                notificationAccess = .actionRequired("无法识别当前通知权限状态")
+                notificationAccess = .actionRequired(String(localized: "无法识别当前通知权限状态"))
             }
         }
     }
@@ -1300,17 +1301,17 @@ final class AppModel: ObservableObject {
 
         let matchingProfileSummary = uniqueSummary(
             matchingProfiles.map(\.name),
-            fallback: "导入规则"
+            fallback: String(localized: "导入规则")
         )
         let lines = [
-            "🔌 NanoIngest 设备已连接",
-            "设备：\(descriptor.volumeName)",
-            "匹配规则：\(matchingProfileSummary)",
-            "时间：\(telegramTimestamp())"
+            String(localized: "🔌 NanoIngest 设备已连接"),
+            String(localized: "设备：\(descriptor.volumeName)"),
+            String(localized: "匹配规则：\(matchingProfileSummary)"),
+            String(localized: "时间：\(telegramTimestamp())")
         ]
         sendTelegram(
             text: lines.joined(separator: "\n"),
-            successStatus: "设备连接通知发送成功"
+            successStatus: String(localized: "设备连接通知发送成功")
         )
     }
 
@@ -1322,14 +1323,14 @@ final class AppModel: ObservableObject {
         guard settings.enabled, settings.notifyOnSafeEject else { return }
 
         let lines = [
-            "⏏️ NanoIngest 设备已安全弹出",
-            "设备：\(descriptor.volumeName)",
-            "原因：\(reason)",
-            "时间：\(telegramTimestamp())"
+            String(localized: "⏏️ NanoIngest 设备已安全弹出"),
+            String(localized: "设备：\(descriptor.volumeName)"),
+            String(localized: "原因：\(reason)"),
+            String(localized: "时间：\(telegramTimestamp())")
         ]
         sendTelegram(
             text: lines.joined(separator: "\n"),
-            successStatus: "设备安全弹出通知发送成功"
+            successStatus: String(localized: "设备安全弹出通知发送成功")
         )
     }
 
@@ -1340,26 +1341,26 @@ final class AppModel: ObservableObject {
         guard settings.enabled, settings.notifyOnStart else { return }
 
         let task = context.isRequestedRetry
-            ? "重新传输账本中指定的素材"
-            : "导入新素材"
+            ? String(localized: "重新传输账本中指定的素材")
+            : String(localized: "导入新素材")
         let deviceName = compactTelegramField(
             context.sourceDeviceName,
-            fallback: "未知设备"
+            fallback: String(localized: "未知设备")
         )
         let profileName = compactTelegramField(
             context.profileName,
-            fallback: "导入规则"
+            fallback: String(localized: "导入规则")
         )
         let lines = [
-            "📥 NanoIngest 开始传输",
-            "设备：\(deviceName)",
-            "规则：\(profileName)",
-            "任务：\(task)",
-            "时间：\(telegramTimestamp())"
+            String(localized: "📥 NanoIngest 开始传输"),
+            String(localized: "设备：\(deviceName)"),
+            String(localized: "规则：\(profileName)"),
+            String(localized: "任务：\(task)"),
+            String(localized: "时间：\(telegramTimestamp())")
         ]
         sendTelegram(
             text: lines.joined(separator: "\n"),
-            successStatus: "开始传输通知发送成功"
+            successStatus: String(localized: "开始传输通知发送成功")
         )
     }
 
@@ -1376,69 +1377,69 @@ final class AppModel: ObservableObject {
 
         if settings.notifyOnSuccess, !imported.isEmpty || !skipped.isEmpty {
             var lines = [
-                "✅ NanoIngest 传输完成",
-                "设备：\(deviceSummary(events))",
-                "规则：\(profileSummary(events))",
+                String(localized: "✅ NanoIngest 传输完成"),
+                String(localized: "设备：\(deviceSummary(events))"),
+                String(localized: "规则：\(profileSummary(events))"),
                 "",
-                "媒体日期："
+                String(localized: "媒体日期：")
             ]
             let dateLines = mediaDateLines(events: imported)
-            lines.append(contentsOf: dateLines.isEmpty ? ["无新上传"] : dateLines)
+            lines.append(contentsOf: dateLines.isEmpty ? [String(localized: "无新上传")] : dateLines)
             lines.append(contentsOf: [
                 "",
-                "已上传：\(imported.count)",
-                "已跳过：\(skipped.count)",
-                "时间：\(telegramTimestamp())"
+                String(localized: "已上传：\(imported.count)"),
+                String(localized: "已跳过：\(skipped.count)"),
+                String(localized: "时间：\(telegramTimestamp())")
             ])
             sendTelegram(
                 text: lines.joined(separator: "\n"),
-                successStatus: "传输完成通知发送成功"
+                successStatus: String(localized: "传输完成通知发送成功")
             )
         }
 
         if settings.notifyOnStaged, !staged.isEmpty {
             var lines = [
-                "📦 NanoIngest 素材已进入待传区",
-                "设备：\(deviceSummary(staged))",
-                "规则：\(profileSummary(staged))",
+                String(localized: "📦 NanoIngest 素材已进入待传区"),
+                String(localized: "设备：\(deviceSummary(staged))"),
+                String(localized: "规则：\(profileSummary(staged))"),
                 "",
-                "原因："
+                String(localized: "原因：")
             ]
             lines.append(contentsOf: stagingReasonLines(events: staged))
             lines.append(contentsOf: [
                 "",
-                "本次新增待传：\(staged.count)",
-                "时间：\(telegramTimestamp())"
+                String(localized: "本次新增待传：\(staged.count)"),
+                String(localized: "时间：\(telegramTimestamp())")
             ])
             sendTelegram(
                 text: lines.joined(separator: "\n"),
-                successStatus: "待传区通知发送成功"
+                successStatus: String(localized: "待传区通知发送成功")
             )
         }
 
         if settings.notifyOnFailure, !failures.isEmpty {
             let headerLines = [
-                "⚠️ NanoIngest 处理异常",
-                "设备：\(deviceSummary(events))",
-                "规则：\(profileSummary(events))",
+                String(localized: "⚠️ NanoIngest 处理异常"),
+                String(localized: "设备：\(deviceSummary(events))"),
+                String(localized: "规则：\(profileSummary(events))"),
                 "",
-                "已上传：\(imported.count)",
-                "待传：\(staged.count)",
-                "失败：\(failures.count)",
+                String(localized: "已上传：\(imported.count)"),
+                String(localized: "待传：\(staged.count)"),
+                String(localized: "失败：\(failures.count)"),
                 "",
-                "错误明细："
+                String(localized: "错误明细：")
             ]
             let text = detailedTelegramMessage(
                 headerLines: headerLines,
                 detailLines: failureDetailLines(events: failures),
                 footerLines: [
                     "",
-                    "时间：\(telegramTimestamp())"
+                    String(localized: "时间：\(telegramTimestamp())")
                 ]
             )
             sendTelegram(
                 text: text,
-                successStatus: "处理异常通知发送成功"
+                successStatus: String(localized: "处理异常通知发送成功")
             )
         }
     }
@@ -1470,22 +1471,22 @@ final class AppModel: ObservableObject {
         }
         let deviceNames = uniqueSummary(
             devices,
-            fallback: "未知设备"
+            fallback: String(localized: "未知设备")
         )
         let destinationNames = uniqueSummary(
             destinations,
-            fallback: "已配置的 NAS 目标"
+            fallback: String(localized: "已配置的 NAS 目标")
         )
         let lines = [
-            "🔄 NanoIngest 开始补传",
-            "设备：\(deviceNames)",
-            "待传文件：\(max(context.pendingFileCount, 1))",
-            "目标：\(destinationNames)",
-            "时间：\(telegramTimestamp())"
+            String(localized: "🔄 NanoIngest 开始补传"),
+            String(localized: "设备：\(deviceNames)"),
+            String(localized: "待传文件：\(max(context.pendingFileCount, 1))"),
+            String(localized: "目标：\(destinationNames)"),
+            String(localized: "时间：\(telegramTimestamp())")
         ]
         sendTelegram(
             text: lines.joined(separator: "\n"),
-            successStatus: "开始补传通知发送成功"
+            successStatus: String(localized: "开始补传通知发送成功")
         )
     }
 
@@ -1504,44 +1505,44 @@ final class AppModel: ObservableObject {
         let failures = events.filter { $0.status == .failed }
         var headerLines = [
             failures.isEmpty
-                ? "✅ NanoIngest 补传完成"
-                : "⚠️ NanoIngest 补传异常",
-            "设备：\(deviceSummary(events))",
+                ? String(localized: "✅ NanoIngest 补传完成")
+                : String(localized: "⚠️ NanoIngest 补传异常"),
+            String(localized: "设备：\(deviceSummary(events))"),
             "",
-            "媒体日期："
+            String(localized: "媒体日期：")
         ]
         let dateLines = mediaDateLines(events: imported)
         headerLines.append(
-            contentsOf: dateLines.isEmpty ? ["无成功补传"] : dateLines
+            contentsOf: dateLines.isEmpty ? [String(localized: "无成功补传")] : dateLines
         )
         headerLines.append(contentsOf: [
             "",
-            "已补传：\(imported.count)",
-            "已跳过：\(skipped.count)"
+            String(localized: "已补传：\(imported.count)"),
+            String(localized: "已跳过：\(skipped.count)")
         ])
 
         let text: String
         if failures.isEmpty {
-            headerLines.append("时间：\(telegramTimestamp())")
+            headerLines.append(String(localized: "时间：\(telegramTimestamp())"))
             text = headerLines.joined(separator: "\n")
         } else {
-            headerLines.append("失败：\(failures.count)")
+            headerLines.append(String(localized: "失败：\(failures.count)"))
             headerLines.append("")
-            headerLines.append("错误明细：")
+            headerLines.append(String(localized: "错误明细："))
             text = detailedTelegramMessage(
                 headerLines: headerLines,
                 detailLines: failureDetailLines(events: failures),
                 footerLines: [
                     "",
-                    "时间：\(telegramTimestamp())"
+                    String(localized: "时间：\(telegramTimestamp())")
                 ]
             )
         }
         sendTelegram(
             text: text,
             successStatus: failures.isEmpty
-                ? "补传完成通知发送成功"
-                : "补传异常通知发送成功"
+                ? String(localized: "补传完成通知发送成功")
+                : String(localized: "补传异常通知发送成功")
         )
     }
 
@@ -1571,11 +1572,12 @@ final class AppModel: ObservableObject {
                 day
             )
             counts[key, default: 0] += 1
-            labels[key] = "\(year)年\(month)月\(day)日"
+            // A year is a label. Numeric interpolation would add locale-specific grouping.
+            labels[key] = String(localized: "\(String(year))年\(month)月\(day)日")
         }
 
         return counts.keys.sorted().map { key in
-            "\(labels[key] ?? key)：\(counts[key] ?? 0)"
+            String(localized: "\(labels[key] ?? key)：\(counts[key] ?? 0)")
         }
     }
 
@@ -1587,14 +1589,14 @@ final class AppModel: ObservableObject {
         for event in events {
             let reason = compactTelegramField(
                 event.message,
-                fallback: "未提供原因"
+                fallback: String(localized: "未提供原因")
             )
             if counts[reason] == nil {
                 order.append(reason)
             }
             counts[reason, default: 0] += 1
         }
-        return order.map { "\($0)：\(counts[$0] ?? 0)" }
+        return order.map { String(localized: "\($0)：\(counts[$0] ?? 0)") }
     }
 
     private func failureDetailLines(
@@ -1608,23 +1610,23 @@ final class AppModel: ObservableObject {
             if event.byteCount > 0, !filename.isEmpty {
                 subject = compactTelegramField(
                     filename,
-                    fallback: "未知文件"
+                    fallback: String(localized: "未知文件")
                 )
             } else {
                 let ruleName = compactTelegramField(
                     event.profileName,
-                    fallback: "导入规则"
+                    fallback: String(localized: "导入规则")
                 )
-                subject = "规则“\(ruleName)”"
+                subject = String(localized: "规则“\(ruleName)”")
             }
             let message = truncatedTelegramField(
                 compactTelegramField(
                     event.message,
-                    fallback: "未提供错误原因"
+                    fallback: String(localized: "未提供错误原因")
                 ),
                 maximumCount: 700
             )
-            return "\(index + 1). \(subject)：\(message)"
+            return String(localized: "\(index + 1). \(subject)：\(message)")
         }
     }
 
@@ -1643,7 +1645,7 @@ final class AppModel: ObservableObject {
                 headerLines
                     + candidateDetails
                     + (omittedCount > 0
-                        ? ["另有 \(omittedCount) 条错误因消息长度限制未列出"]
+                        ? [String(localized: "另有 \(omittedCount) 条错误因消息长度限制未列出")]
                         : [])
                     + footerLines
             ).joined(separator: "\n")
@@ -1656,7 +1658,7 @@ final class AppModel: ObservableObject {
             headerLines
                 + included
                 + (omittedCount > 0
-                    ? ["另有 \(omittedCount) 条错误因消息长度限制未列出"]
+                    ? [String(localized: "另有 \(omittedCount) 条错误因消息长度限制未列出")]
                     : [])
                 + footerLines
         ).joined(separator: "\n")
@@ -1668,7 +1670,7 @@ final class AppModel: ObservableObject {
     ) -> String {
         uniqueSummary(
             events.map(\.sourceDeviceName),
-            fallback: "未知设备"
+            fallback: String(localized: "未知设备")
         )
     }
 
@@ -1677,7 +1679,7 @@ final class AppModel: ObservableObject {
     ) -> String {
         uniqueSummary(
             events.map(\.profileName),
-            fallback: "导入规则"
+            fallback: String(localized: "导入规则")
         )
     }
 
@@ -1693,7 +1695,7 @@ final class AppModel: ObservableObject {
             }
             return compact
         }
-        return unique.isEmpty ? fallback : unique.joined(separator: "、")
+        return unique.isEmpty ? fallback : unique.joined(separator: String(localized: "、"))
     }
 
     private func compactTelegramField(
@@ -1716,10 +1718,10 @@ final class AppModel: ObservableObject {
 
     private func telegramTimestamp() -> String {
         let formatter = DateFormatter()
-        formatter.locale = Locale(identifier: "zh_CN")
+        formatter.locale = Locale(identifier: "en_US_POSIX")
         formatter.calendar = Calendar(identifier: .gregorian)
         formatter.timeZone = .current
-        formatter.dateFormat = "yyyy年M月d日 HH:mm"
+        formatter.dateFormat = String(localized: "yyyy年M月d日 HH:mm")
         return formatter.string(from: Date())
     }
 

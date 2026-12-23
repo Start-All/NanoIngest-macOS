@@ -4,7 +4,7 @@ set -euo pipefail
 PROJECT_ROOT="$(cd "$(dirname "$0")/.." && pwd)"
 PROJECT_BUILD="${NANOINGEST_BUILD_DIR:-$PROJECT_ROOT/.build-release}"
 PROJECT_CACHE="${NANOINGEST_MODULE_CACHE_DIR:-$PROJECT_ROOT/.module-cache-release}"
-PROJECT_DIST="$PROJECT_ROOT/dist"
+PROJECT_DIST="${NANOINGEST_DIST_DIR:-$PROJECT_ROOT/dist}"
 PROJECT_ICON_BASE="$PROJECT_BUILD/NanoIngest-1024.png"
 PROJECT_ICONSET="$PROJECT_BUILD/NanoIngest.iconset"
 PROJECT_SIGNING_IDENTITY="${NANOINGEST_SIGNING_IDENTITY:--}"
@@ -46,6 +46,18 @@ PROJECT_BIN_PATH="$(xcrun swift build \
 mkdir -p "$PROJECT_APP/Contents/MacOS" "$PROJECT_APP/Contents/Resources"
 cp "$PROJECT_BIN_PATH/NanoIngest" "$PROJECT_APP/Contents/MacOS/NanoIngest"
 cp "$PROJECT_ROOT/Packaging/Info.plist" "$PROJECT_APP/Contents/Info.plist"
+
+# Ship the permissions prompts and interface strings with the signed app.
+for language in en zh-Hans; do
+    source_dir="$PROJECT_ROOT/Packaging/$language.lproj"
+    target_dir="$PROJECT_APP/Contents/Resources/$language.lproj"
+    mkdir -p "$target_dir"
+    for table in Localizable InfoPlist; do
+        plutil -lint "$source_dir/$table.strings"
+        cp "$source_dir/$table.strings" "$target_dir/$table.strings"
+    done
+done
+cp "$PROJECT_ROOT/LICENSE" "$PROJECT_APP/Contents/Resources/LICENSE"
 
 xcrun swift "$PROJECT_ROOT/Packaging/IconGenerator.swift" "$PROJECT_ICON_BASE"
 if [[ -d "$PROJECT_ICONSET" ]]; then

@@ -1,0 +1,4 @@
+// NanoIngest • zh-Hans
+"NSLocalNetworkUsageDescription" = "NanoIngest 使用本地网络发现并连接你配置的 NAS。";
+"NSNetworkVolumesUsageDescription" = "NanoIngest 需要访问你选择的 NAS 文件夹，以写入视频并恢复待传任务。";
+"NSRemovableVolumesUsageDescription" = "NanoIngest 需要读取你配对的 Osmo Nano 存储卷，以自动导入视频。";

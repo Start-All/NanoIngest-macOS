@@ -108,7 +108,7 @@ public actor TransferEngine {
                         destinationPath: profile.destination.displayPath,
                         byteCount: record.sourceByteCount,
                         status: .failed,
-                        message: "NAS 目标权限或路径错误：\(error.localizedDescription)"
+                        message: String(localized: "NAS 目标权限或路径错误：\(error.localizedDescription)")
                     )
                     events.append(event)
                 }
@@ -143,7 +143,7 @@ public actor TransferEngine {
                         destinationPath: profile.destination.displayPath,
                         byteCount: record.sourceByteCount,
                         status: .failed,
-                        message: "本地待传区权限或路径错误：\(error.localizedDescription)"
+                        message: String(localized: "本地待传区权限或路径错误：\(error.localizedDescription)")
                     )
                     events.append(event)
                 }
@@ -167,7 +167,7 @@ public actor TransferEngine {
                             .appendingPathComponent(record.destinationRelativePath).path,
                         byteCount: record.sourceByteCount,
                         status: .failed,
-                        message: "待传记录存在，但本地暂存文件已经不存在"
+                        message: String(localized: "待传记录存在，但本地暂存文件已经不存在")
                     )
                     events.append(event)
                     continue
@@ -226,8 +226,8 @@ public actor TransferEngine {
                         byteCount: record.sourceByteCount,
                         status: outcome.wasSkipped ? .skipped : .imported,
                         message: outcome.wasSkipped
-                            ? "NAS 中已有该文件，已清理本地暂存副本"
-                            : "已从本地待传区传输到目标并完成校验"
+                            ? String(localized: "NAS 中已有该文件，已清理本地暂存副本")
+                            : String(localized: "已从本地待传区传输到目标并完成校验")
                     )
                     events.append(event)
                 } catch {
@@ -280,7 +280,7 @@ public actor TransferEngine {
                     destinationPath: profile.destination.displayPath,
                     byteCount: 0,
                     status: .failed,
-                    message: "Nano 文件夹授权失效：\(error.localizedDescription)"
+                    message: String(localized: "Nano 文件夹授权失效：\(error.localizedDescription)")
                 )
                 return [event]
             }
@@ -325,7 +325,7 @@ public actor TransferEngine {
                     destinationPath: profile.destination.displayPath,
                     byteCount: candidate.byteCount,
                     status: .failed,
-                    message: "NAS 目标权限或路径错误：\(error.localizedDescription)"
+                    message: String(localized: "NAS 目标权限或路径错误：\(error.localizedDescription)")
                 )
                 events.append(event)
             }
@@ -399,8 +399,8 @@ public actor TransferEngine {
                 ))
 
                 var stagingReason = profile.transferMode == .alwaysStage
-                    ? "规则设置为总是先暂存"
-                    : "NAS 尚未连接或目标当前不可用"
+                    ? String(localized: "规则设置为总是先暂存")
+                    : String(localized: "NAS 尚未连接或目标当前不可用")
                 let canDirect = destinationRoot != nil && profile.transferMode != .alwaysStage
                 if canDirect, let destinationRoot {
                     do {
@@ -437,14 +437,14 @@ public actor TransferEngine {
                         try await database.upsert(record)
 
                         var message = outcome.wasSkipped
-                            ? "目标中已有文件，已按冲突规则跳过"
-                            : "已传输到目标并完成校验"
+                            ? String(localized: "目标中已有文件，已按冲突规则跳过")
+                            : String(localized: "已传输到目标并完成校验")
                         if !outcome.wasSkipped && profile.deleteSourceAfterVerifiedImport {
                             do {
                                 try fileManager.removeItem(at: candidate.url)
-                                message += "；源文件已按设置删除"
+                                message += String(localized: "；源文件已按设置删除")
                             } catch {
-                                message += "；但无法删除源文件：\(error.localizedDescription)"
+                                message += String(localized: "；但无法删除源文件：\(error.localizedDescription)")
                             }
                         }
 
@@ -465,7 +465,7 @@ public actor TransferEngine {
                         if profile.transferMode == .directOnly {
                             throw error
                         }
-                        stagingReason = "NAS 直传失败：\(error.localizedDescription)"
+                        stagingReason = String(localized: "NAS 直传失败：\(error.localizedDescription)")
                     }
                 }
 
@@ -658,7 +658,7 @@ public actor TransferEngine {
                 }
             ) else {
                 throw NanoIngestError.unsupportedSource(
-                    "无法读取素材目录 \(folder.path)"
+                    String(localized: "无法读取素材目录 \(folder.path)")
                 )
             }
 
@@ -711,7 +711,7 @@ public actor TransferEngine {
         }
 
         throw NanoIngestError.unsupportedSource(
-            "已授权的素材位置不属于当前连接的 Nano，请重新选择该设备的 DCIM 文件夹"
+            String(localized: "已授权的素材位置不属于当前连接的 Nano，请重新选择该设备的 DCIM 文件夹")
         )
     }
 
@@ -727,7 +727,7 @@ public actor TransferEngine {
             )
         } catch {
             throw NanoIngestError.unsupportedSource(
-                "Nano 已挂载，但读取被拒绝：\(error.localizedDescription)"
+                String(localized: "Nano 已挂载，但读取被拒绝：\(error.localizedDescription)")
             )
         }
 
@@ -745,7 +745,7 @@ public actor TransferEngine {
         }
         guard hasMediaFolder else {
             throw NanoIngestError.unsupportedSource(
-                "没有找到配置的素材目录：\(matcher.relativeFolders.joined(separator: "、"))"
+                String(localized: "没有找到配置的素材目录：\(matcher.relativeFolders.joined(separator: String(localized: "、")))")
             )
         }
     }
@@ -862,11 +862,11 @@ public actor TransferEngine {
                 break
             case .size:
                 guard fileSize(source) == fileSize(temporary) else {
-                    throw NanoIngestError.verificationFailed("文件大小不同")
+                    throw NanoIngestError.verificationFailed(String(localized: "文件大小不同"))
                 }
             case .sha256:
                 guard sourceHash == (try hashFile(temporary)) else {
-                    throw NanoIngestError.verificationFailed("SHA-256 不一致")
+                    throw NanoIngestError.verificationFailed(String(localized: "SHA-256 不一致"))
                 }
             }
 
@@ -952,7 +952,7 @@ public actor TransferEngine {
         _ reference: FolderReference
     ) throws -> URL? {
         guard reference.isConfigured else {
-            throw NanoIngestError.missingConfiguration("尚未选择目标文件夹")
+            throw NanoIngestError.missingConfiguration(String(localized: "尚未选择目标文件夹"))
         }
         let url = try reference.resolvedURL()
         let scoped = url.startAccessingSecurityScopedResource()
@@ -967,7 +967,7 @@ public actor TransferEngine {
         }
         guard isDirectory.boolValue else {
             throw NanoIngestError.destinationUnavailable(
-                "\(url.path) 不是文件夹"
+                String(localized: "\(url.path) 不是文件夹")
             )
         }
         let values = try url.resourceValues(
@@ -977,7 +977,7 @@ public actor TransferEngine {
               values.isWritable == true,
               fileManager.isWritableFile(atPath: url.path) else {
             throw NanoIngestError.destinationUnavailable(
-                "\(url.path) 存在，但 NanoIngest 没有写入权限"
+                String(localized: "\(url.path) 存在，但 NanoIngest 没有写入权限")
             )
         }
         return url

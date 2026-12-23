@@ -161,7 +161,7 @@ final class VolumeMonitor {
                     session,
                     url as CFURL
                   ) else {
-                completion("无法创建磁盘引用")
+                completion(String(localized: "无法创建磁盘引用"))
                 return
             }
 
@@ -176,7 +176,7 @@ final class VolumeMonitor {
                             .fromOpaque(context)
                             .takeRetainedValue()
                         let status = DADissenterGetStatusString(dissenter) as String?
-                        callback.completion(status ?? "无法卸载设备")
+                        callback.completion(status ?? String(localized: "无法卸载设备"))
                         return
                     }
                     DADiskEject(
@@ -191,7 +191,7 @@ final class VolumeMonitor {
                                 let status = DADissenterGetStatusString(
                                     ejectDissenter
                                 ) as String?
-                                callback.completion(status ?? "无法弹出设备")
+                                callback.completion(status ?? String(localized: "无法弹出设备"))
                             } else {
                                 callback.completion(nil)
                             }

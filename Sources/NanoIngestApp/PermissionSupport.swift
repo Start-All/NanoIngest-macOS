@@ -14,7 +14,7 @@ struct PermissionCheck: Sendable {
     var state: PermissionState
     var detail: String
 
-    static func checking(_ detail: String = "正在检查…") -> PermissionCheck {
+    static func checking(_ detail: String = String(localized: "正在检查…")) -> PermissionCheck {
         PermissionCheck(state: .checking, detail: detail)
     }
 
@@ -63,7 +63,7 @@ enum PermissionSupport {
                     includingPropertiesForKeys: nil,
                     options: [.skipsHiddenFiles]
                 )
-                return .granted("完全磁盘访问已通过实际读取检查")
+                return .granted(String(localized: "完全磁盘访问已通过实际读取检查"))
             } catch where isPermissionError(error) {
                 continue
             } catch {
@@ -73,11 +73,11 @@ enum PermissionSupport {
 
         if foundProtectedFolder {
             return .actionRequired(
-                "无法读取受保护的系统数据目录；请在系统设置中允许 NanoIngest 完全磁盘访问"
+                String(localized: "无法读取受保护的系统数据目录；请在系统设置中允许 NanoIngest 完全磁盘访问")
             )
         }
         return .actionRequired(
-            "无法可靠验证完全磁盘访问；请在系统设置中添加并启用 NanoIngest"
+            String(localized: "无法可靠验证完全磁盘访问；请在系统设置中添加并启用 NanoIngest")
         )
     }
 
@@ -86,7 +86,7 @@ enum PermissionSupport {
         relativeFolders: [String]
     ) -> PermissionCheck {
         guard reference.isConfigured else {
-            return .notConfigured("尚未授权 Nano 的 DCIM 文件夹")
+            return .notConfigured(String(localized: "尚未授权 Nano 的 DCIM 文件夹"))
         }
 
         do {
@@ -103,7 +103,7 @@ enum PermissionSupport {
                 atPath: resolution.url.path,
                 isDirectory: &isDirectory
             ), isDirectory.boolValue else {
-                return .unavailable("Nano 当前未连接，或已授权路径已经移动")
+                return .unavailable(String(localized: "Nano 当前未连接，或已授权路径已经移动"))
             }
 
             _ = try FileManager.default.contentsOfDirectory(
@@ -122,39 +122,39 @@ enum PermissionSupport {
                 ) && folderIsDirectory.boolValue
             }
             guard hasMediaFolder else {
-                return .unavailable("可以读取 Nano，但没有找到配置的素材目录")
+                return .unavailable(String(localized: "可以读取 Nano，但没有找到配置的素材目录"))
             }
             return .granted(
                 resolution.isStale
-                    ? "Nano 可读，但文件夹授权需要刷新"
-                    : "Nano 的 DCIM 授权位置和素材目录均可读取"
+                    ? String(localized: "Nano 可读，但文件夹授权需要刷新")
+                    : String(localized: "Nano 的 DCIM 授权位置和素材目录均可读取")
             )
         } catch where isPermissionError(error) {
-            return .actionRequired("Nano 已连接，但读取被 macOS 拒绝")
+            return .actionRequired(String(localized: "Nano 已连接，但读取被 macOS 拒绝"))
         } catch {
-            return .actionRequired("Nano 授权无效：\(error.localizedDescription)")
+            return .actionRequired(String(localized: "Nano 授权无效：\(error.localizedDescription)"))
         }
     }
 
     static func checkDestination(_ reference: FolderReference) -> PermissionCheck {
         guard reference.isConfigured else {
-            return .notConfigured("尚未选择 NAS 目标文件夹")
+            return .notConfigured(String(localized: "尚未选择 NAS 目标文件夹"))
         }
         return checkExistingWritableFolder(
             reference,
-            unavailableMessage: "NAS 当前未挂载，目标将在连接后重新检查",
-            grantedMessage: "NAS 目标存在且系统报告为可写"
+            unavailableMessage: String(localized: "NAS 当前未挂载，目标将在连接后重新检查"),
+            grantedMessage: String(localized: "NAS 目标存在且系统报告为可写")
         )
     }
 
     static func checkStaging(_ reference: FolderReference) -> PermissionCheck {
         guard reference.isConfigured else {
-            return .notConfigured("尚未选择本地待传文件夹")
+            return .notConfigured(String(localized: "尚未选择本地待传文件夹"))
         }
         return checkExistingWritableFolder(
             reference,
-            unavailableMessage: "本地待传文件夹尚未创建或路径已经移动",
-            grantedMessage: "本地待传文件夹存在且系统报告为可写"
+            unavailableMessage: String(localized: "本地待传文件夹尚未创建或路径已经移动"),
+            grantedMessage: String(localized: "本地待传文件夹存在且系统报告为可写")
         )
     }
 
@@ -205,7 +205,7 @@ enum PermissionSupport {
             return failed
         }
         if checks.allSatisfy({ $0.state == .granted }) {
-            return .granted("所有已启用规则均已通过检查")
+            return .granted(String(localized: "所有已启用规则均已通过检查"))
         }
         if let unavailable = checks.first(where: { $0.state == .unavailable }) {
             return unavailable
@@ -251,17 +251,17 @@ enum PermissionSupport {
                 return .unavailable(unavailableMessage)
             }
             guard FileManager.default.isWritableFile(atPath: url.path) else {
-                return .actionRequired("路径存在，但 NanoIngest 没有写入权限")
+                return .actionRequired(String(localized: "路径存在，但 NanoIngest 没有写入权限"))
             }
             return .granted(
                 resolution.isStale
-                    ? "\(grantedMessage)，但文件夹授权需要刷新"
+                    ? String(localized: "\(grantedMessage)，但文件夹授权需要刷新")
                     : grantedMessage
             )
         } catch where isPermissionError(error) {
-            return .actionRequired("路径存在，但访问被 macOS 拒绝")
+            return .actionRequired(String(localized: "路径存在，但访问被 macOS 拒绝"))
         } catch {
-            return .unavailable("\(unavailableMessage)：\(error.localizedDescription)")
+            return .unavailable(String(localized: "\(unavailableMessage)：\(error.localizedDescription)"))
         }
     }
 

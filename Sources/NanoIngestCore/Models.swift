@@ -9,9 +9,9 @@ public enum VerificationMode: String, Codable, CaseIterable, Identifiable {
 
     public var displayName: String {
         switch self {
-        case .none: return "不额外校验"
-        case .size: return "检查文件大小"
-        case .sha256: return "SHA-256 完整校验"
+        case .none: return String(localized: "不额外校验")
+        case .size: return String(localized: "检查文件大小")
+        case .sha256: return String(localized: "SHA-256 完整校验")
         }
     }
 }
@@ -25,9 +25,9 @@ public enum ConflictPolicy: String, Codable, CaseIterable, Identifiable {
 
     public var displayName: String {
         switch self {
-        case .rename: return "内容不同则自动编号"
-        case .skip: return "跳过已存在文件"
-        case .replace: return "校验后替换"
+        case .rename: return String(localized: "内容不同则自动编号")
+        case .skip: return String(localized: "跳过已存在文件")
+        case .replace: return String(localized: "校验后替换")
         }
     }
 }
@@ -41,9 +41,9 @@ public enum TransferMode: String, Codable, CaseIterable, Identifiable {
 
     public var displayName: String {
         switch self {
-        case .directWithStaging: return "NAS 在线时直传，否则暂存"
-        case .alwaysStage: return "总是先暂存，再传 NAS"
-        case .directOnly: return "只直传，不使用暂存"
+        case .directWithStaging: return String(localized: "NAS 在线时直传，否则暂存")
+        case .alwaysStage: return String(localized: "总是先暂存，再传 NAS")
+        case .directOnly: return String(localized: "只直传，不使用暂存")
         }
     }
 }
@@ -57,9 +57,9 @@ public enum FileDateStrategy: String, Codable, CaseIterable, Identifiable {
 
     public var displayName: String {
         switch self {
-        case .mediaThenCreated: return "媒体拍摄时间优先"
-        case .createdThenModified: return "文件创建时间优先"
-        case .modified: return "文件修改时间"
+        case .mediaThenCreated: return String(localized: "媒体拍摄时间优先")
+        case .createdThenModified: return String(localized: "文件创建时间优先")
+        case .modified: return String(localized: "文件修改时间")
         }
     }
 }
@@ -72,8 +72,8 @@ public enum InterfaceMode: String, Codable, CaseIterable, Identifiable {
 
     public var displayName: String {
         switch self {
-        case .simple: return "简单"
-        case .advanced: return "高级"
+        case .simple: return String(localized: "简单")
+        case .advanced: return String(localized: "高级")
         }
     }
 }
@@ -202,7 +202,7 @@ public struct FolderReference: Codable, Hashable {
 
         let expanded = NSString(string: displayPath).expandingTildeInPath
         guard !expanded.isEmpty else {
-            throw NanoIngestError.missingConfiguration("尚未选择文件夹")
+            throw NanoIngestError.missingConfiguration(String(localized: "尚未选择文件夹"))
         }
         return FolderResolution(
             url: URL(
@@ -752,11 +752,11 @@ public enum NanoIngestError: LocalizedError {
     public var errorDescription: String? {
         switch self {
         case .missingConfiguration(let message): return message
-        case .invalidTemplate(let message): return "模板无效：\(message)"
-        case .destinationUnavailable(let message): return "目标不可用：\(message)"
-        case .stagingLimitExceeded: return "本地待传区已达到容量上限"
-        case .verificationFailed(let message): return "完整性校验失败：\(message)"
-        case .unsupportedSource(let message): return "来源无效：\(message)"
+        case .invalidTemplate(let message): return String(localized: "模板无效：\(message)")
+        case .destinationUnavailable(let message): return String(localized: "目标不可用：\(message)")
+        case .stagingLimitExceeded: return String(localized: "本地待传区已达到容量上限")
+        case .verificationFailed(let message): return String(localized: "完整性校验失败：\(message)")
+        case .unsupportedSource(let message): return String(localized: "来源无效：\(message)")
         }
     }
 }

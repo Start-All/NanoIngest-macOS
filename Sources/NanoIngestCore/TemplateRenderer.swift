@@ -20,7 +20,7 @@ public enum TemplateRenderer {
 
         for component in components {
             if component == "." || component == ".." || component.contains("\0") {
-                throw NanoIngestError.invalidTemplate("目录模板包含不安全的路径组件")
+                throw NanoIngestError.invalidTemplate(String(localized: "目录模板包含不安全的路径组件"))
             }
         }
         return components.map(sanitizePathComponent).joined(separator: "/")
@@ -41,7 +41,7 @@ public enum TemplateRenderer {
         rendered = sanitizePathComponent(rendered)
 
         guard !rendered.isEmpty, rendered != ".", rendered != ".." else {
-            throw NanoIngestError.invalidTemplate("文件名模板生成了空文件名")
+            throw NanoIngestError.invalidTemplate(String(localized: "文件名模板生成了空文件名"))
         }
 
         let sourceExtension = sourceURL.pathExtension
@@ -63,13 +63,13 @@ public enum TemplateRenderer {
             template: folderTemplate,
             date: date,
             timeZoneIdentifier: timeZoneIdentifier
-        )) ?? "〈目录模板无效〉"
+        )) ?? String(localized: "〈目录模板无效〉")
         let filename = (try? renderFilename(
             template: filenameTemplate,
             date: date,
             sourceURL: sourceURL,
             timeZoneIdentifier: timeZoneIdentifier
-        )) ?? "〈文件名模板无效〉"
+        )) ?? String(localized: "〈文件名模板无效〉")
         return folder.isEmpty ? filename : "\(folder)/\(filename)"
     }
 

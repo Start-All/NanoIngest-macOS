@@ -1,0 +1,4 @@
+// NanoIngest • en
+"NSLocalNetworkUsageDescription" = "NanoIngest uses the local network to find and connect to the NAS you configure.";
+"NSNetworkVolumesUsageDescription" = "NanoIngest writes video to the NAS folder you select and resumes queued transfers when it reconnects.";
+"NSRemovableVolumesUsageDescription" = "NanoIngest reads the paired Osmo Nano volume to import your videos automatically.";

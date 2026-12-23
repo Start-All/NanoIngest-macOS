@@ -70,7 +70,7 @@ final class BonjourMonitor {
             case .cancelled:
                 self.stateChanged(.idle)
             @unknown default:
-                self.stateChanged(.failed("未知的网络浏览状态"))
+                self.stateChanged(.failed(String(localized: "未知的网络浏览状态")))
             }
         }
         browser.start(queue: queue)

@@ -77,19 +77,19 @@ private struct MenuBarContent: View {
             .lineLimit(2)
         Divider()
         SettingsLink {
-            Text("打开 NanoIngest")
+            Text(String(localized: "打开 NanoIngest"))
         }
         if !model.hasRequiredFullDiskAccess {
-            Button("打开完全磁盘访问设置") {
+            Button(String(localized: "打开完全磁盘访问设置")) {
                 model.openFullDiskAccessSettings()
             }
         }
-        Button("立即检查已挂载设备") {
+        Button(String(localized: "立即检查已挂载设备")) {
             model.scanNow()
         }
         .disabled(!model.hasRequiredFullDiskAccess)
         Divider()
-        Button("退出") {
+        Button(String(localized: "退出")) {
             model.quit()
         }
     }
