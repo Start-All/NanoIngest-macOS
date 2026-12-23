@@ -451,3 +451,4 @@
 "无法创建磁盘引用" = "Cannot create a disk reference";
 "无法卸载设备" = "Cannot unmount device";
 "无法弹出设备" = "Cannot eject device";
+"无法读取导入账本。已暂停传输并保留原文件，请先检查数据文件夹里的 ledger.json。" = "Could not read the ledger. Transfers are paused and originals are safe. Check ledger.json in the data folder.";

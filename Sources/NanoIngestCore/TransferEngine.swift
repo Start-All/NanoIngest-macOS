@@ -48,12 +48,29 @@ public actor TransferEngine {
         progress: @escaping ProgressHandler,
         onTransferStarted: @escaping StartHandler = { _ in }
     ) async -> [TransferEvent] {
+        await database.sessions.perform {
+            await self.ingest(volume, configuration: configuration, progress: progress,
+                              onTransferStarted: onTransferStarted)
+        }
+    }
+
+    private func ingest(
+        _ volume: VolumeDescriptor,
+        configuration: AppConfiguration,
+        progress: @escaping ProgressHandler,
+        onTransferStarted: @escaping StartHandler
+    ) async -> [TransferEvent] {
         guard !volume.isNetwork else { return [] }
         var events: [TransferEvent] = []
         let startNotifier = TransferStartNotifier(handler: onTransferStarted)
 
         let matchingProfiles = configuration.profiles.filter {
             matchesIdentity(profile: $0, volume: volume)
+        }
+        if let failure = await database.readError, let profile = matchingProfiles.first {
+            return [makeEvent(profile: profile, sourceDeviceName: volume.volumeName,
+                              sourcePath: volume.mountURL.path, destinationPath: profile.destination.displayPath,
+                              byteCount: 0, status: .failed, message: failure)]
         }
         for profile in matchingProfiles {
             let profileEvents = await processProfile(
@@ -73,18 +90,32 @@ public actor TransferEngine {
         progress: @escaping ProgressHandler,
         onTransferStarted: @escaping StartHandler = { _ in }
     ) async -> [TransferEvent] {
+        await database.sessions.perform {
+            await self.resumeQueue(configuration: configuration, progress: progress,
+                                   onTransferStarted: onTransferStarted)
+        }
+    }
+
+    private func resumeQueue(
+        configuration: AppConfiguration,
+        progress: @escaping ProgressHandler,
+        onTransferStarted: @escaping StartHandler
+    ) async -> [TransferEvent] {
         var events: [TransferEvent] = []
         let startNotifier = TransferStartNotifier(handler: onTransferStarted)
         let enabledProfileIDs = Set(
             configuration.profiles.filter(\.enabled).map(\.id)
         )
-        let pendingFileCount = await database.stagedRecordCount(
-            profileIDs: enabledProfileIDs
-        )
+        if let failure = await database.readError, let profile = configuration.profiles.first(where: \.enabled) {
+            return [makeEvent(profile: profile, sourcePath: configuration.stagingFolder.displayPath,
+                              destinationPath: profile.destination.displayPath, byteCount: 0,
+                              status: .failed, message: failure)]
+        }
+        let pending = await database.queue(for: enabledProfileIDs)
+        let pendingFileCount = pending.values.reduce(0) { $0 + $1.count }
 
         for profile in configuration.profiles where profile.enabled {
-            let stagedRecords = await database.stagedRecords(profileID: profile.id)
-            guard !stagedRecords.isEmpty else { continue }
+            guard let stagedRecords = pending[profile.id] else { continue }
 
             let destinationRoot: URL
             do {
@@ -366,17 +397,7 @@ public actor TransferEngine {
                 )
 
                 let existing = await database.record(forQuickKey: quickKey)
-                if let existing,
-                   existing.status == .staged
-                    || (
-                        existing.retryRequestedAt == nil
-                            && (
-                                existing.status == .imported
-                                    || existing.status == .skipped
-                            )
-                    ) {
-                    continue
-                }
+                if existing?.suppressesImport == true { continue }
                 let isRequestedRetry = existing?.retryRequestedAt != nil
                 candidateIsRequestedRetry = isRequestedRetry
                 let requestedRelative: String

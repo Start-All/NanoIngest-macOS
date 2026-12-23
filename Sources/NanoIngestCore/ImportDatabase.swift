@@ -1,146 +1,162 @@
+import Darwin
 import Foundation
 
+enum LedgerIssue: LocalizedError {
+    case invalid
+
+    var errorDescription: String? {
+        String(localized: "无法读取导入账本。已暂停传输并保留原文件，请先检查数据文件夹里的 ledger.json。")
+    }
+}
+
+/// Keep a whole import or queue pass exclusive across suspension points. An actor alone
+/// only protects individual calls and can allow two scans to copy the same clip.
+actor TransferSessions {
+    private var occupied = false
+    private var waiting: [CheckedContinuation<Void, Never>] = []
+
+    func perform<T: Sendable>(_ operation: @Sendable () async throws -> T) async rethrows -> T {
+        if occupied {
+            await withCheckedContinuation { waiting.append($0) }
+        }
+        occupied = true
+        defer {
+            if waiting.isEmpty {
+                occupied = false
+            } else {
+                waiting.removeFirst().resume()
+            }
+        }
+        return try await operation()
+    }
+}
+
 public actor ImportDatabase {
-    private let fileManager = FileManager.default
+    nonisolated let sessions = TransferSessions()
     private let ledgerURL: URL
     private let legacyHistoryURL: URL
-    private var ledger: [ImportLedgerRecord]
+    private var index = LedgerIndex()
+    private var loaded = false
+    private var problem: LedgerIssue?
+    private var ordered: [ImportLedgerRecord]?
 
     public init(baseURL: URL? = nil) {
-        let root = baseURL ?? FileManager.default.urls(
-            for: .applicationSupportDirectory,
-            in: .userDomainMask
-        )[0].appendingPathComponent("NanoIngest", isDirectory: true)
+        let root = baseURL ?? FileManager.default.urls(for: .applicationSupportDirectory, in: .userDomainMask)[0]
+            .appendingPathComponent("NanoIngest", isDirectory: true)
         ledgerURL = root.appendingPathComponent("ledger.json")
         legacyHistoryURL = root.appendingPathComponent("history.json")
+    }
 
-        let decoder = JSONDecoder()
-        decoder.dateDecodingStrategy = .iso8601
-        ledger = (
-            try? Data(contentsOf: ledgerURL)
-        ).flatMap { try? decoder.decode([ImportLedgerRecord].self, from: $0) } ?? []
+    /// Opening a large file is deferred to the database actor, away from the main thread.
+    private func loadIfNeeded() {
+        guard !loaded else { return }
+        loaded = true
+        do {
+            let bytes = try Data(contentsOf: ledgerURL)
+            let decoder = JSONDecoder()
+            decoder.dateDecodingStrategy = .iso8601
+            index = try LedgerIndex(decoder.decode([ImportLedgerRecord].self, from: bytes))
+        } catch CocoaError.fileReadNoSuchFile {
+            // First launch.
+        } catch {
+            problem = .invalid
+        }
+    }
+
+    public var readError: String? {
+        loadIfNeeded()
+        return problem?.localizedDescription
     }
 
     public func record(forQuickKey quickKey: String) -> ImportLedgerRecord? {
-        ledger.first { $0.quickKey == quickKey }
+        loadIfNeeded()
+        return index.record(for: quickKey)
     }
 
     public func ledgerSnapshot() -> [ImportLedgerRecord] {
-        ledger.sorted { first, second in
-            if first.destinationIdentity != second.destinationIdentity {
-                return first.destinationIdentity.localizedStandardCompare(
-                    second.destinationIdentity
-                ) == .orderedAscending
-            }
-            if first.destinationRelativePath != second.destinationRelativePath {
-                return first.destinationRelativePath.localizedStandardCompare(
-                    second.destinationRelativePath
-                ) == .orderedAscending
-            }
-            return first.updatedAt > second.updatedAt
-        }
+        loadIfNeeded()
+        if let ordered { return ordered }
+        let result = index.rows.sorted(by: ImportLedgerRecord.orderedByDestination)
+        ordered = result
+        return result
     }
 
     public func stagedRecords(profileID: UUID) -> [ImportLedgerRecord] {
-        ledger.filter { $0.profileID == profileID && $0.status == .staged }
+        loadIfNeeded()
+        return index.rows.filter { $0.profileID == profileID && $0.status == .staged }
+    }
+
+    func queue(for profileIDs: Set<UUID>) -> [UUID: [ImportLedgerRecord]] {
+        loadIfNeeded()
+        return Dictionary(grouping: index.rows.filter {
+            $0.status == .staged && profileIDs.contains($0.profileID)
+        }, by: \.profileID)
     }
 
     public func stagedByteCount() -> Int64 {
-        ledger
-            .filter { $0.status == .staged }
-            .reduce(0) { $0 + $1.sourceByteCount }
+        loadIfNeeded()
+        return index.stagedBytes
     }
 
     public func stagedRecordCount(profileIDs: Set<UUID>) -> Int {
-        ledger.filter {
-            $0.status == .staged && profileIDs.contains($0.profileID)
-        }.count
+        loadIfNeeded()
+        return index.rows.lazy.filter { $0.status == .staged && profileIDs.contains($0.profileID) }.count
     }
 
     public func upsert(_ record: ImportLedgerRecord) throws {
-        if let index = ledger.firstIndex(where: {
-            $0.id == record.id || $0.quickKey == record.quickKey
-        }) {
-            ledger[index] = record
-        } else {
-            ledger.append(record)
+        _ = try change { candidate in
+            try candidate.upsert(record)
+            return 1
         }
-        try saveLedger()
     }
 
     @discardableResult
-    public func requestRetry(recordIDs: Set<UUID>) throws -> Int {
-        let requestedAt = Date()
-        var changed = 0
-        for index in ledger.indices
-        where recordIDs.contains(ledger[index].id)
-            && ledger[index].retryRequestedAt == nil
-            && (ledger[index].status == .imported
-                || ledger[index].status == .skipped) {
-            ledger[index].retryRequestedAt = requestedAt
-            ledger[index].updatedAt = requestedAt
-            changed += 1
+    public func requestRetry(recordIDs: Set<UUID>) async throws -> Int {
+        try await sessions.perform {
+            try await self.change { try $0.setRetry(true, for: recordIDs, now: Date()) }
         }
-        if changed > 0 {
-            try saveLedger()
-        }
-        return changed
     }
 
     @discardableResult
-    public func cancelRetry(recordIDs: Set<UUID>) throws -> Int {
-        let updatedAt = Date()
-        var changed = 0
-        for index in ledger.indices
-        where recordIDs.contains(ledger[index].id)
-            && ledger[index].retryRequestedAt != nil {
-            guard ledger[index].status == .imported
-                || ledger[index].status == .skipped else {
-                continue
-            }
-            ledger[index].retryRequestedAt = nil
-            ledger[index].updatedAt = updatedAt
-            changed += 1
+    public func cancelRetry(recordIDs: Set<UUID>) async throws -> Int {
+        try await sessions.perform {
+            try await self.change { try $0.setRetry(false, for: recordIDs, now: Date()) }
         }
-        if changed > 0 {
-            try saveLedger()
-        }
-        return changed
     }
 
     @discardableResult
-    public func removeRecords(recordIDs: Set<UUID>) throws -> Int {
-        let originalCount = ledger.count
-        ledger.removeAll { recordIDs.contains($0.id) }
-        let removed = originalCount - ledger.count
-        if removed > 0 {
-            try saveLedger()
-        }
-        return removed
-    }
-
-    public func reset() throws {
-        if fileManager.fileExists(atPath: ledgerURL.path) {
-            try fileManager.removeItem(at: ledgerURL)
-        }
-        ledger.removeAll()
-        if fileManager.fileExists(atPath: legacyHistoryURL.path) {
-            try? fileManager.removeItem(at: legacyHistoryURL)
+    public func removeRecords(recordIDs: Set<UUID>) async throws -> Int {
+        try await sessions.perform {
+            try await self.change { try $0.remove(recordIDs) }
         }
     }
 
-    private func saveLedger() throws {
-        try save(ledger, to: ledgerURL)
+    public func reset() async throws {
+        try await sessions.perform { try await self.clearLedger() }
     }
 
-    private func save<T: Encodable>(_ value: T, to url: URL) throws {
-        try fileManager.createDirectory(
-            at: url.deletingLastPathComponent(),
-            withIntermediateDirectories: true
-        )
-        let encoder = JSONEncoder()
-        encoder.outputFormatting = [.prettyPrinted, .sortedKeys]
-        encoder.dateEncodingStrategy = .iso8601
-        try encoder.encode(value).write(to: url, options: .atomic)
+    private func clearLedger() throws {
+        // Never recurse into a directory that happens to be named like a ledger.
+        if unlink(ledgerURL.path) != 0, errno != ENOENT {
+            throw POSIXError(POSIXErrorCode(rawValue: errno) ?? .EIO)
+        }
+        index = LedgerIndex()
+        ordered = nil
+        loaded = true
+        problem = nil
+        _ = unlink(legacyHistoryURL.path)
+    }
+
+    // Do not change the in-memory deduplication keys or retry flags until all writes succeed.
+    private func change(_ update: @Sendable (inout LedgerIndex) throws -> Int) throws -> Int {
+        loadIfNeeded()
+        if let problem { throw problem }
+        var next = index
+        let count = try update(&next)
+        guard count > 0 else { return 0 }
+        try PrivateFileStore.replace(next.json(), at: ledgerURL)
+        index = next
+        ordered = nil
+        return count
     }
 }
