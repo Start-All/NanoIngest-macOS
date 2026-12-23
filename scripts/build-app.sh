@@ -21,27 +21,17 @@ cleanup() {
 }
 trap cleanup EXIT
 
-# Link against the active Xcode SDK. Package.swift defines the minimum OS.
-export SDKROOT="$(xcrun --sdk macosx --show-sdk-path)"
 export CLANG_MODULE_CACHE_PATH="$PROJECT_CACHE"
 export SWIFTPM_MODULECACHE_OVERRIDE="$PROJECT_CACHE"
 
 mkdir -p "$PROJECT_BUILD" "$PROJECT_CACHE" "$PROJECT_DIST"
 
-xcrun swift build \
-    --disable-sandbox \
-    --scratch-path "$PROJECT_BUILD" \
-    --configuration release \
-    --product NanoIngest
-
-PROJECT_BIN_PATH="$(xcrun swift build \
-    --disable-sandbox \
-    --scratch-path "$PROJECT_BUILD" \
-    --configuration release \
-    --show-bin-path)"
+cd "$PROJECT_ROOT"
+PROJECT_BINARY="$(zsh "$PROJECT_ROOT/scripts/link-app.sh" release "$PROJECT_BUILD" \
+    "$PROJECT_ROOT/Packaging/Info.plist")"
 
 mkdir -p "$PROJECT_APP/Contents/MacOS" "$PROJECT_APP/Contents/Resources"
-cp "$PROJECT_BIN_PATH/NanoIngest" "$PROJECT_APP/Contents/MacOS/NanoIngest"
+cp "$PROJECT_BINARY" "$PROJECT_APP/Contents/MacOS/NanoIngest"
 cp "$PROJECT_ROOT/Packaging/Info.plist" "$PROJECT_APP/Contents/Info.plist"
 
 # Ship the permissions prompts and interface strings with the signed app.
