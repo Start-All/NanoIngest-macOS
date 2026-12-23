@@ -1,177 +1,117 @@
 import Foundation
 
+/// Prefer a capture instant from the media container. File names that omit a
+/// time zone remain local wall time for compatibility with previous imports.
 public enum MediaDateReader {
-    private static let quickTimeEpochOffset: UInt64 = 2_082_844_800
+    private static let quickTimeEpoch: UInt64 = 2_082_844_800
+    private static let filenamePattern = try? NSRegularExpression(
+        pattern: #"(?<!\d)(20\d{2})[-_]?([01]\d)[-_]?([0-3]\d)(?:[T_ -]?([0-2]\d)(?:[-_]?([0-5]\d))?(?:[-_]?([0-5]\d))?)?(?!\d)"#
+    )
 
     public static func bestDate(for url: URL, strategy: FileDateStrategy) -> Date {
-        let values = try? url.resourceValues(forKeys: [
-            .creationDateKey,
-            .contentModificationDateKey
-        ])
+        bestDate(for: url, strategy: strategy) { mp4CreationDate(for: url) }
+    }
 
-        switch strategy {
-        case .mediaThenCreated:
-            return mp4CreationDate(for: url)
-                ?? dateFromFilename(url.lastPathComponent)
-                ?? values?.creationDate
-                ?? values?.contentModificationDate
-                ?? Date()
-        case .createdThenModified:
-            return values?.creationDate
-                ?? values?.contentModificationDate
-                ?? mp4CreationDate(for: url)
-                ?? Date()
-        case .modified:
-            return values?.contentModificationDate
-                ?? values?.creationDate
-                ?? Date()
+    static func bestDate(for file: MediaFile, strategy: FileDateStrategy) -> Date {
+        bestDate(for: file.url, strategy: strategy) {
+            guard isMovie(file.url), let handle = try? file.openFile() else { return nil }
+            return creationDate(in: handle)
         }
     }
 
+    private static func bestDate(for url: URL, strategy: FileDateStrategy, media: () -> Date?) -> Date {
+        if strategy == .mediaThenCreated,
+           let captured = media() ?? dateFromFilename(url.lastPathComponent) { return captured }
+        let dates = try? url.resourceValues(forKeys: [.creationDateKey, .contentModificationDateKey])
+        switch strategy {
+        case .mediaThenCreated: return dates?.creationDate ?? dates?.contentModificationDate ?? Date()
+        case .createdThenModified: return dates?.creationDate ?? dates?.contentModificationDate ?? media() ?? Date()
+        case .modified: return dates?.contentModificationDate ?? dates?.creationDate ?? Date()
+        }
+    }
+
+    public static func dateFromFilename(_ filename: String) -> Date? {
+        guard let match = filenamePattern?.firstMatch(in: filename, range: NSRange(filename.startIndex..., in: filename))
+            else { return nil }
+        func number(_ index: Int, fallback: Int = 0) -> Int {
+            guard let range = Range(match.range(at: index), in: filename) else { return fallback }
+            return Int(filename[range]) ?? fallback
+        }
+
+        var parts = DateComponents(calendar: Calendar(identifier: .gregorian), timeZone: .current)
+        parts.year = number(1)
+        parts.month = number(2)
+        parts.day = number(3)
+        parts.hour = number(4, fallback: 12)
+        parts.minute = number(5)
+        parts.second = number(6)
+        return parts.isValidDate ? parts.date : nil
+    }
+
     public static func mp4CreationDate(for url: URL) -> Date? {
-        guard ["mp4", "mov"].contains(url.pathExtension.lowercased()),
-              let handle = try? FileHandle(forReadingFrom: url) else {
-            return nil
-        }
-        defer { try? handle.close() }
+        guard isMovie(url), let file = try? FileHandle(forReadingFrom: url) else { return nil }
+        return creationDate(in: file)
+    }
 
-        guard let attributes = try? FileManager.default.attributesOfItem(atPath: url.path),
-              let fileSize = (attributes[.size] as? NSNumber)?.uint64Value,
-              let moov = findAtom(
-                named: "moov",
-                from: 0,
-                to: fileSize,
-                handle: handle
-              ),
-              let mvhd = findAtom(
-                named: "mvhd",
-                from: moov.payloadOffset,
-                to: moov.endOffset,
-                handle: handle
-              ) else {
-            return nil
-        }
+    private static func isMovie(_ url: URL) -> Bool {
+        ["mov", "mp4"].contains(url.pathExtension.lowercased())
+    }
 
+    private static func creationDate(in file: FileHandle) -> Date? {
+        defer { try? file.close() }
         do {
-            try handle.seek(toOffset: mvhd.payloadOffset)
-            guard let versionData = try handle.read(upToCount: 1),
-                  let version = versionData.first else {
-                return nil
+            let end = try file.seekToEnd()
+            guard let movie = try atom("moov", in: 0..<end, file: file),
+                  let header = try atom("mvhd", in: movie, file: file),
+                  header.upperBound - header.lowerBound >= 8 else { return nil }
+            try file.seek(toOffset: header.lowerBound)
+            let bytes = min(12, Int(header.upperBound - header.lowerBound))
+            guard let data = try file.read(upToCount: bytes), data.count == bytes else { return nil }
+            let seconds: UInt64
+            switch data[0] {
+            case 0: seconds = unsigned(data[4..<8])
+            case 1 where bytes == 12: seconds = unsigned(data[4..<12])
+            default: return nil
             }
-            try handle.seek(toOffset: mvhd.payloadOffset + 4)
-
-            let creationSeconds: UInt64
-            if version == 1 {
-                guard let data = try handle.read(upToCount: 8), data.count == 8 else {
-                    return nil
-                }
-                creationSeconds = readUInt64(data)
-            } else {
-                guard let data = try handle.read(upToCount: 4), data.count == 4 else {
-                    return nil
-                }
-                creationSeconds = UInt64(readUInt32(data))
-            }
-
-            guard creationSeconds > quickTimeEpochOffset else { return nil }
-            let unixSeconds = creationSeconds - quickTimeEpochOffset
-            let date = Date(timeIntervalSince1970: TimeInterval(unixSeconds))
-            let year = Calendar(identifier: .gregorian).component(.year, from: date)
-            return (2000...2200).contains(year) ? date : nil
+            guard seconds >= quickTimeEpoch else { return nil }
+            let date = Date(timeIntervalSince1970: Double(seconds - quickTimeEpoch))
+            guard (2000...2200).contains(Calendar(identifier: .gregorian).component(.year, from: date))
+                else { return nil }
+            return date
         } catch {
             return nil
         }
     }
 
-    public static func dateFromFilename(_ filename: String) -> Date? {
-        let pattern = #"(?<!\d)(20\d{2})[-_]?([01]\d)[-_]?([0-3]\d)(?:[T_ -]?([0-2]\d)(?:[-_]?([0-5]\d))?(?:[-_]?([0-5]\d))?)?(?!\d)"#
-        guard let regex = try? NSRegularExpression(pattern: pattern),
-              let match = regex.firstMatch(
-                in: filename,
-                range: NSRange(filename.startIndex..., in: filename)
-              ) else {
-            return nil
-        }
-
-        func value(at index: Int, default fallback: Int) -> Int {
-            let range = match.range(at: index)
-            guard range.location != NSNotFound,
-                  let swiftRange = Range(range, in: filename) else {
-                return fallback
+    /// Only read atom headers. Large video payloads are skipped with a seek. Bound
+    /// lengths by the current parent before adding them to an untrusted offset.
+    private static func atom(_ name: String, in range: Range<UInt64>,
+                             file: FileHandle) throws -> Range<UInt64>? {
+        var offset = range.lowerBound
+        while range.upperBound - offset >= 8 {
+            try file.seek(toOffset: offset)
+            guard let header = try file.read(upToCount: 8), header.count == 8 else { return nil }
+            let remaining = range.upperBound - offset
+            var length = unsigned(header.prefix(4))
+            var headerLength: UInt64 = 8
+            if length == 1 {
+                guard remaining >= 16, let extended = try file.read(upToCount: 8),
+                      extended.count == 8 else { return nil }
+                length = unsigned(extended)
+                headerLength = 16
+            } else if length == 0 {
+                length = remaining
             }
-            return Int(filename[swiftRange]) ?? fallback
-        }
-
-        var components = DateComponents()
-        components.calendar = Calendar(identifier: .gregorian)
-        components.timeZone = .current
-        components.year = value(at: 1, default: 0)
-        components.month = value(at: 2, default: 1)
-        components.day = value(at: 3, default: 1)
-        components.hour = value(at: 4, default: 12)
-        components.minute = value(at: 5, default: 0)
-        components.second = value(at: 6, default: 0)
-        return components.date
-    }
-
-    private struct Atom {
-        let payloadOffset: UInt64
-        let endOffset: UInt64
-    }
-
-    private static func findAtom(
-        named target: String,
-        from start: UInt64,
-        to limit: UInt64,
-        handle: FileHandle
-    ) -> Atom? {
-        var offset = start
-        while offset + 8 <= limit {
-            do {
-                try handle.seek(toOffset: offset)
-                guard let header = try handle.read(upToCount: 8), header.count == 8 else {
-                    return nil
-                }
-
-                let shortSize = UInt64(readUInt32(header.prefix(4)))
-                let typeData = header.suffix(4)
-                let type = String(data: typeData, encoding: .ascii) ?? ""
-                var headerSize: UInt64 = 8
-                var atomSize = shortSize
-
-                if shortSize == 1 {
-                    guard let extended = try handle.read(upToCount: 8), extended.count == 8 else {
-                        return nil
-                    }
-                    atomSize = readUInt64(extended)
-                    headerSize = 16
-                } else if shortSize == 0 {
-                    atomSize = limit - offset
-                }
-
-                guard atomSize >= headerSize, offset + atomSize <= limit else {
-                    return nil
-                }
-
-                if type == target {
-                    return Atom(
-                        payloadOffset: offset + headerSize,
-                        endOffset: offset + atomSize
-                    )
-                }
-                offset += atomSize
-            } catch {
-                return nil
+            guard length >= headerLength, length <= remaining else { return nil }
+            if header.suffix(4).elementsEqual(name.utf8) {
+                return (offset + headerLength)..<(offset + length)
             }
+            offset += length
         }
         return nil
     }
 
-    private static func readUInt32<T: DataProtocol>(_ data: T) -> UInt32 {
-        data.reduce(UInt32(0)) { ($0 << 8) | UInt32($1) }
-    }
-
-    private static func readUInt64<T: DataProtocol>(_ data: T) -> UInt64 {
-        data.reduce(UInt64(0)) { ($0 << 8) | UInt64($1) }
+    private static func unsigned<T: DataProtocol>(_ data: T) -> UInt64 {
+        data.reduce(0) { ($0 << 8) | UInt64($1) }
     }
 }

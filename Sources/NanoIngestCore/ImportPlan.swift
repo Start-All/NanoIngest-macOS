@@ -20,12 +20,8 @@ struct ImportPlan {
         }
 
         let date = profile.dateStrategy == .modified ? clip.modifiedAt
-            : MediaDateReader.bestDate(for: clip.url, strategy: profile.dateStrategy)
-        let folder = try TemplateRenderer.renderFolder(template: profile.folderTemplate,
-            date: date, timeZoneIdentifier: profile.timeZoneIdentifier)
-        let name = try TemplateRenderer.renderFilename(template: profile.filenameTemplate,
-            date: date, sourceURL: clip.url, timeZoneIdentifier: profile.timeZoneIdentifier)
-        let requested = folder.isEmpty ? name : "\(folder)/\(name)"
+            : MediaDateReader.bestDate(for: input, strategy: profile.dateStrategy)
+        let requested = try TemplateRenderer.path(for: profile, date: date, sourceURL: clip.url)
         // Keep Build 11's exact field order, delimiter, timestamp precision and path spelling.
         let fields = [profile.id.uuidString, volume.volumeUUID.isEmpty ? volume.volumeName : volume.volumeUUID,
                       clip.relativePath, String(clip.byteCount), String(Int64(clip.modifiedAt.timeIntervalSince1970)),
