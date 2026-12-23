@@ -1,9 +1,24 @@
 import Foundation
 
-struct TelegramClient {
+private final class NoTelegramRedirects: NSObject, URLSessionTaskDelegate, Sendable {
+    func urlSession(_ session: URLSession, task: URLSessionTask,
+                    willPerformHTTPRedirection response: HTTPURLResponse, newRequest request: URLRequest,
+                    completionHandler: @escaping (URLRequest?) -> Void) {
+        completionHandler(nil)
+    }
+}
+
+enum TelegramClient {
+    private static let session: URLSession = {
+        let options = URLSessionConfiguration.ephemeral
+        options.httpCookieStorage = nil
+        options.urlCache = nil
+        options.urlCredentialStorage = nil
+        return URLSession(configuration: options, delegate: NoTelegramRedirects(), delegateQueue: nil)
+    }()
+
     private struct APIResponse: Decodable {
         let ok: Bool
-        let description: String?
     }
 
     static func sendMessage(
@@ -11,6 +26,11 @@ struct TelegramClient {
         chatID: String,
         text: String
     ) async throws {
+        let request = try request(token: token, chatID: chatID, text: text)
+        try await send(request)
+    }
+
+    static func request(token: String, chatID: String, text: String) throws -> URLRequest {
         let cleanToken = token.trimmingCharacters(in: .whitespacesAndNewlines)
         let cleanChatID = chatID.trimmingCharacters(in: .whitespacesAndNewlines)
 
@@ -38,10 +58,14 @@ struct TelegramClient {
             "text": String(text.prefix(4_000))
         ])
 
+        return request
+    }
+
+    private static func send(_ request: URLRequest) async throws {
         let data: Data
         let response: URLResponse
         do {
-            (data, response) = try await URLSession.shared.data(for: request)
+            (data, response) = try await session.data(for: request)
         } catch {
             // Do not surface URLSession's request URL because the Bot Token is
             // necessarily embedded in the Telegram Bot API path.
@@ -51,9 +75,7 @@ struct TelegramClient {
         guard let http = response as? HTTPURLResponse,
               (200...299).contains(http.statusCode),
               decoded?.ok == true else {
-            throw TelegramError.api(
-                decoded?.description ?? String(localized: "Telegram 返回了无效响应")
-            )
+            throw TelegramError.api((response as? HTTPURLResponse)?.statusCode ?? 0)
         }
     }
 }
@@ -62,7 +84,7 @@ enum TelegramError: LocalizedError {
     case invalidToken
     case missingChatID
     case network
-    case api(String)
+    case api(Int)
 
     var errorDescription: String? {
         switch self {
@@ -72,8 +94,8 @@ enum TelegramError: LocalizedError {
             return String(localized: "请填写 Telegram Chat ID 或 @频道用户名")
         case .network:
             return String(localized: "无法连接 Telegram，请检查网络后重试")
-        case .api(let message):
-            return String(localized: "Telegram 发送失败：\(message)")
+        case .api(let code):
+            return String(localized: "Telegram 发送失败（HTTP \(code)），请检查机器人和聊天权限")
         }
     }
 }

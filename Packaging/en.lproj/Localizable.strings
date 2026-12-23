@@ -259,7 +259,6 @@
 "正在请求 macOS 通知权限…" = "Requesting notification access…";
 "Bot Token 已从应用配置中移除" = "Bot token removed from settings";
 "正在发送测试消息…" = "Sending test message…";
-"✅ NanoIngest Telegram 通知测试成功\n这台 Mac 已可以通过此机器人发送导入状态。\n时间：%@" = "✅ NanoIngest Telegram test succeeded\nThis Mac can now send import updates through this bot.\nSent at %@";
 "测试消息发送成功" = "Test message sent";
 "已请求重新传输" = "Retry requested";
 "%lld 个文件将在对应 Nano 下次连接时原子覆盖原目标" = "The next time the matching Nano connects, NanoIngest will replace the selected files (%lld) at their original destinations.";
@@ -356,16 +355,10 @@
 "开始补传通知发送成功" = "Queue start notification sent";
 "✅ NanoIngest 补传完成" = "✅ NanoIngest · Queue sync complete";
 "⚠️ NanoIngest 补传异常" = "⚠️ NanoIngest · Queue sync needs attention";
-"无成功补传" = "No queued files were transferred";
 "已补传：%lld" = "Synced %lld";
-"补传完成通知发送成功" = "Queue completion notification sent";
-"补传异常通知发送成功" = "Queue error notification sent";
 "%@年%lld月%lld日" = "%@-%02lld-%02lld";
 "%@：%lld" = "%@ × %lld";
-"未提供原因" = "No reason given";
-"未知文件" = "Unknown file";
 "规则“%@”" = "Rule “%@”";
-"未提供错误原因" = "No error details available";
 "%lld. %@：%@" = "%lld. %@ — %@";
 "另有 %lld 条错误因消息长度限制未列出" = "Additional errors omitted to fit the message (%lld)";
 "、" = ", ";
@@ -416,11 +409,9 @@
 "%@，但文件夹授权需要刷新" = "%@. Renew folder access.";
 "路径存在，但访问被 macOS 拒绝" = "The path exists, but macOS denied access";
 "%@：%@" = "%@ — %@";
-"Telegram 返回了无效响应" = "Invalid response from Telegram";
 "Bot Token 格式不正确" = "Invalid bot token format";
 "请填写 Telegram Chat ID 或 @频道用户名" = "Enter a Telegram chat ID or @channel";
 "无法连接 Telegram，请检查网络后重试" = "Cannot reach Telegram. Check your network and try again.";
-"Telegram 发送失败：%@" = "Could not send the Telegram message (%@)";
 "目录模板包含不安全的路径组件" = "The folder template contains an unsafe path component";
 "文件名模板生成了空文件名" = "The filename template produced an empty name";
 "〈目录模板无效〉" = "〈Invalid folder template〉";
@@ -461,3 +452,6 @@
 "最近的设置尚未保存" = "Recent settings could not be saved";
 "访达未能打开共享位置" = "Finder could not open the share.";
 "请选择已挂载的共享文件夹，或填写 SMB 地址" = "Select a mounted share or enter an SMB address.";
+"Telegram 发送失败（HTTP %lld），请检查机器人和聊天权限" = "Telegram delivery failed (HTTP %lld). Check your bot and chat permissions.";
+"✅ NanoIngest Telegram 通知测试成功" = "✅ NanoIngest Telegram test succeeded";
+"补传结果通知发送成功" = "Queue results sent";

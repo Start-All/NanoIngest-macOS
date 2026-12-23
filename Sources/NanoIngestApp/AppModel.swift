@@ -12,6 +12,7 @@ final class AppModel: ObservableObject {
     @Published var configuration: AppConfiguration {
         didSet {
             guard hasFinishedInitialization, configurationIssue == nil, configuration != oldValue else { return }
+            if oldValue.telegram != configuration.telegram { outbox.cancel() }
             scheduleConfigurationSave()
             guard hasStarted else { return }
             if oldValue.profiles != configuration.profiles {
@@ -66,10 +67,8 @@ final class AppModel: ObservableObject {
     private var connectionGate = ConnectionGate()
     private var detection: Task<Void, Never>?
     private var telegramNotifiedMountPaths = Set<String>()
-    private var telegramSendTail: (
-        id: UUID,
-        task: Task<Void, Never>
-    )?
+    private let outbox = TelegramOutbox()
+    private var composer: TelegramComposer { TelegramComposer(configuration.telegram) }
     private var pendingNoMediaEjects: [
         String: (token: UUID, task: Task<Void, Never>)
     ] = [:]
@@ -370,32 +369,7 @@ final class AppModel: ObservableObject {
 
     func testTelegram() {
         telegramStatusText = String(localized: "正在发送测试消息…")
-        let token = configuration.telegram.botToken
-        let chatID = configuration.telegram.chatID
-        Task {
-            do {
-                let formatter = DateFormatter()
-                formatter.dateStyle = .medium
-                formatter.timeStyle = .medium
-                try await TelegramClient.sendMessage(
-                    token: token,
-                    chatID: chatID,
-                    text: String(localized: """
-                    ✅ NanoIngest Telegram 通知测试成功
-                    这台 Mac 已可以通过此机器人发送导入状态。
-                    时间：\(formatter.string(from: Date()))
-                    """)
-                )
-                await MainActor.run {
-                    self.telegramStatusText = String(localized: "测试消息发送成功")
-                }
-            } catch {
-                await MainActor.run {
-                    self.telegramStatusText = error.localizedDescription
-                    self.presentedError = error.localizedDescription
-                }
-            }
-        }
+        deliver(composer.test())
     }
 
     func requestRetransfer(recordIDs: Set<UUID>) {
@@ -588,10 +562,10 @@ final class AppModel: ObservableObject {
             return
         }
 
-        sendTelegramDeviceConnectedNotification(
-            descriptor: descriptor,
-            matchingProfiles: matchingProfiles
-        )
+        if let notice = composer.connected(descriptor, profiles: matchingProfiles),
+           telegramNotifiedMountPaths.insert(descriptor.mountURL.standardizedFileURL.path).inserted {
+            deliver(notice)
+        }
         if configuration.autoConnectSMB {
             connectSMBIfNeeded()
         }
@@ -614,7 +588,7 @@ final class AppModel: ObservableObject {
                         guard let self else { return }
                         self.statusText = String(localized: "开始传输 \(context.filename)")
                         self.detailText = String(localized: "已确认新素材，正在执行传输任务")
-                        self.sendTelegramStartNotification(context: context)
+                        self.deliver(self.composer.start(context))
                     }
                 }
             )
@@ -623,9 +597,7 @@ final class AppModel: ObservableObject {
                 progress: progressHandler(),
                 onTransferStarted: { [weak self = self] context in
                     Task { @MainActor [weak self] in
-                        self?.sendTelegramStagingFlushStartNotification(
-                            context: context
-                        )
+                        self?.announceResume(context)
                     }
                 }
             )
@@ -662,9 +634,7 @@ final class AppModel: ObservableObject {
                 progress: progressHandler(),
                 onTransferStarted: { [weak self = self] context in
                     Task { @MainActor [weak self] in
-                        self?.sendTelegramStagingFlushStartNotification(
-                            context: context
-                        )
+                        self?.announceResume(context)
                     }
                 }
             )
@@ -726,8 +696,10 @@ final class AppModel: ObservableObject {
             statusText = String(localized: "等待设备")
             detailText = String(localized: "没有发现需要处理的新素材")
         }
-        sendTelegramIngestNotifications(events: ingestEvents)
-        sendTelegramStagingFlushResultNotification(events: flushEvents)
+        let reports = composer
+        for notice in reports.results(ingestEvents, resuming: false) + reports.results(flushEvents, resuming: true) {
+            deliver(notice)
+        }
     }
 
     private func handleUnmount(_ url: URL) {
@@ -840,10 +812,7 @@ final class AppModel: ObservableObject {
                 } else {
                     self?.statusText = String(localized: "设备已安全弹出")
                     self?.detailText = descriptor.volumeName
-                    self?.sendTelegramSafeEjectNotification(
-                        descriptor: descriptor,
-                        reason: telegramReason
-                    )
+                    if let self { self.deliver(self.composer.ejected(descriptor, reason: telegramReason)) }
                 }
             }
         }
@@ -1198,470 +1167,19 @@ final class AppModel: ObservableObject {
         UNUserNotificationCenter.current().add(request)
     }
 
-    private func sendTelegramDeviceConnectedNotification(
-        descriptor: VolumeDescriptor,
-        matchingProfiles: [IngestProfile]
-    ) {
-        let settings = configuration.telegram
-        guard settings.enabled, settings.notifyOnDeviceConnected else { return }
-
-        let mountPath = descriptor.mountURL.standardizedFileURL.path
-        guard telegramNotifiedMountPaths.insert(mountPath).inserted else { return }
-
-        let matchingProfileSummary = uniqueSummary(
-            matchingProfiles.map(\.name),
-            fallback: String(localized: "导入规则")
-        )
-        let lines = [
-            String(localized: "🔌 NanoIngest 设备已连接"),
-            String(localized: "设备：\(descriptor.volumeName)"),
-            String(localized: "匹配规则：\(matchingProfileSummary)"),
-            String(localized: "时间：\(telegramTimestamp())")
-        ]
-        sendTelegram(
-            text: lines.joined(separator: "\n"),
-            successStatus: String(localized: "设备连接通知发送成功")
-        )
+    private func announceResume(_ context: TransferStartContext) {
+        deliver(composer.resume(context, profiles: configuration.profiles, ledger: ledgerRecords))
     }
 
-    private func sendTelegramSafeEjectNotification(
-        descriptor: VolumeDescriptor,
-        reason: String
-    ) {
-        let settings = configuration.telegram
-        guard settings.enabled, settings.notifyOnSafeEject else { return }
-
-        let lines = [
-            String(localized: "⏏️ NanoIngest 设备已安全弹出"),
-            String(localized: "设备：\(descriptor.volumeName)"),
-            String(localized: "原因：\(reason)"),
-            String(localized: "时间：\(telegramTimestamp())")
-        ]
-        sendTelegram(
-            text: lines.joined(separator: "\n"),
-            successStatus: String(localized: "设备安全弹出通知发送成功")
-        )
-    }
-
-    private func sendTelegramStartNotification(
-        context: TransferStartContext
-    ) {
-        let settings = configuration.telegram
-        guard settings.enabled, settings.notifyOnStart else { return }
-
-        let task = context.isRequestedRetry
-            ? String(localized: "重新传输账本中指定的素材")
-            : String(localized: "导入新素材")
-        let deviceName = compactTelegramField(
-            context.sourceDeviceName,
-            fallback: String(localized: "未知设备")
-        )
-        let profileName = compactTelegramField(
-            context.profileName,
-            fallback: String(localized: "导入规则")
-        )
-        let lines = [
-            String(localized: "📥 NanoIngest 开始传输"),
-            String(localized: "设备：\(deviceName)"),
-            String(localized: "规则：\(profileName)"),
-            String(localized: "任务：\(task)"),
-            String(localized: "时间：\(telegramTimestamp())")
-        ]
-        sendTelegram(
-            text: lines.joined(separator: "\n"),
-            successStatus: String(localized: "开始传输通知发送成功")
-        )
-    }
-
-    private func sendTelegramIngestNotifications(
-        events: [TransferEvent]
-    ) {
-        let settings = configuration.telegram
-        guard settings.enabled, !events.isEmpty else { return }
-
-        let imported = events.filter { $0.status == .imported }
-        let skipped = events.filter { $0.status == .skipped }
-        let staged = events.filter { $0.status == .staged }
-        let failures = events.filter { $0.status == .failed }
-
-        if settings.notifyOnSuccess, !imported.isEmpty || !skipped.isEmpty {
-            var lines = [
-                String(localized: "✅ NanoIngest 传输完成"),
-                String(localized: "设备：\(deviceSummary(events))"),
-                String(localized: "规则：\(profileSummary(events))"),
-                "",
-                String(localized: "媒体日期：")
-            ]
-            let dateLines = mediaDateLines(events: imported)
-            lines.append(contentsOf: dateLines.isEmpty ? [String(localized: "无新上传")] : dateLines)
-            lines.append(contentsOf: [
-                "",
-                String(localized: "已上传：\(imported.count)"),
-                String(localized: "已跳过：\(skipped.count)"),
-                String(localized: "时间：\(telegramTimestamp())")
-            ])
-            sendTelegram(
-                text: lines.joined(separator: "\n"),
-                successStatus: String(localized: "传输完成通知发送成功")
-            )
-        }
-
-        if settings.notifyOnStaged, !staged.isEmpty {
-            var lines = [
-                String(localized: "📦 NanoIngest 素材已进入待传区"),
-                String(localized: "设备：\(deviceSummary(staged))"),
-                String(localized: "规则：\(profileSummary(staged))"),
-                "",
-                String(localized: "原因：")
-            ]
-            lines.append(contentsOf: stagingReasonLines(events: staged))
-            lines.append(contentsOf: [
-                "",
-                String(localized: "本次新增待传：\(staged.count)"),
-                String(localized: "时间：\(telegramTimestamp())")
-            ])
-            sendTelegram(
-                text: lines.joined(separator: "\n"),
-                successStatus: String(localized: "待传区通知发送成功")
-            )
-        }
-
-        if settings.notifyOnFailure, !failures.isEmpty {
-            let headerLines = [
-                String(localized: "⚠️ NanoIngest 处理异常"),
-                String(localized: "设备：\(deviceSummary(events))"),
-                String(localized: "规则：\(profileSummary(events))"),
-                "",
-                String(localized: "已上传：\(imported.count)"),
-                String(localized: "待传：\(staged.count)"),
-                String(localized: "失败：\(failures.count)"),
-                "",
-                String(localized: "错误明细：")
-            ]
-            let text = detailedTelegramMessage(
-                headerLines: headerLines,
-                detailLines: failureDetailLines(events: failures),
-                footerLines: [
-                    "",
-                    String(localized: "时间：\(telegramTimestamp())")
-                ]
-            )
-            sendTelegram(
-                text: text,
-                successStatus: String(localized: "处理异常通知发送成功")
-            )
-        }
-    }
-
-    private func sendTelegramStagingFlushStartNotification(
-        context: TransferStartContext
-    ) {
-        let settings = configuration.telegram
-        guard settings.enabled, settings.notifyOnStagingFlush else { return }
-
-        let enabledProfileIDs = Set(
-            configuration.profiles.filter(\.enabled).map(\.id)
-        )
-        let stagedRecords = ledgerRecords.filter {
-            $0.status == .staged
-                && enabledProfileIDs.contains($0.profileID)
-        }
-        let devices = stagedRecords.map(\.sourceDeviceName)
-            + [context.sourceDeviceName]
-        var destinations = stagedRecords.compactMap { record in
-            configuration.profiles.first {
-                $0.id == record.profileID
-            }?.destination.displayPath
-        }
-        if let currentDestination = configuration.profiles.first(where: {
-            $0.id == context.profileID
-        })?.destination.displayPath {
-            destinations.append(currentDestination)
-        }
-        let deviceNames = uniqueSummary(
-            devices,
-            fallback: String(localized: "未知设备")
-        )
-        let destinationNames = uniqueSummary(
-            destinations,
-            fallback: String(localized: "已配置的 NAS 目标")
-        )
-        let lines = [
-            String(localized: "🔄 NanoIngest 开始补传"),
-            String(localized: "设备：\(deviceNames)"),
-            String(localized: "待传文件：\(max(context.pendingFileCount, 1))"),
-            String(localized: "目标：\(destinationNames)"),
-            String(localized: "时间：\(telegramTimestamp())")
-        ]
-        sendTelegram(
-            text: lines.joined(separator: "\n"),
-            successStatus: String(localized: "开始补传通知发送成功")
-        )
-    }
-
-    private func sendTelegramStagingFlushResultNotification(
-        events: [TransferEvent]
-    ) {
-        let settings = configuration.telegram
-        guard settings.enabled,
-              settings.notifyOnStagingFlush,
-              !events.isEmpty else {
-            return
-        }
-
-        let imported = events.filter { $0.status == .imported }
-        let skipped = events.filter { $0.status == .skipped }
-        let failures = events.filter { $0.status == .failed }
-        var headerLines = [
-            failures.isEmpty
-                ? String(localized: "✅ NanoIngest 补传完成")
-                : String(localized: "⚠️ NanoIngest 补传异常"),
-            String(localized: "设备：\(deviceSummary(events))"),
-            "",
-            String(localized: "媒体日期：")
-        ]
-        let dateLines = mediaDateLines(events: imported)
-        headerLines.append(
-            contentsOf: dateLines.isEmpty ? [String(localized: "无成功补传")] : dateLines
-        )
-        headerLines.append(contentsOf: [
-            "",
-            String(localized: "已补传：\(imported.count)"),
-            String(localized: "已跳过：\(skipped.count)")
-        ])
-
-        let text: String
-        if failures.isEmpty {
-            headerLines.append(String(localized: "时间：\(telegramTimestamp())"))
-            text = headerLines.joined(separator: "\n")
-        } else {
-            headerLines.append(String(localized: "失败：\(failures.count)"))
-            headerLines.append("")
-            headerLines.append(String(localized: "错误明细："))
-            text = detailedTelegramMessage(
-                headerLines: headerLines,
-                detailLines: failureDetailLines(events: failures),
-                footerLines: [
-                    "",
-                    String(localized: "时间：\(telegramTimestamp())")
-                ]
-            )
-        }
-        sendTelegram(
-            text: text,
-            successStatus: failures.isEmpty
-                ? String(localized: "补传完成通知发送成功")
-                : String(localized: "补传异常通知发送成功")
-        )
-    }
-
-    private func mediaDateLines(events: [TransferEvent]) -> [String] {
-        var counts: [String: Int] = [:]
-        var labels: [String: String] = [:]
-
-        for event in events {
-            guard let mediaDate = event.mediaDate else { continue }
-            let timeZone = TimeZone(
-                identifier: event.mediaTimeZoneIdentifier
-            ) ?? .current
-            let calendar = Calendar(identifier: .gregorian)
-            let components = calendar.dateComponents(
-                in: timeZone,
-                from: mediaDate
-            )
-            guard let year = components.year,
-                  let month = components.month,
-                  let day = components.day else {
-                continue
-            }
-            let key = String(
-                format: "%04d-%02d-%02d",
-                year,
-                month,
-                day
-            )
-            counts[key, default: 0] += 1
-            // A year is a label. Numeric interpolation would add locale-specific grouping.
-            labels[key] = String(localized: "\(String(year))年\(month)月\(day)日")
-        }
-
-        return counts.keys.sorted().map { key in
-            String(localized: "\(labels[key] ?? key)：\(counts[key] ?? 0)")
-        }
-    }
-
-    private func stagingReasonLines(
-        events: [TransferEvent]
-    ) -> [String] {
-        var order: [String] = []
-        var counts: [String: Int] = [:]
-        for event in events {
-            let reason = compactTelegramField(
-                event.message,
-                fallback: String(localized: "未提供原因")
-            )
-            if counts[reason] == nil {
-                order.append(reason)
-            }
-            counts[reason, default: 0] += 1
-        }
-        return order.map { String(localized: "\($0)：\(counts[$0] ?? 0)") }
-    }
-
-    private func failureDetailLines(
-        events: [TransferEvent]
-    ) -> [String] {
-        events.enumerated().map { index, event in
-            let filename = URL(
-                fileURLWithPath: event.sourcePath
-            ).lastPathComponent
-            let subject: String
-            if event.byteCount > 0, !filename.isEmpty {
-                subject = compactTelegramField(
-                    filename,
-                    fallback: String(localized: "未知文件")
-                )
-            } else {
-                let ruleName = compactTelegramField(
-                    event.profileName,
-                    fallback: String(localized: "导入规则")
-                )
-                subject = String(localized: "规则“\(ruleName)”")
-            }
-            let message = truncatedTelegramField(
-                compactTelegramField(
-                    event.message,
-                    fallback: String(localized: "未提供错误原因")
-                ),
-                maximumCount: 700
-            )
-            return String(localized: "\(index + 1). \(subject)：\(message)")
-        }
-    }
-
-    private func detailedTelegramMessage(
-        headerLines: [String],
-        detailLines: [String],
-        footerLines: [String]
-    ) -> String {
-        let maximumCount = 3_900
-        var included: [String] = []
-
-        for detail in detailLines {
-            let candidateDetails = included + [detail]
-            let omittedCount = detailLines.count - candidateDetails.count
-            let candidate = (
-                headerLines
-                    + candidateDetails
-                    + (omittedCount > 0
-                        ? [String(localized: "另有 \(omittedCount) 条错误因消息长度限制未列出")]
-                        : [])
-                    + footerLines
-            ).joined(separator: "\n")
-            guard candidate.count <= maximumCount else { break }
-            included = candidateDetails
-        }
-
-        let omittedCount = detailLines.count - included.count
-        let message = (
-            headerLines
-                + included
-                + (omittedCount > 0
-                    ? [String(localized: "另有 \(omittedCount) 条错误因消息长度限制未列出")]
-                    : [])
-                + footerLines
-        ).joined(separator: "\n")
-        return String(message.prefix(maximumCount))
-    }
-
-    private func deviceSummary(
-        _ events: [TransferEvent]
-    ) -> String {
-        uniqueSummary(
-            events.map(\.sourceDeviceName),
-            fallback: String(localized: "未知设备")
-        )
-    }
-
-    private func profileSummary(
-        _ events: [TransferEvent]
-    ) -> String {
-        uniqueSummary(
-            events.map(\.profileName),
-            fallback: String(localized: "导入规则")
-        )
-    }
-
-    private func uniqueSummary(
-        _ values: [String],
-        fallback: String
-    ) -> String {
-        var seen = Set<String>()
-        let unique = values.compactMap { value -> String? in
-            let compact = compactTelegramField(value, fallback: "")
-            guard !compact.isEmpty, seen.insert(compact).inserted else {
-                return nil
-            }
-            return compact
-        }
-        return unique.isEmpty ? fallback : unique.joined(separator: String(localized: "、"))
-    }
-
-    private func compactTelegramField(
-        _ value: String,
-        fallback: String
-    ) -> String {
-        let compact = value
-            .split(whereSeparator: \.isWhitespace)
-            .joined(separator: " ")
-        return compact.isEmpty ? fallback : compact
-    }
-
-    private func truncatedTelegramField(
-        _ value: String,
-        maximumCount: Int
-    ) -> String {
-        guard value.count > maximumCount else { return value }
-        return "\(value.prefix(max(0, maximumCount - 1)))…"
-    }
-
-    private func telegramTimestamp() -> String {
-        let formatter = DateFormatter()
-        formatter.locale = Locale(identifier: "en_US_POSIX")
-        formatter.calendar = Calendar(identifier: .gregorian)
-        formatter.timeZone = .current
-        formatter.dateFormat = String(localized: "yyyy年M月d日 HH:mm")
-        return formatter.string(from: Date())
-    }
-
-    private func sendTelegram(
-        text: String,
-        successStatus: String
-    ) {
-        let settings = configuration.telegram
-        guard settings.enabled else { return }
-
-        let requestID = UUID()
-        let precedingTask = telegramSendTail?.task
-        let task = Task { @MainActor [weak self] in
-            await precedingTask?.value
-            guard let self else { return }
-            defer {
-                if self.telegramSendTail?.id == requestID {
-                    self.telegramSendTail = nil
-                }
-            }
-            do {
-                try await TelegramClient.sendMessage(
-                    token: settings.botToken,
-                    chatID: settings.chatID,
-                    text: text
-                )
-                self.telegramStatusText = successStatus
-            } catch {
-                self.telegramStatusText = error.localizedDescription
+    private func deliver(_ notice: TelegramNotice?) {
+        guard let notice else { return }
+        outbox.enqueue(notice, using: configuration.telegram) { [weak self] result in
+            switch result {
+            case .success(let confirmation): self?.telegramStatusText = confirmation
+            case .failure(let error):
+                self?.telegramStatusText = error.localizedDescription
+                if notice.isTest { self?.presentedError = error.localizedDescription }
             }
         }
-        telegramSendTail = (requestID, task)
     }
 }
