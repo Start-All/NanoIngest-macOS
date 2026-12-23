@@ -67,11 +67,6 @@ struct ContentView: View {
         } message: {
             Text(model.presentedError ?? "")
         }
-        .sheet(isPresented: $model.showingPermissionSetup) {
-            FullDiskAccessSetupView()
-                .environmentObject(model)
-                .frame(minWidth: 640, minHeight: 520)
-        }
     }
 
     private var visibleSections: [SidebarSection] {
@@ -151,29 +146,6 @@ private struct PermissionCenterView: View {
                 )
             }
 
-            Section(String(localized: "必需权限")) {
-                PermissionStatusRow(
-                    title: String(localized: "完全磁盘访问"),
-                    systemImage: "externaldrive.badge.checkmark",
-                    check: model.fullDiskAccess
-                )
-                Text(String(localized: "这是应用的强制运行条件。未通过时，设备监听、自动导入和 NAS 补传全部暂停。"))
-                    .font(.caption)
-                    .foregroundStyle(.secondary)
-                HStack {
-                    Button(String(localized: "打开完全磁盘访问设置")) {
-                        model.openFullDiskAccessSettings()
-                    }
-                    Button(String(localized: "在访达中显示应用")) {
-                        model.revealApplication()
-                    }
-                    Button(String(localized: "重新检查")) {
-                        model.refreshPermissionStatus()
-                    }
-                    .buttonStyle(.borderedProminent)
-                }
-            }
-
             Section(String(localized: "文件与文件夹")) {
                 PermissionStatusRow(
                     title: String(localized: "Nano 来源"),
@@ -206,7 +178,7 @@ private struct PermissionCenterView: View {
                         model.openFilesAndFoldersSettings()
                     }
                 }
-                .disabled(!model.hasRequiredFullDiskAccess)
+                Button(String(localized: "重新检查")) { model.refreshPermissionStatus() }
             }
 
             Section(String(localized: "系统服务")) {
@@ -235,73 +207,6 @@ private struct PermissionCenterView: View {
         }
         .formStyle(.grouped)
         .navigationTitle(String(localized: "权限检查"))
-    }
-}
-
-private struct FullDiskAccessSetupView: View {
-    @EnvironmentObject private var model: AppModel
-    @Environment(\.dismiss) private var dismiss
-
-    var body: some View {
-        VStack(alignment: .leading, spacing: 22) {
-            HStack(alignment: .top, spacing: 16) {
-                Image(systemName: "lock.shield.fill")
-                    .font(.system(size: 44))
-                    .foregroundStyle(
-                        model.hasRequiredFullDiskAccess ? .green : .orange
-                    )
-                VStack(alignment: .leading, spacing: 6) {
-                    Text(String(localized: "需要完全磁盘访问"))
-                        .font(.largeTitle.bold())
-                    Text(String(localized: "这是 NanoIngest 自动读取 Nano、写入 NAS 和在后台补传的必需权限。应用无法替你点击系统授权开关。"))
-                        .foregroundStyle(.secondary)
-                }
-            }
-
-            PermissionStatusRow(
-                title: String(localized: "当前检查结果"),
-                systemImage: "checkmark.shield",
-                check: model.fullDiskAccess
-            )
-
-            VStack(alignment: .leading, spacing: 12) {
-                SetupStep(number: 1, text: String(localized: "点击“打开系统设置”。"))
-                SetupStep(number: 2, text: String(localized: "在“隐私与安全性 → 完全磁盘访问权限”中添加 NanoIngest。"))
-                SetupStep(number: 3, text: String(localized: "打开 NanoIngest 旁边的开关；如系统要求，请验证管理员身份。"))
-                SetupStep(number: 4, text: String(localized: "返回本应用，权限会自动复查；也可以点击“重新检查”。"))
-            }
-
-            Text(String(localized: "如果列表中找不到应用，请先点击“在访达中显示应用”，然后使用系统设置中的“+”选择当前 NanoIngest.app。"))
-                .font(.caption)
-                .foregroundStyle(.secondary)
-
-            Spacer()
-
-            HStack {
-                Button(String(localized: "在访达中显示应用")) {
-                    model.revealApplication()
-                }
-                Button(String(localized: "打开系统设置")) {
-                    model.openFullDiskAccessSettings()
-                }
-                .buttonStyle(.borderedProminent)
-                Spacer()
-                Button(String(localized: "重新检查")) {
-                    model.refreshPermissionStatus()
-                }
-                if model.hasRequiredFullDiskAccess {
-                    Button(String(localized: "完成")) {
-                        dismiss()
-                    }
-                    .keyboardShortcut(.defaultAction)
-                } else {
-                    Button(String(localized: "稍后设置")) {
-                        dismiss()
-                    }
-                }
-            }
-        }
-        .padding(30)
     }
 }
 
@@ -647,28 +552,6 @@ private struct OverviewView: View {
                     title: String(localized: "状态"),
                     subtitle: String(localized: "事件驱动运行；空闲时不会扫描磁盘或 NAS。")
                 )
-
-                if !model.hasRequiredFullDiskAccess {
-                    GroupBox {
-                        HStack(spacing: 14) {
-                            Image(systemName: "lock.trianglebadge.exclamationmark.fill")
-                                .font(.system(size: 30))
-                                .foregroundStyle(.red)
-                            VStack(alignment: .leading, spacing: 4) {
-                                Text(String(localized: "自动导入已暂停"))
-                                    .font(.headline)
-                                Text(model.fullDiskAccess.detail)
-                                    .foregroundStyle(.secondary)
-                            }
-                            Spacer()
-                            Button(String(localized: "设置权限")) {
-                                model.showingPermissionSetup = true
-                            }
-                            .buttonStyle(.borderedProminent)
-                        }
-                        .padding(4)
-                    }
-                }
 
                 GroupBox {
                     HStack(spacing: 16) {

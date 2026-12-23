@@ -33,7 +33,7 @@ public struct VolumeDescriptor: Codable, Hashable, Identifiable, Sendable {
 }
 
 public struct MountEventDeduplicator: Sendable {
-    private var emittedMountPaths = Set<String>()
+    private var emitted: [String: VolumeDescriptor] = [:]
 
     public init() {}
 
@@ -43,15 +43,17 @@ public struct MountEventDeduplicator: Sendable {
             in: .whitespacesAndNewlines
         )
         guard !path.isEmpty, !name.isEmpty else { return false }
-        return emittedMountPaths.insert(path).inserted
+        guard emitted[path] != descriptor else { return false }
+        emitted[path] = descriptor
+        return true
     }
 
     public mutating func remove(_ mountURL: URL) {
-        emittedMountPaths.remove(mountURL.standardizedFileURL.path)
+        emitted.removeValue(forKey: mountURL.standardizedFileURL.path)
     }
 
     public mutating func reset() {
-        emittedMountPaths.removeAll()
+        emitted.removeAll()
     }
 }
 

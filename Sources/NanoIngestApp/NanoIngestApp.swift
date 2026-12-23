@@ -72,6 +72,10 @@ final class AppDelegate: NSObject, NSApplicationDelegate {
         }
     }
 
+    func applicationWillTerminate(_ notification: Notification) {
+        AppModel.shared.stopMonitoring()
+    }
+
     func applicationShouldTerminateAfterLastWindowClosed(
         _ sender: NSApplication
     ) -> Bool {
@@ -93,15 +97,9 @@ private struct MenuBarContent: View {
         SettingsLink {
             Text(String(localized: "打开 NanoIngest"))
         }
-        if !model.hasRequiredFullDiskAccess {
-            Button(String(localized: "打开完全磁盘访问设置")) {
-                model.openFullDiskAccessSettings()
-            }
-        }
         Button(String(localized: "立即检查已挂载设备")) {
             model.scanNow()
         }
-        .disabled(!model.hasRequiredFullDiskAccess)
         Divider()
         Button(String(localized: "退出")) {
             model.quit()

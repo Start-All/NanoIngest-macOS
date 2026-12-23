@@ -2,12 +2,10 @@
 extension AppModel {
     func loadSample(online: Bool, progressPercent: Int?, queued: Int) {
         precondition(!hasStarted && !monitoringStarted)
-        hasFinishedInitialization = false  // No saves or permission checks.
         var rule = IngestProfile(name: "Osmo Nano", timeZoneIdentifier: "Etc/UTC")
         rule.source.authorizationFolder = FolderReference(displayPath: "/Volumes/CameraDemo/DCIM")
         rule.destination = FolderReference(displayPath: "/Volumes/ExampleNAS/Clips")
         configuration = AppConfiguration(profiles: [rule])
-        fullDiskAccess = .granted(String(localized: "完全磁盘访问已通过实际读取检查"))
         sourceAccess = .granted(String(localized: "Nano 的 DCIM 授权位置和素材目录均可读取"))
         destinationAccess = online
             ? .granted(String(localized: "NAS 目标存在且系统报告为可写"))
@@ -56,7 +54,7 @@ extension AppModel {
             )
         } else {
             statusText = String(localized: "处理完成")
-            detailText = String(localized: "已导入 \(clips.count - queued) 个，待传 \(queued) 个")
+            detailText = String(localized: "已导入 \(clips.count - queued) 个，待传 \(queued) 个，跳过 \(0) 个")
             progress = nil
         }
     }

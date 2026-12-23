@@ -1,0 +1,105 @@
+import AppKit
+import Foundation
+import NanoIngestCore
+
+extension AppModel {
+    func openFilesAndFoldersSettings() {
+        openSystemSettingsPane(
+            "x-apple.systempreferences:com.apple.preference.security?Privacy_FilesAndFolders"
+        )
+    }
+
+    func openLocalNetworkSettings() {
+        openSystemSettingsPane(
+            "x-apple.systempreferences:com.apple.preference.security?Privacy_LocalNetwork"
+        )
+    }
+
+    func openNotificationSettings() {
+        openSystemSettingsPane(
+            "x-apple.systempreferences:com.apple.Notifications-Settings.extension"
+        )
+    }
+
+    func revealApplication() {
+        NSWorkspace.shared.activateFileViewerSelecting([Bundle.main.bundleURL])
+    }
+
+    private func openSystemSettingsPane(_ rawURL: String) {
+        guard let url = URL(string: rawURL) else { return }
+        NSWorkspace.shared.open(url)
+    }
+
+    func refreshPermissionStatus() {
+        guard hasStarted else { return }
+        scheduleAccessCheck(immediate: true)
+        refreshNotificationPermission()
+    }
+
+    func scheduleAccessCheck(immediate: Bool = false) {
+        guard monitoringStarted else { return }
+        accessTask?.cancel()
+        accessTask = Task { [weak self, configuration, access] in
+            if !immediate {
+                do { try await Task.sleep(for: .milliseconds(350)) } catch { return }
+            }
+            guard let report = await access.inspect(configuration), !Task.isCancelled, let self,
+                  self.configuration.profiles == configuration.profiles,
+                  self.configuration.stagingFolder == configuration.stagingFolder else { return }
+            self.ruleAccess = report.profiles
+            self.sourceAccess = report.aggregate(\.source)
+            self.destinationAccess = report.aggregate(\.destination)
+            self.stagingAccess = report.staging
+            if report.configuration != configuration {
+                var current = self.configuration
+                current.profiles = report.configuration.profiles
+                current.stagingFolder = report.configuration.stagingFolder
+                self.configuration = current
+            }
+        }
+    }
+
+    func testSourceAccess(for profileID: UUID) {
+        guard let rule = configuration.profiles.first(where: { $0.id == profileID }) else { return }
+        sourceAccess = .checking()
+        Task {
+            let result = await access.checkSource(rule.source)
+            guard configuration.profiles.contains(rule) else { return }
+            sourceAccess = result
+            ruleAccess[profileID] = RuleAccess(source: result, destination: ruleAccess[profileID]?.destination ?? .checking())
+            reportTest(result)
+        }
+    }
+
+    func testDestination(for profileID: UUID) {
+        guard let rule = configuration.profiles.first(where: { $0.id == profileID }) else { return }
+        destinationAccess = .checking()
+        Task {
+            let result = await access.checkStorage(rule.destination, queue: false, test: true)
+            guard configuration.profiles.contains(rule) else { return }
+            destinationAccess = result
+            ruleAccess[profileID] = RuleAccess(source: ruleAccess[profileID]?.source ?? .checking(), destination: result)
+            reportTest(result)
+        }
+    }
+
+    func testStagingFolder() {
+        let reference = configuration.stagingFolder
+        stagingAccess = .checking()
+        Task {
+            let result = await access.checkStorage(reference, queue: true, test: true)
+            guard configuration.stagingFolder == reference else { return }
+            stagingAccess = result
+            reportTest(result)
+        }
+    }
+
+    private func reportTest(_ result: PermissionCheck) {
+        if result.state == .granted {
+            statusText = String(localized: "检查通过")
+            detailText = result.detail
+        } else {
+            presentedError = result.detail
+        }
+    }
+}

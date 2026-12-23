@@ -1,0 +1,116 @@
+import AppKit
+import Foundation
+import NanoIngestCore
+
+extension AppModel {
+    @discardableResult
+    func addProfile() -> UUID {
+        var profile = IngestProfile()
+        profile.name = String(localized: "新导入规则")
+        profile.source.volumeName = ""
+        configuration.profiles.append(profile)
+        return profile.id
+    }
+
+    @discardableResult
+    func duplicateProfile(_ profileID: UUID) -> UUID? {
+        guard var copy = configuration.profiles.first(where: { $0.id == profileID }) else {
+            return nil
+        }
+        copy.id = UUID()
+        copy.name += String(localized: " 副本")
+        copy.enabled = false
+        configuration.profiles.append(copy)
+        return copy.id
+    }
+
+    func removeProfile(_ profileID: UUID) {
+        guard !ledgerRecords.contains(where: { $0.status == .staged && $0.profileID == profileID }) else {
+            presentedError = String(localized: "此规则仍有待传文件。请先补传，或在账本中移除相关记录并保留暂存副本。")
+            return
+        }
+        configuration.profiles.removeAll { $0.id == profileID }
+        if configuration.profiles.isEmpty {
+            configuration.profiles.append(IngestProfile())
+        }
+    }
+
+    func chooseDestination(for profileID: UUID) {
+        chooseFolder(title: String(localized: "选择传输目标文件夹")) { [weak self] reference in
+            guard let self else { return }
+            self.updateProfile(profileID) { $0.destination = reference }
+            self.suggestSMBIfNeeded()
+            self.scanWhenReady(profileID)
+        }
+    }
+
+    func chooseStagingFolder() {
+        chooseFolder(title: String(localized: "选择本地待传文件夹")) { [weak self] reference in
+            guard let self else { return }
+            self.configuration.stagingFolder = reference
+            self.refreshPermissionStatus()
+        }
+    }
+
+    func pairSource(for profileID: UUID) {
+        chooseFolder(title: String(localized: "选择 Nano 的 DCIM 文件夹")) { [weak self] reference in
+            guard let self, let url = try? reference.resolvedURL() else { return }
+            let values = try? url.resourceValues(forKeys: [
+                .volumeNameKey,
+                .volumeUUIDStringKey,
+                .volumeIsRemovableKey
+            ])
+            self.updateProfile(profileID) { profile in
+                profile.source.authorizationFolder = reference
+                if profile.source.relativeFolders == ["DJI_001"] && url.lastPathComponent.uppercased().hasPrefix("DJI_") {
+                    profile.source.relativeFolders = ["."]
+                }
+                profile.source.volumeName = values?.volumeName ?? url.lastPathComponent
+                profile.source.volumeUUID = values?.volumeUUIDString ?? ""
+                if let removable = values?.volumeIsRemovable {
+                    profile.source.requireRemovable = removable
+                }
+            }
+            self.scanWhenReady(profileID)
+        }
+    }
+
+    private func scanWhenReady(_ id: UUID) {
+        guard monitoringStarted, let profile = configuration.profiles.first(where: { $0.id == id }),
+              profile.enabled, profile.source.authorizationFolder.isConfigured, profile.destination.isConfigured
+            else { return }
+        scanNow()
+    }
+
+    private func updateProfile(
+        _ profileID: UUID,
+        mutation: (inout IngestProfile) -> Void
+    ) {
+        guard let index = configuration.profiles.firstIndex(where: {
+            $0.id == profileID
+        }) else {
+            return
+        }
+        mutation(&configuration.profiles[index])
+    }
+
+    private func chooseFolder(
+        title: String,
+        completion: (FolderReference) -> Void
+    ) {
+        let panel = NSOpenPanel()
+        panel.title = title
+        panel.prompt = String(localized: "选择")
+        panel.canChooseFiles = false
+        panel.canChooseDirectories = true
+        panel.allowsMultipleSelection = false
+        panel.canCreateDirectories = true
+
+        guard panel.runModal() == .OK, let url = panel.url else { return }
+        do {
+            completion(try FolderReference.make(from: url))
+        } catch {
+            presentedError = String(localized: "无法保存文件夹权限：\(error.localizedDescription)")
+        }
+    }
+}

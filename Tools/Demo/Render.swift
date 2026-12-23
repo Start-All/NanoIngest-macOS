@@ -19,7 +19,7 @@ struct RenderDemo {
         let app = NSApplication.shared
         app.setActivationPolicy(.prohibited)
         app.appearance = NSAppearance(named: .aqua)
-        let model = AppModel.shared
+        let model = AppModel(preview: .init())
         let rect = NSRect(x: 0, y: 0, width: 980, height: 806)
         let window = NSWindow(contentRect: rect, styleMask: .borderless, backing: .buffered, defer: false)
         window.isReleasedWhenClosed = false

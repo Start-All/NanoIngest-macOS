@@ -10,7 +10,7 @@ mkdir -p "$out"
 out="$(cd "$out" && pwd)"
 cd "$scratch"
 cp "$root/Package.swift" .
-cp -R "$root/Sources" .
+cp -R "$root/Sources" "$root/Tests" .
 app=Sources/NanoIngestApp
 cat "$root/Tools/Demo/Model.swift" >> "$app/AppModel.swift"
 cat "$root/Tools/Demo/View.swift" >> "$app/ContentView.swift"
