@@ -115,4 +115,17 @@ final class QueueIntegrityTests: XCTestCase {
             XCTAssertTrue(history.isEmpty)
         }
     }
+
+    func testProgressIdentifiesTheActualRouteAndRule() async throws {
+        let f = try ImportFixture(online: false)
+        try f.clip()
+        let samples = Recorder<TransferProgress>()
+        _ = await f.engine.processVolume(f.volume, configuration: f.configuration,
+                                         progress: { samples.add($0) })
+        XCTAssertEqual(samples.values.map(\.writingToQueue), [true, true])
+        XCTAssertTrue(samples.values.allSatisfy { $0.profileID == f.profile.id })
+        try FileManager.default.createDirectory(at: f.share, withIntermediateDirectories: true)
+        _ = await f.engine.flushStaging(configuration: f.configuration, progress: { samples.add($0) })
+        XCTAssertEqual(samples.values.map(\.writingToQueue), [true, true, false, false])
+    }
 }

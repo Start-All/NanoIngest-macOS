@@ -21,11 +21,8 @@ cleanup() {
 }
 trap cleanup EXIT
 
-if [[ -d /Library/Developer/CommandLineTools/SDKs/MacOSX15.4.sdk ]]; then
-    export SDKROOT=/Library/Developer/CommandLineTools/SDKs/MacOSX15.4.sdk
-else
-    export SDKROOT="$(xcrun --sdk macosx --show-sdk-path)"
-fi
+# Link against the active Xcode SDK. Package.swift defines the minimum OS.
+export SDKROOT="$(xcrun --sdk macosx --show-sdk-path)"
 export CLANG_MODULE_CACHE_PATH="$PROJECT_CACHE"
 export SWIFTPM_MODULECACHE_OVERRIDE="$PROJECT_CACHE"
 

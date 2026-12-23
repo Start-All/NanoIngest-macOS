@@ -62,7 +62,7 @@ struct FileTransaction {
                 _ = unlinkat(temporary.folder.descriptor, temporary.name, 0)
             }
         }
-        let hash = try stream(to: output)
+        let hash = try stream(to: output, staging: staging)
         try output.synchronize()
         try output.close()
         // Even if read-back was disabled, deletion of an original needs a verified copy.
@@ -83,7 +83,7 @@ struct FileTransaction {
         return CopyResult(destination: destination, sha256: hash, action: .written)
     }
 
-    private func stream(to output: FileHandle) throws -> String {
+    private func stream(to output: FileHandle, staging: Bool) throws -> String {
         var completed: Int64 = 0
         var previous: Int64 = -1
         var lastUpdate = -Double.infinity
@@ -91,7 +91,8 @@ struct FileTransaction {
             let now = ProcessInfo.processInfo.systemUptime
             guard completed != previous, force || now - lastUpdate >= 0.2 else { return }
             progress(TransferProgress(profileName: profile.name, filename: source.name,
-                                      completedBytes: completed, totalBytes: stamp.size))
+                                      completedBytes: completed, totalBytes: stamp.size,
+                                      profileID: profile.id, writingToQueue: staging))
             lastUpdate = now
             previous = completed
         }

@@ -144,17 +144,23 @@ public struct TransferProgress: Hashable, Sendable {
     public var filename: String
     public var completedBytes: Int64
     public var totalBytes: Int64
+    public var profileID: UUID?
+    public var writingToQueue: Bool
 
     public init(
         profileName: String,
         filename: String,
         completedBytes: Int64,
-        totalBytes: Int64
+        totalBytes: Int64,
+        profileID: UUID? = nil,
+        writingToQueue: Bool = false
     ) {
         self.profileName = profileName
         self.filename = filename
         self.completedBytes = completedBytes
         self.totalBytes = totalBytes
+        self.profileID = profileID
+        self.writingToQueue = writingToQueue
     }
 }
 
