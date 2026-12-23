@@ -74,6 +74,9 @@ if LC_ALL=C grep -aqE '/Users/|/var/folders/|/private/tmp/|/home/runner/' "$PROJ
     exit 1
 fi
 
+find "$PROJECT_APP" -type d -exec chmod 755 {} +
+find "$PROJECT_APP" -type f -exec chmod 644 {} +
+chmod 755 "$PROJECT_APP/Contents/MacOS/NanoIngest"
 xattr -cr "$PROJECT_APP"
 if [[ "$PROJECT_SIGNING_IDENTITY" == "-" ]]; then
     codesign \
@@ -97,16 +100,13 @@ plutil -lint "$PROJECT_APP/Contents/Info.plist"
 codesign --verify --deep --strict "$PROJECT_APP"
 
 rm -f "$PROJECT_ARCHIVE"
-ditto \
-    -c \
-    -k \
-    --norsrc \
-    --keepParent \
-    "$PROJECT_APP" \
-    "$PROJECT_ARCHIVE"
-
-xattr -cr "$PROJECT_APP"
-codesign --verify --deep --strict "$PROJECT_APP"
+# Do not store local user/group IDs, access times or extended attributes.
+(
+    cd "$PROJECT_PACKAGE_ROOT"
+    export TZ=UTC
+    find NanoIngest.app -exec touch -t "$(date -u +%Y%m%d)0000" {} +
+    /usr/bin/zip -X -q -r -y "$PROJECT_ARCHIVE" NanoIngest.app
+)
 
 ditto -x -k "$PROJECT_ARCHIVE" "$PROJECT_VERIFY_ROOT"
 codesign \

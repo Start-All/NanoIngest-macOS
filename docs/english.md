@@ -16,7 +16,7 @@ To check the original download before installing, run this command from your dow
 shasum -a 256 NanoIngest-0.1.1.zip
 ```
 
-The SHA-256 digest of the rebuilt ZIP in this repository is `3c8e5bb9eb27f951dc64dd308192499908fa828e580ee5d9193388c32773de5c`. A local rebuild can have a different digest.
+The SHA-256 digest of the rebuilt ZIP in this repository is `0a2afbae4a653a9ee5647054e19b34a7f27873f165402b414d502deb3da962c8`. A local rebuild can have a different digest.
 
 This build uses a new bundle identifier, `io.github.start-all.NanoIngest`. macOS may ask you to grant access again. Quit any earlier copy before starting this one. Both use the same local settings and import ledger.
 
