@@ -31,7 +31,10 @@ final class AppModel: ObservableObject {
     }
     @Published var configurationIssue: String?
     @Published var ledgerIssue: String?
-    @Published var ledgerRecords: [ImportLedgerRecord] = []
+    @Published var ledgerRecords: [ImportLedgerRecord] = [] {
+        didSet { library = LedgerSummary(ledgerRecords) }
+    }
+    private(set) var library = LedgerSummary()
     @Published var recentEvents: [TransferEvent] = []
     @Published var mountedVolumes: [VolumeDescriptor] = []
     @Published var waitingForEject: VolumeDescriptor?
