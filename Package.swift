@@ -34,6 +34,10 @@ let package = Package(
         .executableTarget(
             name: "NanoIngestSelfTest",
             dependencies: ["NanoIngestCore"]
+        ),
+        .testTarget(
+            name: "NanoIngestCoreTests",
+            dependencies: ["NanoIngestCore"]
         )
     ],
     swiftLanguageVersions: [.v5]
