@@ -233,7 +233,7 @@ public struct SourceMatcher: Codable, Hashable {
         requireRemovable: Bool = true,
         requireUSB: Bool = false,
         authorizationFolder: FolderReference = FolderReference(),
-        relativeFolders: [String] = ["DCIM/DJI 001"],
+        relativeFolders: [String] = ["DJI_001"],
         fileExtensions: [String] = ["mp4", "mov"]
     ) {
         self.volumeName = volumeName

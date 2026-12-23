@@ -281,20 +281,7 @@ final class VolumeMonitor {
         }
 
         func string(_ key: CFString) -> String {
-            if let value = description[key as String] as? String {
-                return value.trimmingCharacters(in: .whitespacesAndNewlines)
-            }
-            if let value = description[key as String] as? UUID {
-                return value.uuidString
-            }
-            if let value = description[key as String] as? NSUUID {
-                return value.uuidString
-            }
-            if let value = description[key as String] {
-                return String(describing: value)
-                    .trimmingCharacters(in: .whitespacesAndNewlines)
-            }
-            return ""
+            VolumeDescriptionParser.string(from: description[key as String])
         }
 
         let protocolName = string(kDADiskDescriptionDeviceProtocolKey)

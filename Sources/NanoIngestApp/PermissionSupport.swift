@@ -86,7 +86,7 @@ enum PermissionSupport {
         relativeFolders: [String]
     ) -> PermissionCheck {
         guard reference.isConfigured else {
-            return .notConfigured("尚未配对 Nano 根目录")
+            return .notConfigured("尚未授权 Nano 的 DCIM 文件夹")
         }
 
         do {
@@ -127,7 +127,7 @@ enum PermissionSupport {
             return .granted(
                 resolution.isStale
                     ? "Nano 可读，但文件夹授权需要刷新"
-                    : "Nano 根目录和素材目录均可读取"
+                    : "Nano 的 DCIM 授权位置和素材目录均可读取"
             )
         } catch where isPermissionError(error) {
             return .actionRequired("Nano 已连接，但读取被 macOS 拒绝")

@@ -232,7 +232,7 @@ final class AppModel: ObservableObject {
     }
 
     func pairSource(for profileID: UUID) {
-        chooseFolder(title: "选择已挂载设备的根目录") { [weak self] reference in
+        chooseFolder(title: "选择 Nano 的 DCIM 文件夹") { [weak self] reference in
             guard let self, let url = try? reference.resolvedURL() else { return }
             let values = try? url.resourceValues(forKeys: [
                 .volumeNameKey,

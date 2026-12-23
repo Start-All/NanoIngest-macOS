@@ -2,8 +2,8 @@
 set -euo pipefail
 
 PROJECT_ROOT="$(cd "$(dirname "$0")/.." && pwd)"
-PROJECT_BUILD="$PROJECT_ROOT/.build"
-PROJECT_CACHE="$PROJECT_ROOT/.module-cache"
+PROJECT_BUILD="${NANOINGEST_BUILD_DIR:-$PROJECT_ROOT/.build-release}"
+PROJECT_CACHE="${NANOINGEST_MODULE_CACHE_DIR:-$PROJECT_ROOT/.module-cache-release}"
 PROJECT_DIST="$PROJECT_ROOT/dist"
 PROJECT_APP="$PROJECT_DIST/NanoIngest.app"
 PROJECT_ICON_BASE="$PROJECT_BUILD/NanoIngest-1024.png"
@@ -88,13 +88,16 @@ fi
 plutil -lint "$PROJECT_APP/Contents/Info.plist"
 codesign --verify --deep --strict "$PROJECT_APP"
 
-rm -f "$PROJECT_DIST/NanoIngest-1.3.0.zip"
+rm -f "$PROJECT_DIST/NanoIngest-1.3.1.zip"
 ditto \
     -c \
     -k \
     --norsrc \
     --keepParent \
     "$PROJECT_APP" \
-    "$PROJECT_DIST/NanoIngest-1.3.0.zip"
+    "$PROJECT_DIST/NanoIngest-1.3.1.zip"
+
+xattr -cr "$PROJECT_APP"
+codesign --verify --deep --strict "$PROJECT_APP"
 
 echo "$PROJECT_APP"

@@ -409,7 +409,7 @@ private struct SimpleSetupView: View {
                     PathDisplay(path: profile.source.authorizationFolder.displayPath)
                 }
                 HStack {
-                    Button("连接并选择 Nano 根目录…") {
+                    Button("连接并选择 Nano 的 DCIM…") {
                         model.pairSource(for: profileID)
                     }
                     Button("测试读取") {
@@ -419,7 +419,7 @@ private struct SimpleSetupView: View {
                 }
                 TextField("素材目录", text: sourceFolderBinding)
                 TextField("视频类型", text: extensionsBinding)
-                Text("通常保持为 DCIM/DJI 001 和 mp4, mov 即可。")
+                Text("授权 DCIM 后，素材目录通常保持为 DJI_001；视频类型保持 mp4, mov 即可。")
                     .font(.caption)
                     .foregroundStyle(.secondary)
             }
@@ -561,7 +561,7 @@ private struct SimpleSetupView: View {
 
     private var sourceFolderBinding: Binding<String> {
         Binding(
-            get: { profile.source.relativeFolders.first ?? "DCIM/DJI 001" },
+            get: { profile.source.relativeFolders.first ?? "DJI_001" },
             set: { value in
                 guard !model.configuration.profiles.isEmpty else { return }
                 let clean = value.trimmingCharacters(in: .whitespacesAndNewlines)
@@ -898,7 +898,7 @@ private struct ProfileEditor: View {
                         model.testSourceAccess(for: profileID)
                     }
                     .disabled(!profile.source.authorizationFolder.isConfigured)
-                    Text("请选择设备卷的根目录")
+                    Text("请选择 Nano 的 DCIM 文件夹")
                         .font(.caption)
                         .foregroundStyle(.secondary)
                 }
@@ -920,7 +920,7 @@ private struct ProfileEditor: View {
                             RoundedRectangle(cornerRadius: 6)
                                 .stroke(.separator)
                         }
-                    Text("例如：DCIM/DJI 001")
+                    Text("例如：DJI_001")
                         .font(.caption)
                         .foregroundStyle(.secondary)
                 }
@@ -1379,7 +1379,7 @@ private struct SetupGuideView: View {
                 GuideStep(
                     number: 1,
                     title: "配置导入规则",
-                    detail: "在“导入规则”中连接 Nano，并选择设备卷的根目录完成配对；再选择 NAS 上的目标文件夹。"
+                    detail: "在“导入规则”中连接 Nano，并选择设备上的 DCIM 文件夹完成授权与配对；再选择 NAS 上的目标文件夹。"
                 )
                 GuideStep(
                     number: 2,

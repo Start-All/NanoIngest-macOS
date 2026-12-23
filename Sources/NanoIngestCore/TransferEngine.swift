@@ -190,19 +190,26 @@ public actor TransferEngine {
         progress: @escaping ProgressHandler
     ) async -> [TransferEvent] {
         var events: [TransferEvent] = []
-        let sourceRoot = volume.mountURL.standardizedFileURL
+        let volumeRoot = volume.mountURL.standardizedFileURL
+        var sourceRoot = volumeRoot
 
         var authorizationURL: URL?
         var authorizationScoped = false
         if profile.source.authorizationFolder.isConfigured {
             do {
                 let resolved = try profile.source.authorizationFolder.resolvedURL()
+                    .standardizedFileURL
                 authorizationURL = resolved
                 authorizationScoped = resolved.startAccessingSecurityScopedResource()
+                try validateAuthorizationRoot(
+                    resolved,
+                    belongsTo: volumeRoot
+                )
+                sourceRoot = resolved
             } catch {
                 let event = makeEvent(
                     profile: profile,
-                    sourcePath: sourceRoot.path,
+                    sourcePath: volumeRoot.path,
                     destinationPath: profile.destination.displayPath,
                     byteCount: 0,
                     status: .failed,
@@ -223,6 +230,7 @@ public actor TransferEngine {
             try validateSourceRoot(sourceRoot, matcher: profile.source)
             candidates = try discoverFiles(
                 sourceRoot: sourceRoot,
+                identityRoot: volumeRoot,
                 matcher: profile.source
             )
         } catch {
@@ -496,6 +504,7 @@ public actor TransferEngine {
 
     private func discoverFiles(
         sourceRoot: URL,
+        identityRoot: URL,
         matcher: SourceMatcher
     ) throws -> [CandidateFile] {
         let allowedExtensions = Set(
@@ -543,7 +552,7 @@ public actor TransferEngine {
                 seen.insert(url.standardizedFileURL.path)
                 candidates.append(CandidateFile(
                     url: url,
-                    relativePath: relativePath(of: url, from: sourceRoot),
+                    relativePath: relativePath(of: url, from: identityRoot),
                     byteCount: Int64(values.fileSize ?? 0),
                     modifiedAt: values.contentModificationDate ?? .distantPast
                 ))
@@ -553,6 +562,35 @@ public actor TransferEngine {
             }
         }
         return candidates.sorted { $0.relativePath < $1.relativePath }
+    }
+
+    private func validateAuthorizationRoot(
+        _ authorizationRoot: URL,
+        belongsTo volumeRoot: URL
+    ) throws {
+        let authorizationComponents = authorizationRoot.standardizedFileURL.pathComponents
+        let volumeComponents = volumeRoot.standardizedFileURL.pathComponents
+        if authorizationComponents.starts(with: volumeComponents) {
+            return
+        }
+
+        let keys: Set<URLResourceKey> = [.volumeUUIDStringKey]
+        let authorizationUUID = try? authorizationRoot.resourceValues(
+            forKeys: keys
+        ).volumeUUIDString
+        let volumeUUID = try? volumeRoot.resourceValues(
+            forKeys: keys
+        ).volumeUUIDString
+        if let authorizationUUID,
+           let volumeUUID,
+           !authorizationUUID.isEmpty,
+           authorizationUUID.caseInsensitiveCompare(volumeUUID) == .orderedSame {
+            return
+        }
+
+        throw NanoIngestError.unsupportedSource(
+            "已授权的素材位置不属于当前连接的 Nano，请重新选择该设备的 DCIM 文件夹"
+        )
     }
 
     private func validateSourceRoot(

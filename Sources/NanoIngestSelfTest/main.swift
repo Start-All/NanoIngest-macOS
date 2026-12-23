@@ -1,3 +1,4 @@
+import CoreFoundation
 import Foundation
 import Darwin
 import NanoIngestCore
@@ -135,6 +136,20 @@ struct NanoIngestSelfTest {
             )
         }
 
+        runner.run("Disk Arbitration 的 CFUUID 可正确解析") {
+            let expected = "00000000-0000-4000-8000-000000000001"
+            guard let value = CFUUIDCreateFromString(
+                kCFAllocatorDefault,
+                expected as CFString
+            ) else {
+                throw TestFailure("无法创建 CFUUID 测试值")
+            }
+            try check(
+                VolumeDescriptionParser.string(from: value) == expected,
+                "CFUUID 没有转换成可匹配的 UUID 字符串"
+            )
+        }
+
         runner.run("挂载事件等待完整描述并可在重启后重新触发") {
             let mountURL = URL(
                 fileURLWithPath: "/Volumes/Osmo Nano",
@@ -167,12 +182,16 @@ struct NanoIngestSelfTest {
             )
         }
 
-        await runner.runAsync("事务直传与重复连接去重") {
+        await runner.runAsync("授权 DCIM 后事务直传与重复连接去重") {
             let root = try temporaryDirectory()
             defer { try? FileManager.default.removeItem(at: root) }
             let sourceRoot = root.appendingPathComponent("Nano", isDirectory: true)
-            let sourceFolder = sourceRoot.appendingPathComponent(
-                "DCIM/DJI 001",
+            let authorizationRoot = sourceRoot.appendingPathComponent(
+                "DCIM",
+                isDirectory: true
+            )
+            let sourceFolder = authorizationRoot.appendingPathComponent(
+                "DJI_001",
                 isDirectory: true
             )
             let destination = root.appendingPathComponent(
@@ -198,6 +217,10 @@ struct NanoIngestSelfTest {
             var profile = IngestProfile()
             profile.source.volumeName = "Osmo Nano"
             profile.source.volumeUUID = "TEST-UUID"
+            profile.source.authorizationFolder = FolderReference(
+                displayPath: authorizationRoot.path
+            )
+            profile.source.relativeFolders = ["DJI_001"]
             profile.destination = FolderReference(displayPath: destination.path)
             profile.folderTemplate = "{yyyy-MM-dd}"
             profile.verification = .sha256
@@ -243,13 +266,17 @@ struct NanoIngestSelfTest {
             let root = try temporaryDirectory()
             defer { try? FileManager.default.removeItem(at: root) }
             let sourceRoot = root.appendingPathComponent("Nano", isDirectory: true)
+            let authorizationRoot = sourceRoot.appendingPathComponent(
+                "DCIM",
+                isDirectory: true
+            )
             let destination = root.appendingPathComponent(
                 "Destination",
                 isDirectory: true
             )
             let staging = root.appendingPathComponent("Staging", isDirectory: true)
             try FileManager.default.createDirectory(
-                at: sourceRoot,
+                at: authorizationRoot,
                 withIntermediateDirectories: true
             )
             try FileManager.default.createDirectory(
@@ -263,7 +290,10 @@ struct NanoIngestSelfTest {
             let engine = TransferEngine(database: database)
             var profile = IngestProfile()
             profile.source.volumeName = "Osmo Nano"
-            profile.source.relativeFolders = ["DCIM/不存在"]
+            profile.source.authorizationFolder = FolderReference(
+                displayPath: authorizationRoot.path
+            )
+            profile.source.relativeFolders = ["不存在"]
             profile.destination = FolderReference(displayPath: destination.path)
             let configuration = AppConfiguration(
                 profiles: [profile],
@@ -292,8 +322,12 @@ struct NanoIngestSelfTest {
             let root = try temporaryDirectory()
             defer { try? FileManager.default.removeItem(at: root) }
             let sourceRoot = root.appendingPathComponent("Nano", isDirectory: true)
-            let sourceFolder = sourceRoot.appendingPathComponent(
-                "DCIM/DJI 001",
+            let authorizationRoot = sourceRoot.appendingPathComponent(
+                "DCIM",
+                isDirectory: true
+            )
+            let sourceFolder = authorizationRoot.appendingPathComponent(
+                "DJI_001",
                 isDirectory: true
             )
             let destination = root.appendingPathComponent("OfflineDestination")
@@ -311,6 +345,10 @@ struct NanoIngestSelfTest {
             let engine = TransferEngine(database: database)
             var profile = IngestProfile()
             profile.source.volumeName = "Osmo Nano"
+            profile.source.authorizationFolder = FolderReference(
+                displayPath: authorizationRoot.path
+            )
+            profile.source.relativeFolders = ["DJI_001"]
             profile.destination = FolderReference(displayPath: destination.path)
             profile.folderTemplate = "{yyyy-MM-dd}"
             let configuration = AppConfiguration(
