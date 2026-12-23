@@ -232,27 +232,25 @@ final class AppModel: ObservableObject {
     }
 
     func pairSource(for profileID: UUID) {
-        chooseSourceVolume { [weak self] reference, volumeRoot, selectedURL in
-            guard let self else { return }
-            let values = try? volumeRoot.resourceValues(forKeys: [
+        chooseFolder(title: "选择已挂载设备的根目录") { [weak self] reference in
+            guard let self, let url = try? reference.resolvedURL() else { return }
+            let values = try? url.resourceValues(forKeys: [
                 .volumeNameKey,
                 .volumeUUIDStringKey,
                 .volumeIsRemovableKey
             ])
             self.updateProfile(profileID) { profile in
                 profile.source.authorizationFolder = reference
-                profile.source.volumeName =
-                    values?.volumeName ?? volumeRoot.lastPathComponent
+                profile.source.volumeName = values?.volumeName ?? url.lastPathComponent
                 profile.source.volumeUUID = values?.volumeUUIDString ?? ""
                 if let removable = values?.volumeIsRemovable {
                     profile.source.requireRemovable = removable
                 }
             }
             self.refreshPermissionStatus()
-            self.statusText = "Nano 配对完成"
-            self.detailText = selectedURL.standardizedFileURL == volumeRoot
-                ? "已保存设备卷根目录 \(volumeRoot.path)"
-                : "已从所选子文件夹自动定位到卷根目录 \(volumeRoot.path)"
+            if self.hasRequiredFullDiskAccess {
+                self.volumeMonitor.scanMountedVolumes(force: true)
+            }
         }
     }
 
@@ -448,10 +446,10 @@ final class AppModel: ObservableObject {
             let imported = try JSONDecoder().decode(
                 AppConfiguration.self,
                 from: data
-            ).preparedForImport()
+            )
             configuration = imported
             statusText = "设置已导入"
-            detailText = "已校正路径与旧书签；请检查文件夹权限和卷匹配信息"
+            detailText = "请检查文件夹权限和卷匹配信息"
         } catch {
             presentedError = "无法导入设置：\(error.localizedDescription)"
         }
@@ -484,6 +482,9 @@ final class AppModel: ObservableObject {
             profileLikelyMatches($0, descriptor)
         }
         guard !matchingProfiles.isEmpty else {
+            statusText = "检测到设备，但未匹配导入规则"
+            detailText =
+                "\(descriptor.volumeName)（UUID：\(descriptor.volumeUUID.isEmpty ? "不可用" : descriptor.volumeUUID)）；请检查规则中的卷名和 UUID"
             flushStaging()
             return
         }
@@ -728,7 +729,8 @@ final class AppModel: ObservableObject {
         _ reference: FolderReference
     ) -> FolderReference {
         guard reference.bookmarkData != nil,
-              let resolution = try? reference.resolve() else {
+              let resolution = try? reference.resolve(),
+              resolution.isStale else {
             return reference
         }
         let scoped = resolution.url.startAccessingSecurityScopedResource()
@@ -737,20 +739,7 @@ final class AppModel: ObservableObject {
                 resolution.url.stopAccessingSecurityScopedResource()
             }
         }
-        let refreshedBookmark: Data?
-        if resolution.isStale {
-            refreshedBookmark = try? resolution.url.bookmarkData(
-                options: [.withSecurityScope],
-                includingResourceValuesForKeys: nil,
-                relativeTo: nil
-            )
-        } else {
-            refreshedBookmark = nil
-        }
-        return reference.synchronized(
-            to: resolution.url,
-            refreshedBookmarkData: refreshedBookmark
-        )
+        return (try? FolderReference.make(from: resolution.url)) ?? reference
     }
 
     private func startMonitoringIfNeeded() {
@@ -829,112 +818,17 @@ final class AppModel: ObservableObject {
     ) {
         let panel = NSOpenPanel()
         panel.title = title
-        panel.message =
-            "选择具体文件夹；如果无法点选当前共享或外置卷的根目录，请进入该位置后使用下方按钮。"
         panel.prompt = "选择"
         panel.canChooseFiles = false
         panel.canChooseDirectories = true
         panel.allowsMultipleSelection = false
         panel.canCreateDirectories = true
-        let currentDirectoryTarget = CurrentDirectoryPickerTarget(panel: panel)
-        panel.accessoryView = makeCurrentDirectoryAccessory(
-            target: currentDirectoryTarget
-        )
-        panel.isAccessoryViewDisclosed = true
 
-        let response = panel.runModal()
-        let selectedURL = currentDirectoryTarget.selectedURL
-            ?? (response == .OK ? panel.url : nil)
-        guard let selectedURL else { return }
+        guard panel.runModal() == .OK, let url = panel.url else { return }
         do {
-            completion(try FolderReference.make(from: selectedURL))
+            completion(try FolderReference.make(from: url))
         } catch {
             presentedError = "无法保存文件夹权限：\(error.localizedDescription)"
-        }
-    }
-
-    private func makeCurrentDirectoryAccessory(
-        target: CurrentDirectoryPickerTarget
-    ) -> NSView {
-        let accessory = NSView(
-            frame: NSRect(x: 0, y: 0, width: 520, height: 66)
-        )
-        let explanation = NSTextField(
-            labelWithString:
-                "需要共享或外置卷根目录时：先在上方进入该位置，再点击“使用当前打开的文件夹”。"
-        )
-        explanation.frame = NSRect(x: 0, y: 40, width: 520, height: 18)
-        explanation.textColor = .secondaryLabelColor
-        explanation.font = .systemFont(ofSize: NSFont.smallSystemFontSize)
-
-        let button = NSButton(
-            title: "使用当前打开的文件夹",
-            target: target,
-            action: #selector(
-                CurrentDirectoryPickerTarget.chooseCurrentDirectory(_:)
-            )
-        )
-        button.bezelStyle = .rounded
-        button.frame = NSRect(x: 0, y: 2, width: 190, height: 32)
-
-        accessory.addSubview(explanation)
-        accessory.addSubview(button)
-        return accessory
-    }
-
-    private func chooseSourceVolume(
-        completion: (FolderReference, URL, URL) -> Void
-    ) {
-        let panel = NSOpenPanel()
-        panel.title = "选择已挂载的 Nano"
-        panel.message =
-            "可以选择 Nano 卷本身；如果系统无法选中卷根目录，选择卷内任意文件夹即可，NanoIngest 会自动使用该卷的根目录。"
-        panel.prompt = "配对 Nano"
-        panel.canChooseFiles = false
-        panel.canChooseDirectories = true
-        panel.allowsMultipleSelection = false
-        panel.canCreateDirectories = false
-        panel.directoryURL = URL(fileURLWithPath: "/Volumes", isDirectory: true)
-
-        guard panel.runModal() == .OK, let selectedURL = panel.url else {
-            return
-        }
-
-        let systemVolumes = FileManager.default.mountedVolumeURLs(
-            includingResourceValuesForKeys: [
-                .volumeNameKey,
-                .volumeUUIDStringKey,
-                .volumeIsInternalKey,
-                .volumeIsRemovableKey
-            ],
-            options: []
-        ) ?? []
-        let candidateRoots =
-            mountedVolumes.map(\.mountURL) + systemVolumes
-        guard let volumeRoot = MountedVolumeResolver.root(
-            containing: selectedURL,
-            mountedVolumeURLs: candidateRoots
-        ) else {
-            presentedError =
-                "无法确定所选文件夹属于哪个已挂载卷。请确认 Nano 仍已连接并处于文件传输模式。"
-            return
-        }
-
-        let values = try? volumeRoot.resourceValues(forKeys: [
-            .volumeIsInternalKey
-        ])
-        guard volumeRoot.path != "/", values?.volumeIsInternal != true else {
-            presentedError =
-                "请选择已挂载的 Nano 外部卷，不能把 Mac 的内部系统卷设为 Nano 来源。"
-            return
-        }
-
-        do {
-            let reference = try FolderReference.make(from: volumeRoot)
-            completion(reference, volumeRoot, selectedURL)
-        } catch {
-            presentedError =
-                "已找到 Nano 卷根目录 \(volumeRoot.path)，但无法保存访问权限：\(error.localizedDescription)"
         }
     }
 
@@ -1147,24 +1041,5 @@ final class AppModel: ObservableObject {
                 }
             }
         }
-    }
-}
-
-@MainActor
-private final class CurrentDirectoryPickerTarget: NSObject {
-    private weak var panel: NSOpenPanel?
-    private(set) var selectedURL: URL?
-
-    init(panel: NSOpenPanel) {
-        self.panel = panel
-    }
-
-    @objc func chooseCurrentDirectory(_ sender: Any?) {
-        guard let panel, let directoryURL = panel.directoryURL else {
-            NSSound.beep()
-            return
-        }
-        selectedURL = directoryURL.standardizedFileURL
-        panel.cancel(nil)
     }
 }

@@ -814,7 +814,7 @@ public actor TransferEngine {
     }
 
     private func destinationIdentity(_ reference: FolderReference) -> String {
-        reference.configurationIdentity
+        NSString(string: reference.displayPath).expandingTildeInPath
     }
 
     private func makeQuickKey(

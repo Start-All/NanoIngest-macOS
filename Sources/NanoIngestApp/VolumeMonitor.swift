@@ -12,7 +12,8 @@ final class VolumeMonitor {
     private let unmountHandler: UnmountHandler
     private var session: DASession?
     private var workspaceObservers: [NSObjectProtocol] = []
-    private var emittedMountPaths = Set<String>()
+    private var eventDeduplicator = MountEventDeduplicator()
+    private var pendingMountTokens: [String: UUID] = [:]
 
     init(
         mountHandler: @escaping MountHandler,
@@ -91,7 +92,7 @@ final class VolumeMonitor {
                 return
             }
             self?.queue.async {
-                self?.emit(self?.descriptor(for: url))
+                self?.scheduleSettledMount(for: url)
             }
         })
         workspaceObservers.append(center.addObserver(
@@ -105,7 +106,9 @@ final class VolumeMonitor {
                 return
             }
             self?.queue.async {
-                self?.emittedMountPaths.remove(url.standardizedFileURL.path)
+                let standardized = url.standardizedFileURL
+                self?.pendingMountTokens.removeValue(forKey: standardized.path)
+                self?.eventDeduplicator.remove(standardized)
                 self?.unmountHandler(url.standardizedFileURL)
             }
         })
@@ -119,6 +122,10 @@ final class VolumeMonitor {
         let center = NSWorkspace.shared.notificationCenter
         workspaceObservers.forEach(center.removeObserver)
         workspaceObservers.removeAll()
+        queue.async { [weak self] in
+            self?.pendingMountTokens.removeAll()
+            self?.eventDeduplicator.reset()
+        }
     }
 
     func scanMountedVolumes(force: Bool = false) {
@@ -199,7 +206,7 @@ final class VolumeMonitor {
 
     private func diskChanged(_ disk: DADisk) {
         guard let descriptor = descriptor(for: disk) else { return }
-        emit(descriptor)
+        scheduleSettledMount(for: descriptor.mountURL)
     }
 
     private func diskDisappeared(_ disk: DADisk) {
@@ -209,16 +216,34 @@ final class VolumeMonitor {
               ] as? URL else {
             return
         }
-        emittedMountPaths.remove(path.standardizedFileURL.path)
-        unmountHandler(path.standardizedFileURL)
+        let standardized = path.standardizedFileURL
+        pendingMountTokens.removeValue(forKey: standardized.path)
+        eventDeduplicator.remove(standardized)
+        unmountHandler(standardized)
     }
 
     private func emit(_ descriptor: VolumeDescriptor?) {
-        guard let descriptor else { return }
-        let path = descriptor.mountURL.standardizedFileURL.path
-        guard !emittedMountPaths.contains(path) else { return }
-        emittedMountPaths.insert(path)
+        guard let descriptor,
+              eventDeduplicator.shouldEmit(descriptor) else {
+            return
+        }
         mountHandler(descriptor)
+    }
+
+    private func scheduleSettledMount(for mountURL: URL) {
+        let standardized = mountURL.standardizedFileURL
+        let path = standardized.path
+        let token = UUID()
+        pendingMountTokens[path] = token
+
+        queue.asyncAfter(deadline: .now() + .milliseconds(500)) { [weak self] in
+            guard let self,
+                  self.pendingMountTokens[path] == token else {
+                return
+            }
+            self.pendingMountTokens.removeValue(forKey: path)
+            self.emit(self.descriptor(for: standardized))
+        }
     }
 
     private func descriptor(for url: URL) -> VolumeDescriptor {
@@ -277,9 +302,12 @@ final class VolumeMonitor {
             description[kDADiskDescriptionMediaRemovableKey as String] as? NSNumber
         )?.boolValue
 
+        let volumeName = string(kDADiskDescriptionVolumeNameKey)
         return VolumeDescriptor(
             mountURL: mountURL.standardizedFileURL,
-            volumeName: string(kDADiskDescriptionVolumeNameKey),
+            volumeName: volumeName.isEmpty
+                ? mountURL.lastPathComponent
+                : volumeName,
             volumeUUID: string(kDADiskDescriptionVolumeUUIDKey),
             deviceVendor: string(kDADiskDescriptionDeviceVendorKey),
             deviceModel: string(kDADiskDescriptionDeviceModelKey),

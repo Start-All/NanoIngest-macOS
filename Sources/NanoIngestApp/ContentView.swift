@@ -409,7 +409,7 @@ private struct SimpleSetupView: View {
                     PathDisplay(path: profile.source.authorizationFolder.displayPath)
                 }
                 HStack {
-                    Button("连接并选择 Nano…") {
+                    Button("连接并选择 Nano 根目录…") {
                         model.pairSource(for: profileID)
                     }
                     Button("测试读取") {
@@ -419,7 +419,7 @@ private struct SimpleSetupView: View {
                 }
                 TextField("素材目录", text: sourceFolderBinding)
                 TextField("视频类型", text: extensionsBinding)
-                Text("选择卷内任意文件夹也会自动配对到 Nano 根目录。素材目录通常保持为 DCIM/DJI 001。")
+                Text("通常保持为 DCIM/DJI 001 和 mp4, mov 即可。")
                     .font(.caption)
                     .foregroundStyle(.secondary)
             }
@@ -442,9 +442,6 @@ private struct SimpleSetupView: View {
                     }
                     .disabled(!profile.destination.isConfigured)
                 }
-                Text("要使用整个 NAS 共享根目录，请进入共享后点击选择面板中的“使用当前打开的文件夹”。")
-                    .font(.caption)
-                    .foregroundStyle(.secondary)
                 Picker("日期文件夹", selection: folderLayoutBinding) {
                     ForEach(SimpleFolderLayout.allCases) { layout in
                         Text(layout.displayName).tag(layout)
@@ -483,9 +480,6 @@ private struct SimpleSetupView: View {
                         model.testStagingFolder()
                     }
                 }
-                Text("外置卷根目录可通过选择面板中的“使用当前打开的文件夹”精确选择。")
-                    .font(.caption)
-                    .foregroundStyle(.secondary)
                 Text("NAS 不在线时先安全保存到这里；NAS 恢复后自动补传。")
                     .font(.caption)
                     .foregroundStyle(.secondary)
@@ -904,7 +898,7 @@ private struct ProfileEditor: View {
                         model.testSourceAccess(for: profileID)
                     }
                     .disabled(!profile.source.authorizationFolder.isConfigured)
-                    Text("可选卷内任意文件夹，应用会自动使用卷根目录")
+                    Text("请选择设备卷的根目录")
                         .font(.caption)
                         .foregroundStyle(.secondary)
                 }
@@ -946,9 +940,6 @@ private struct ProfileEditor: View {
                     }
                     .disabled(!profile.destination.isConfigured)
                 }
-                Text("共享根目录可在选择面板中进入后，使用“使用当前打开的文件夹”。")
-                    .font(.caption)
-                    .foregroundStyle(.secondary)
             }
 
             Section("日期与命名") {
@@ -1113,9 +1104,6 @@ private struct StorageView: View {
                         model.testStagingFolder()
                     }
                 }
-                Text("要使用外置卷根目录，请进入该卷后点击选择面板中的“使用当前打开的文件夹”。")
-                    .font(.caption)
-                    .foregroundStyle(.secondary)
                 TextField(
                     "容量上限（GB，0 表示不限）",
                     value: $model.configuration.stagingLimitGB,

@@ -85,21 +85,16 @@ else
         "$PROJECT_APP"
 fi
 
-# File Provider may reattach empty Finder metadata while the bundle is assembled.
-# Extended attributes are not part of the code signature and must be absent for
-# strict verification and distribution archives.
-xattr -cr "$PROJECT_APP"
-
 plutil -lint "$PROJECT_APP/Contents/Info.plist"
 codesign --verify --deep --strict "$PROJECT_APP"
 
-rm -f "$PROJECT_DIST/NanoIngest-1.3.2.zip"
+rm -f "$PROJECT_DIST/NanoIngest-1.3.0.zip"
 ditto \
     -c \
     -k \
     --norsrc \
     --keepParent \
     "$PROJECT_APP" \
-    "$PROJECT_DIST/NanoIngest-1.3.2.zip"
+    "$PROJECT_DIST/NanoIngest-1.3.0.zip"
 
 echo "$PROJECT_APP"

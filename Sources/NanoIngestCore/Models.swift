@@ -151,33 +151,14 @@ public struct TelegramSettings: Codable, Hashable {
 public struct FolderReference: Codable, Hashable {
     public var displayPath: String
     public var bookmarkData: Data?
-    public var bookmarkPath: String?
-    public var logicalIdentity: String?
 
-    public init(
-        displayPath: String = "",
-        bookmarkData: Data? = nil,
-        bookmarkPath: String? = nil,
-        logicalIdentity: String? = nil
-    ) {
+    public init(displayPath: String = "", bookmarkData: Data? = nil) {
         self.displayPath = displayPath
         self.bookmarkData = bookmarkData
-        self.bookmarkPath = bookmarkPath
-        self.logicalIdentity = logicalIdentity
     }
 
     public var isConfigured: Bool {
         !displayPath.trimmingCharacters(in: .whitespacesAndNewlines).isEmpty || bookmarkData != nil
-    }
-
-    public var configurationIdentity: String {
-        if let logicalIdentity,
-           !logicalIdentity.trimmingCharacters(
-            in: .whitespacesAndNewlines
-           ).isEmpty {
-            return logicalIdentity
-        }
-        return Self.normalizedPath(displayPath)
     }
 
     public func resolve() throws -> FolderResolution {
@@ -219,99 +200,7 @@ public struct FolderReference: Codable, Hashable {
             includingResourceValuesForKeys: nil,
             relativeTo: nil
         )
-        return FolderReference(
-            displayPath: standardized.path,
-            bookmarkData: bookmark,
-            bookmarkPath: standardized.path,
-            logicalIdentity: standardized.path
-        )
-    }
-
-    public func synchronized(
-        to resolvedURL: URL,
-        refreshedBookmarkData: Data? = nil
-    ) -> FolderReference {
-        let resolvedPath = resolvedURL.standardizedFileURL.path
-        let previousPath = Self.normalizedPath(displayPath)
-        let previousIdentity = configurationIdentity
-        var updated = self
-        if previousPath != resolvedPath,
-           updated.logicalIdentity?.isEmpty != false,
-           !previousIdentity.isEmpty {
-            updated.logicalIdentity = previousIdentity
-        }
-        updated.displayPath = resolvedPath
-        updated.bookmarkPath = resolvedPath
-        if let refreshedBookmarkData {
-            updated.bookmarkData = refreshedBookmarkData
-        }
-        return updated
-    }
-
-    public func preparedForImport(
-        fileManager: FileManager = .default
-    ) -> FolderReference {
-        guard bookmarkData != nil else { return self }
-
-        let configuredPath = Self.normalizedPath(displayPath)
-        if let bookmarkPath,
-           !configuredPath.isEmpty,
-           configuredPath != Self.normalizedPath(bookmarkPath) {
-            return withoutBookmark(newIdentity: configuredPath)
-        }
-
-        do {
-            let resolution = try resolve()
-            let resolvedPath = resolution.url.standardizedFileURL.path
-            if bookmarkPath == nil,
-               !configuredPath.isEmpty,
-               configuredPath != resolvedPath,
-               fileManager.fileExists(atPath: configuredPath) {
-                return withoutBookmark(newIdentity: configuredPath)
-            }
-
-            let scoped = resolution.url.startAccessingSecurityScopedResource()
-            defer {
-                if scoped {
-                    resolution.url.stopAccessingSecurityScopedResource()
-                }
-            }
-            let refreshedBookmark: Data?
-            if resolution.isStale {
-                refreshedBookmark = try? resolution.url.bookmarkData(
-                    options: [.withSecurityScope],
-                    includingResourceValuesForKeys: nil,
-                    relativeTo: nil
-                )
-            } else {
-                refreshedBookmark = nil
-            }
-            return synchronized(
-                to: resolution.url,
-                refreshedBookmarkData: refreshedBookmark
-            )
-        } catch {
-            return withoutBookmark(newIdentity: nil)
-        }
-    }
-
-    private func withoutBookmark(newIdentity: String?) -> FolderReference {
-        var updated = self
-        updated.bookmarkData = nil
-        updated.bookmarkPath = nil
-        if let newIdentity, !newIdentity.isEmpty {
-            updated.logicalIdentity = newIdentity
-        }
-        return updated
-    }
-
-    private static func normalizedPath(_ path: String) -> String {
-        let expanded = NSString(string: path).expandingTildeInPath
-        guard !expanded.isEmpty else { return "" }
-        return URL(
-            fileURLWithPath: expanded,
-            isDirectory: true
-        ).standardizedFileURL.path
+        return FolderReference(displayPath: standardized.path, bookmarkData: bookmark)
     }
 }
 
@@ -322,32 +211,6 @@ public struct FolderResolution: Hashable {
     public init(url: URL, isStale: Bool) {
         self.url = url
         self.isStale = isStale
-    }
-}
-
-public enum MountedVolumeResolver {
-    public static func root(
-        containing selectedURL: URL,
-        mountedVolumeURLs: [URL]
-    ) -> URL? {
-        let selected = selectedURL.standardizedFileURL
-        return mountedVolumeURLs
-            .map(\.standardizedFileURL)
-            .filter { volumeURL in
-                contains(selected, in: volumeURL)
-            }
-            .max { first, second in
-                first.path.count < second.path.count
-            }
-    }
-
-    private static func contains(_ itemURL: URL, in volumeURL: URL) -> Bool {
-        let itemPath = itemURL.path
-        let volumePath = volumeURL.path
-        if volumePath == "/" {
-            return itemPath.hasPrefix("/")
-        }
-        return itemPath == volumePath || itemPath.hasPrefix(volumePath + "/")
     }
 }
 
@@ -448,7 +311,7 @@ public struct AppConfiguration: Codable, Hashable {
     public var telegram: TelegramSettings
 
     public init(
-        schemaVersion: Int = 4,
+        schemaVersion: Int = 3,
         interfaceMode: InterfaceMode = .simple,
         profiles: [IngestProfile] = [IngestProfile()],
         stagingFolder: FolderReference = FolderReference(
@@ -539,20 +402,7 @@ public struct AppConfiguration: Codable, Hashable {
             TelegramSettings.self,
             forKey: .telegram
         ) ?? TelegramSettings()
-        schemaVersion = max(schemaVersion, 4)
-    }
-
-    public func preparedForImport() -> AppConfiguration {
-        var prepared = self
-        for index in prepared.profiles.indices {
-            prepared.profiles[index].source.authorizationFolder =
-                prepared.profiles[index].source.authorizationFolder
-                .preparedForImport()
-            prepared.profiles[index].destination =
-                prepared.profiles[index].destination.preparedForImport()
-        }
-        prepared.stagingFolder = prepared.stagingFolder.preparedForImport()
-        return prepared
+        schemaVersion = max(schemaVersion, 3)
     }
 }
 
@@ -585,6 +435,29 @@ public struct VolumeDescriptor: Codable, Hashable, Identifiable {
         self.deviceProtocol = deviceProtocol
         self.isRemovable = isRemovable
         self.isNetwork = isNetwork
+    }
+}
+
+public struct MountEventDeduplicator: Sendable {
+    private var emittedMountPaths = Set<String>()
+
+    public init() {}
+
+    public mutating func shouldEmit(_ descriptor: VolumeDescriptor) -> Bool {
+        let path = descriptor.mountURL.standardizedFileURL.path
+        let name = descriptor.volumeName.trimmingCharacters(
+            in: .whitespacesAndNewlines
+        )
+        guard !path.isEmpty, !name.isEmpty else { return false }
+        return emittedMountPaths.insert(path).inserted
+    }
+
+    public mutating func remove(_ mountURL: URL) {
+        emittedMountPaths.remove(mountURL.standardizedFileURL.path)
+    }
+
+    public mutating func reset() {
+        emittedMountPaths.removeAll()
     }
 }
 
