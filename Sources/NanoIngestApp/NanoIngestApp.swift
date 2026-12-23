@@ -1,0 +1,72 @@
+import AppKit
+import NanoIngestCore
+import SwiftUI
+
+@main
+struct NanoIngestApplication: App {
+    @NSApplicationDelegateAdaptor(AppDelegate.self) private var appDelegate
+    @StateObject private var model = AppModel.shared
+
+    var body: some Scene {
+        MenuBarExtra("NanoIngest", systemImage: menuBarIcon) {
+            MenuBarContent()
+                .environmentObject(model)
+        }
+
+        Settings {
+            ContentView()
+                .environmentObject(model)
+                .frame(width: 980, height: 680)
+        }
+    }
+
+    private var menuBarIcon: String {
+        model.isWorking
+            ? "arrow.triangle.2.circlepath"
+            : "externaldrive.badge.icloud"
+    }
+}
+
+final class AppDelegate: NSObject, NSApplicationDelegate {
+    func applicationDidFinishLaunching(_ notification: Notification) {
+        if ProcessInfo.processInfo.environment["NANOINGEST_SAFE_MODE"] != "1" {
+            AppModel.shared.start()
+        }
+    }
+
+    func applicationShouldTerminateAfterLastWindowClosed(
+        _ sender: NSApplication
+    ) -> Bool {
+        false
+    }
+}
+
+private struct MenuBarContent: View {
+    @EnvironmentObject private var model: AppModel
+
+    var body: some View {
+        Text(model.statusText)
+            .font(.headline)
+        Text(model.detailText)
+            .font(.caption)
+            .foregroundStyle(.secondary)
+            .lineLimit(2)
+        if let progress = model.progress, progress.totalBytes > 0 {
+            ProgressView(
+                value: Double(progress.completedBytes),
+                total: Double(progress.totalBytes)
+            )
+        }
+        Divider()
+        SettingsLink {
+            Text("打开 NanoIngest")
+        }
+        Button("立即检查已挂载设备") {
+            model.scanNow()
+        }
+        Divider()
+        Button("退出") {
+            model.quit()
+        }
+    }
+}

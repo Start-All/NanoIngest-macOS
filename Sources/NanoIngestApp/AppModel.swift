@@ -1,0 +1,564 @@
+import AppKit
+import Combine
+import Foundation
+import NanoIngestCore
+import ServiceManagement
+import UserNotifications
+
+@MainActor
+final class AppModel: ObservableObject {
+    static let shared = AppModel()
+
+    @Published var configuration: AppConfiguration {
+        didSet {
+            guard hasFinishedInitialization else { return }
+            scheduleConfigurationSave()
+            if hasStarted, configuration.autoConnectSMB {
+                bonjourMonitor.start(
+                    serviceName: configuration.bonjourServiceName
+                )
+                bonjourMonitor.update(
+                    serviceName: configuration.bonjourServiceName
+                )
+            } else if hasStarted {
+                bonjourMonitor.stop()
+            }
+        }
+    }
+    @Published private(set) var history: [TransferEvent] = []
+    @Published private(set) var mountedVolumes: [VolumeDescriptor] = []
+    @Published private(set) var statusText = "等待设备"
+    @Published private(set) var detailText = "连接并在 Osmo Nano 上选择文件传输"
+    @Published private(set) var progress: TransferProgress?
+    @Published private(set) var isWorking = false
+    @Published var presentedError: String?
+
+    private let supportURL: URL
+    private let configurationURL: URL
+    private let database: ImportDatabase
+    private let transferEngine: TransferEngine
+    private var hasFinishedInitialization = false
+    private var hasStarted = false
+    private var activeJobs = 0
+    private var pendingSave: DispatchWorkItem?
+    private var lastSMBConnectAttempt = Date.distantPast
+
+    private lazy var volumeMonitor = VolumeMonitor(
+        mountHandler: { [weak self] descriptor in
+            Task { @MainActor [weak self] in
+                self?.handleMount(descriptor)
+            }
+        },
+        unmountHandler: { [weak self] url in
+            Task { @MainActor [weak self] in
+                self?.mountedVolumes.removeAll {
+                    $0.mountURL.standardizedFileURL == url.standardizedFileURL
+                }
+            }
+        }
+    )
+    private lazy var bonjourMonitor = BonjourMonitor { [weak self] serviceName in
+        Task { @MainActor [weak self] in
+            self?.bonjourServiceAppeared(serviceName)
+        }
+    }
+
+    private init() {
+        supportURL = FileManager.default.urls(
+            for: .applicationSupportDirectory,
+            in: .userDomainMask
+        )[0].appendingPathComponent("NanoIngest", isDirectory: true)
+        configurationURL = supportURL.appendingPathComponent("configuration.json")
+        configuration = Self.loadConfiguration(from: configurationURL)
+        database = ImportDatabase(baseURL: supportURL)
+        transferEngine = TransferEngine(database: database)
+        hasFinishedInitialization = true
+    }
+
+    func start() {
+        guard !hasStarted else { return }
+        hasStarted = true
+        let loginItemEnabled = SMAppService.mainApp.status == .enabled
+        if configuration.launchAtLogin != loginItemEnabled {
+            configuration.launchAtLogin = loginItemEnabled
+        }
+        volumeMonitor.start()
+        if configuration.autoConnectSMB {
+            bonjourMonitor.start(
+                serviceName: configuration.bonjourServiceName
+            )
+        }
+        volumeMonitor.scanMountedVolumes()
+        Task {
+            history = await database.historySnapshot()
+        }
+        if configuration.notificationsEnabled {
+            requestNotificationPermission()
+        }
+    }
+
+    func scanNow() {
+        statusText = "检查已挂载设备"
+        detailText = "这是一次手动触发的扫描，不会启动定时轮询"
+        volumeMonitor.scanMountedVolumes(force: true)
+    }
+
+    func addProfile() {
+        var profile = IngestProfile()
+        profile.name = "新导入规则"
+        profile.source.volumeName = ""
+        configuration.profiles.append(profile)
+    }
+
+    func duplicateProfile(_ profileID: UUID) {
+        guard var copy = configuration.profiles.first(where: { $0.id == profileID }) else {
+            return
+        }
+        copy.id = UUID()
+        copy.name += " 副本"
+        configuration.profiles.append(copy)
+    }
+
+    func removeProfile(_ profileID: UUID) {
+        configuration.profiles.removeAll { $0.id == profileID }
+        if configuration.profiles.isEmpty {
+            configuration.profiles.append(IngestProfile())
+        }
+    }
+
+    func chooseDestination(for profileID: UUID) {
+        chooseFolder(title: "选择传输目标文件夹") { [weak self] reference in
+            self?.updateProfile(profileID) { $0.destination = reference }
+        }
+    }
+
+    func chooseStagingFolder() {
+        chooseFolder(title: "选择本地待传文件夹") { [weak self] reference in
+            self?.configuration.stagingFolder = reference
+        }
+    }
+
+    func pairSource(for profileID: UUID) {
+        chooseFolder(title: "选择已挂载设备的根目录") { [weak self] reference in
+            guard let self, let url = try? reference.resolvedURL() else { return }
+            let values = try? url.resourceValues(forKeys: [
+                .volumeNameKey,
+                .volumeUUIDStringKey,
+                .volumeIsRemovableKey
+            ])
+            self.updateProfile(profileID) { profile in
+                profile.source.authorizationFolder = reference
+                profile.source.volumeName = values?.volumeName ?? url.lastPathComponent
+                profile.source.volumeUUID = values?.volumeUUIDString ?? ""
+                if let removable = values?.volumeIsRemovable {
+                    profile.source.requireRemovable = removable
+                }
+            }
+        }
+    }
+
+    func testDestination(for profileID: UUID) {
+        guard let profile = configuration.profiles.first(where: { $0.id == profileID }) else {
+            return
+        }
+        do {
+            let url = try profile.destination.resolvedURL()
+            let scoped = url.startAccessingSecurityScopedResource()
+            defer {
+                if scoped { url.stopAccessingSecurityScopedResource() }
+            }
+            var isDirectory: ObjCBool = false
+            guard FileManager.default.fileExists(
+                atPath: url.path,
+                isDirectory: &isDirectory
+            ), isDirectory.boolValue else {
+                throw NanoIngestError.destinationUnavailable(url.path)
+            }
+            let testURL = url.appendingPathComponent(
+                ".nanoingest-write-test-\(UUID().uuidString)"
+            )
+            try Data("NanoIngest write test".utf8).write(to: testURL, options: .atomic)
+            try FileManager.default.removeItem(at: testURL)
+            statusText = "目标测试成功"
+            detailText = "NanoIngest 可以写入 \(url.path)"
+        } catch {
+            presentedError = error.localizedDescription
+        }
+    }
+
+    func connectSMB() {
+        guard let url = normalizedSMBURL() else {
+            presentedError = "请先填写有效的 SMB 地址，例如 smb://nas.example/Media"
+            return
+        }
+        lastSMBConnectAttempt = Date()
+        NSWorkspace.shared.open(url)
+        statusText = "正在请求连接 NAS"
+        detailText = url.absoluteString
+    }
+
+    func setLaunchAtLogin(_ enabled: Bool) {
+        do {
+            if enabled {
+                try SMAppService.mainApp.register()
+            } else {
+                try SMAppService.mainApp.unregister()
+            }
+            configuration.launchAtLogin = enabled
+        } catch {
+            configuration.launchAtLogin = SMAppService.mainApp.status == .enabled
+            presentedError = "无法修改登录项：\(error.localizedDescription)"
+        }
+    }
+
+    func setNotificationsEnabled(_ enabled: Bool) {
+        configuration.notificationsEnabled = enabled
+        if enabled {
+            requestNotificationPermission()
+        }
+    }
+
+    func clearHistory() {
+        Task {
+            do {
+                try await database.clearHistory()
+                history = []
+            } catch {
+                presentedError = error.localizedDescription
+            }
+        }
+    }
+
+    func revealSupportFolder() {
+        try? FileManager.default.createDirectory(
+            at: supportURL,
+            withIntermediateDirectories: true
+        )
+        NSWorkspace.shared.activateFileViewerSelecting([supportURL])
+    }
+
+    func exportConfiguration() {
+        let panel = NSSavePanel()
+        panel.title = "导出 NanoIngest 设置"
+        panel.nameFieldStringValue = "NanoIngest-configuration.json"
+        panel.allowedContentTypes = [.json]
+        guard panel.runModal() == .OK, let url = panel.url else { return }
+
+        do {
+            let encoder = JSONEncoder()
+            encoder.outputFormatting = [.prettyPrinted, .sortedKeys]
+            try encoder.encode(configuration).write(to: url, options: .atomic)
+        } catch {
+            presentedError = "无法导出设置：\(error.localizedDescription)"
+        }
+    }
+
+    func importConfiguration() {
+        let panel = NSOpenPanel()
+        panel.title = "导入 NanoIngest 设置"
+        panel.prompt = "导入"
+        panel.canChooseFiles = true
+        panel.canChooseDirectories = false
+        panel.allowsMultipleSelection = false
+        panel.allowedContentTypes = [.json]
+        guard panel.runModal() == .OK, let url = panel.url else { return }
+
+        do {
+            let data = try Data(contentsOf: url)
+            let imported = try JSONDecoder().decode(
+                AppConfiguration.self,
+                from: data
+            )
+            configuration = imported
+            statusText = "设置已导入"
+            detailText = "请检查文件夹权限和卷匹配信息"
+        } catch {
+            presentedError = "无法导入设置：\(error.localizedDescription)"
+        }
+    }
+
+    func quit() {
+        NSApplication.shared.terminate(nil)
+    }
+
+    private func handleMount(_ descriptor: VolumeDescriptor) {
+        if let index = mountedVolumes.firstIndex(where: {
+            $0.mountURL.standardizedFileURL == descriptor.mountURL.standardizedFileURL
+        }) {
+            mountedVolumes[index] = descriptor
+        } else {
+            mountedVolumes.append(descriptor)
+            mountedVolumes.sort { $0.volumeName < $1.volumeName }
+        }
+
+        if descriptor.isNetwork {
+            statusText = "检测到网络卷"
+            detailText = descriptor.mountURL.path
+            flushStaging()
+            return
+        }
+
+        let matchingProfiles = configuration.profiles.filter {
+            profileLikelyMatches($0, descriptor)
+        }
+        guard !matchingProfiles.isEmpty else {
+            flushStaging()
+            return
+        }
+
+        if configuration.autoConnectSMB {
+            connectSMBIfNeeded()
+        }
+        beginJob()
+        statusText = "正在处理 \(descriptor.volumeName)"
+        detailText = "读取素材并应用导入规则"
+        let snapshot = configuration
+        Task {
+            let events = await transferEngine.processVolume(
+                descriptor,
+                configuration: snapshot,
+                progress: progressHandler()
+            )
+            let flushed = await transferEngine.flushStaging(
+                configuration: snapshot,
+                progress: progressHandler()
+            )
+            await MainActor.run {
+                self.finishJob(events: events + flushed)
+                self.autoEjectIfAppropriate(
+                    descriptor: descriptor,
+                    matchingProfiles: matchingProfiles,
+                    events: events
+                )
+            }
+        }
+    }
+
+    private func flushStaging() {
+        beginJob()
+        let snapshot = configuration
+        Task {
+            let events = await transferEngine.flushStaging(
+                configuration: snapshot,
+                progress: progressHandler()
+            )
+            await MainActor.run {
+                self.finishJob(events: events)
+            }
+        }
+    }
+
+    private func progressHandler() -> TransferEngine.ProgressHandler {
+        { [weak self] progress in
+            Task { @MainActor [weak self] in
+                self?.progress = progress
+                self?.statusText = "正在传输 \(progress.filename)"
+                let formatter = ByteCountFormatter()
+                formatter.countStyle = .file
+                self?.detailText = "\(formatter.string(fromByteCount: progress.completedBytes)) / \(formatter.string(fromByteCount: progress.totalBytes))"
+            }
+        }
+    }
+
+    private func beginJob() {
+        activeJobs += 1
+        isWorking = true
+    }
+
+    private func finishJob(events: [TransferEvent]) {
+        activeJobs = max(0, activeJobs - 1)
+        isWorking = activeJobs > 0
+        progress = nil
+        if !events.isEmpty {
+            history = events.reversed() + history
+            history = Array(history.prefix(500))
+            let failures = events.filter { $0.status == .failed }
+            if failures.isEmpty {
+                let imported = events.filter { $0.status == .imported }.count
+                let staged = events.filter { $0.status == .staged }.count
+                statusText = "处理完成"
+                detailText = "已导入 \(imported) 个，待传 \(staged) 个"
+                sendNotification(
+                    title: "NanoIngest 处理完成",
+                    body: detailText
+                )
+            } else {
+                statusText = "处理完成，但有错误"
+                detailText = failures.first?.message ?? "请查看历史记录"
+                sendNotification(
+                    title: "NanoIngest 需要注意",
+                    body: detailText
+                )
+            }
+        } else if !isWorking {
+            statusText = "等待设备"
+            detailText = "没有发现需要处理的新素材"
+        }
+    }
+
+    private func autoEjectIfAppropriate(
+        descriptor: VolumeDescriptor,
+        matchingProfiles: [IngestProfile],
+        events: [TransferEvent]
+    ) {
+        let autoEjectIDs = Set(
+            matchingProfiles.filter(\.autoEject).map(\.id)
+        )
+        guard !autoEjectIDs.isEmpty else { return }
+        let relevant = events.filter { autoEjectIDs.contains($0.profileID) }
+        guard !relevant.isEmpty,
+              !relevant.contains(where: { $0.status == .failed }) else {
+            return
+        }
+
+        volumeMonitor.eject(descriptor.mountURL) { [weak self] error in
+            Task { @MainActor [weak self] in
+                if let error {
+                    self?.presentedError = "自动弹出失败：\(error)"
+                } else {
+                    self?.statusText = "设备已安全弹出"
+                    self?.detailText = descriptor.volumeName
+                }
+            }
+        }
+    }
+
+    private func profileLikelyMatches(
+        _ profile: IngestProfile,
+        _ descriptor: VolumeDescriptor
+    ) -> Bool {
+        guard profile.enabled else { return false }
+        let source = profile.source
+        if !source.volumeUUID.isEmpty {
+            return source.volumeUUID.caseInsensitiveCompare(
+                descriptor.volumeUUID
+            ) == .orderedSame
+        }
+        if !source.volumeName.isEmpty {
+            return source.volumeName.caseInsensitiveCompare(
+                descriptor.volumeName
+            ) == .orderedSame
+        }
+        return false
+    }
+
+    private func bonjourServiceAppeared(_ serviceName: String) {
+        statusText = "检测到 \(serviceName)"
+        detailText = "SMB 服务已出现，正在处理待传任务"
+        if configuration.autoConnectSMB {
+            connectSMBIfNeeded()
+        }
+        flushStaging()
+    }
+
+    private func connectSMBIfNeeded() {
+        guard configuration.autoConnectSMB,
+              Date().timeIntervalSince(lastSMBConnectAttempt) > 30,
+              let url = normalizedSMBURL() else {
+            return
+        }
+        lastSMBConnectAttempt = Date()
+        NSWorkspace.shared.open(url)
+    }
+
+    private func normalizedSMBURL() -> URL? {
+        let raw = configuration.smbURL
+            .trimmingCharacters(in: .whitespacesAndNewlines)
+        guard !raw.isEmpty else { return nil }
+        let withScheme = raw.lowercased().hasPrefix("smb://")
+            ? raw
+            : "smb://\(raw)"
+        guard let url = URL(string: withScheme), url.scheme == "smb" else {
+            return nil
+        }
+        return url
+    }
+
+    private func updateProfile(
+        _ profileID: UUID,
+        mutation: (inout IngestProfile) -> Void
+    ) {
+        guard let index = configuration.profiles.firstIndex(where: {
+            $0.id == profileID
+        }) else {
+            return
+        }
+        mutation(&configuration.profiles[index])
+    }
+
+    private func chooseFolder(
+        title: String,
+        completion: (FolderReference) -> Void
+    ) {
+        let panel = NSOpenPanel()
+        panel.title = title
+        panel.prompt = "选择"
+        panel.canChooseFiles = false
+        panel.canChooseDirectories = true
+        panel.allowsMultipleSelection = false
+        panel.canCreateDirectories = true
+
+        guard panel.runModal() == .OK, let url = panel.url else { return }
+        do {
+            completion(try FolderReference.make(from: url))
+        } catch {
+            presentedError = "无法保存文件夹权限：\(error.localizedDescription)"
+        }
+    }
+
+    private func scheduleConfigurationSave() {
+        pendingSave?.cancel()
+        let snapshot = configuration
+        let url = configurationURL
+        let workItem = DispatchWorkItem {
+            do {
+                try FileManager.default.createDirectory(
+                    at: url.deletingLastPathComponent(),
+                    withIntermediateDirectories: true
+                )
+                let encoder = JSONEncoder()
+                encoder.outputFormatting = [.prettyPrinted, .sortedKeys]
+                try encoder.encode(snapshot).write(to: url, options: .atomic)
+            } catch {
+                Task { @MainActor [weak self] in
+                    self?.presentedError = "无法保存设置：\(error.localizedDescription)"
+                }
+            }
+        }
+        pendingSave = workItem
+        DispatchQueue.global(qos: .utility).asyncAfter(
+            deadline: .now() + 0.35,
+            execute: workItem
+        )
+    }
+
+    private static func loadConfiguration(from url: URL) -> AppConfiguration {
+        guard let data = try? Data(contentsOf: url),
+              let configuration = try? JSONDecoder().decode(
+                AppConfiguration.self,
+                from: data
+              ) else {
+            return AppConfiguration()
+        }
+        return configuration
+    }
+
+    private func requestNotificationPermission() {
+        UNUserNotificationCenter.current().requestAuthorization(
+            options: [.alert, .sound]
+        ) { _, _ in }
+    }
+
+    private func sendNotification(title: String, body: String) {
+        guard configuration.notificationsEnabled else { return }
+        let content = UNMutableNotificationContent()
+        content.title = title
+        content.body = body
+        let request = UNNotificationRequest(
+            identifier: UUID().uuidString,
+            content: content,
+            trigger: nil
+        )
+        UNUserNotificationCenter.current().add(request)
+    }
+}

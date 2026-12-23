@@ -1,0 +1,40 @@
+<?xml version="1.0" encoding="UTF-8"?>
+<!DOCTYPE plist PUBLIC "-//Apple//DTD PLIST 1.0//EN" "http://www.apple.com/DTDs/PropertyList-1.0.dtd">
+<plist version="1.0">
+<dict>
+    <key>CFBundleDevelopmentRegion</key>
+    <string>zh_CN</string>
+    <key>CFBundleDisplayName</key>
+    <string>NanoIngest</string>
+    <key>CFBundleExecutable</key>
+    <string>NanoIngest</string>
+    <key>CFBundleIconFile</key>
+    <string>NanoIngest</string>
+    <key>CFBundleIdentifier</key>
+    <string>io.github.start-all.NanoIngest</string>
+    <key>CFBundleInfoDictionaryVersion</key>
+    <string>6.0</string>
+    <key>CFBundleName</key>
+    <string>NanoIngest</string>
+    <key>CFBundlePackageType</key>
+    <string>APPL</string>
+    <key>CFBundleShortVersionString</key>
+    <string>1.0.0</string>
+    <key>CFBundleVersion</key>
+    <string>1</string>
+    <key>LSMinimumSystemVersion</key>
+    <string>14.0</string>
+    <key>LSMultipleInstancesProhibited</key>
+    <true/>
+    <key>LSUIElement</key>
+    <true/>
+    <key>NSBonjourServices</key>
+    <array>
+        <string>_smb._tcp</string>
+    </array>
+    <key>NSLocalNetworkUsageDescription</key>
+    <string>NanoIngest 使用本地网络发现并连接你配置的 NAS。</string>
+    <key>NSHumanReadableCopyright</key>
+    <string>Copyright © 2026</string>
+</dict>
+</plist>

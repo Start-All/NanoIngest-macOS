@@ -1,0 +1,295 @@
+import Foundation
+import Darwin
+import NanoIngestCore
+
+@main
+struct NanoIngestSelfTest {
+    static func main() async {
+        var runner = TestRunner()
+        runner.run("模板时区与文件名") {
+            let date = Date(timeIntervalSince1970: 1_769_292_000)
+            let folder = try TemplateRenderer.renderFolder(
+                template: "{yyyy}/{yyyy-MM-dd}",
+                date: date,
+                timeZoneIdentifier: "Etc/UTC"
+            )
+            let filename = try TemplateRenderer.renderFilename(
+                template: "{yyyyMMdd}_{stem}",
+                date: date,
+                sourceURL: URL(fileURLWithPath: "DJI_0001.MP4"),
+                timeZoneIdentifier: "Etc/UTC"
+            )
+            try check(folder.contains("/"), "目录模板未生成层级")
+            try check(filename.hasSuffix("_DJI_0001.MP4"), "文件扩展名未保留")
+        }
+
+        runner.run("模板路径穿越防护") {
+            do {
+                _ = try TemplateRenderer.renderFolder(
+                    template: "../{yyyy}",
+                    date: Date(),
+                    timeZoneIdentifier: "UTC"
+                )
+                throw TestFailure("不安全模板未被拒绝")
+            } catch is NanoIngestError {
+                return
+            }
+        }
+
+        runner.run("MP4 内嵌时间读取") {
+            let root = try temporaryDirectory()
+            defer { try? FileManager.default.removeItem(at: root) }
+            let movieURL = root.appendingPathComponent("sample.mp4")
+            let expected = Date(timeIntervalSince1970: 1_700_000_000)
+            var mvhdPayload = Data([0, 0, 0, 0])
+            appendUInt32(
+                UInt32(expected.timeIntervalSince1970) + 2_082_844_800,
+                to: &mvhdPayload
+            )
+            appendUInt32(0, to: &mvhdPayload)
+            let mvhd = atom(type: "mvhd", payload: mvhdPayload)
+            try atom(type: "moov", payload: mvhd).write(to: movieURL)
+            let parsed = MediaDateReader.mp4CreationDate(for: movieURL)
+            try check(parsed != nil, "没有读出 mvhd 时间")
+            try check(
+                abs((parsed?.timeIntervalSince1970 ?? 0)
+                    - expected.timeIntervalSince1970) < 1,
+                "MP4 时间计算错误"
+            )
+        }
+
+        await runner.runAsync("事务直传与重复连接去重") {
+            let root = try temporaryDirectory()
+            defer { try? FileManager.default.removeItem(at: root) }
+            let sourceRoot = root.appendingPathComponent("Nano", isDirectory: true)
+            let sourceFolder = sourceRoot.appendingPathComponent(
+                "DCIM/DJI 001",
+                isDirectory: true
+            )
+            let destination = root.appendingPathComponent(
+                "Destination",
+                isDirectory: true
+            )
+            let staging = root.appendingPathComponent("Staging", isDirectory: true)
+            try FileManager.default.createDirectory(
+                at: sourceFolder,
+                withIntermediateDirectories: true
+            )
+            try FileManager.default.createDirectory(
+                at: destination,
+                withIntermediateDirectories: true
+            )
+            let sourceFile = sourceFolder.appendingPathComponent("DJI_0001.MP4")
+            try Data(repeating: 0x5A, count: 256 * 1_024).write(to: sourceFile)
+
+            let database = ImportDatabase(
+                baseURL: root.appendingPathComponent("Database")
+            )
+            let engine = TransferEngine(database: database)
+            var profile = IngestProfile()
+            profile.source.volumeName = "Osmo Nano"
+            profile.source.volumeUUID = "TEST-UUID"
+            profile.destination = FolderReference(displayPath: destination.path)
+            profile.folderTemplate = "{yyyy-MM-dd}"
+            profile.verification = .sha256
+            let configuration = AppConfiguration(
+                profiles: [profile],
+                stagingFolder: FolderReference(displayPath: staging.path)
+            )
+            let descriptor = VolumeDescriptor(
+                mountURL: sourceRoot,
+                volumeName: "Osmo Nano",
+                volumeUUID: "TEST-UUID",
+                isRemovable: true
+            )
+
+            let first = await engine.processVolume(
+                descriptor,
+                configuration: configuration,
+                progress: { _ in }
+            )
+            try check(first.count == 1, "首次导入事件数量错误")
+            try check(first.first?.status == .imported, "首次导入未成功")
+            try check(
+                FileManager.default.fileExists(
+                    atPath: first.first?.destinationPath ?? ""
+                ),
+                "目标文件不存在"
+            )
+            try check(
+                !FileManager.default.contentsOfDirectorySafely(at: destination)
+                    .contains { $0.lastPathComponent.contains(".partial") },
+                "残留临时文件"
+            )
+
+            let second = await engine.processVolume(
+                descriptor,
+                configuration: configuration,
+                progress: { _ in }
+            )
+            try check(second.isEmpty, "重复连接时没有正确去重")
+        }
+
+        await runner.runAsync("NAS 离线暂存与恢复补传") {
+            let root = try temporaryDirectory()
+            defer { try? FileManager.default.removeItem(at: root) }
+            let sourceRoot = root.appendingPathComponent("Nano", isDirectory: true)
+            let sourceFolder = sourceRoot.appendingPathComponent(
+                "DCIM/DJI 001",
+                isDirectory: true
+            )
+            let destination = root.appendingPathComponent("OfflineDestination")
+            let staging = root.appendingPathComponent("Staging", isDirectory: true)
+            try FileManager.default.createDirectory(
+                at: sourceFolder,
+                withIntermediateDirectories: true
+            )
+            let sourceFile = sourceFolder.appendingPathComponent("DJI_0002.MP4")
+            try Data(repeating: 0xC3, count: 128 * 1_024).write(to: sourceFile)
+
+            let database = ImportDatabase(
+                baseURL: root.appendingPathComponent("Database")
+            )
+            let engine = TransferEngine(database: database)
+            var profile = IngestProfile()
+            profile.source.volumeName = "Osmo Nano"
+            profile.destination = FolderReference(displayPath: destination.path)
+            profile.folderTemplate = "{yyyy-MM-dd}"
+            let configuration = AppConfiguration(
+                profiles: [profile],
+                stagingFolder: FolderReference(displayPath: staging.path),
+                stagingLimitGB: 1
+            )
+            let descriptor = VolumeDescriptor(
+                mountURL: sourceRoot,
+                volumeName: "Osmo Nano",
+                isRemovable: true
+            )
+
+            let staged = await engine.processVolume(
+                descriptor,
+                configuration: configuration,
+                progress: { _ in }
+            )
+            try check(staged.first?.status == .staged, "离线时没有进入待传区")
+            try check(
+                FileManager.default.fileExists(
+                    atPath: staged.first?.destinationPath ?? ""
+                ),
+                "暂存文件不存在"
+            )
+
+            try FileManager.default.createDirectory(
+                at: destination,
+                withIntermediateDirectories: true
+            )
+            let flushed = await engine.flushStaging(
+                configuration: configuration,
+                progress: { _ in }
+            )
+            try check(flushed.first?.status == .imported, "恢复后补传失败")
+            try check(
+                FileManager.default.fileExists(
+                    atPath: flushed.first?.destinationPath ?? ""
+                ),
+                "补传目标文件不存在"
+            )
+            try check(
+                !FileManager.default.fileExists(
+                    atPath: staged.first?.destinationPath ?? ""
+                ),
+                "补传后暂存副本未清理"
+            )
+        }
+
+        runner.finish()
+    }
+}
+
+private struct TestRunner {
+    private(set) var passed = 0
+    private(set) var failed = 0
+
+    mutating func run(_ name: String, test: () throws -> Void) {
+        do {
+            try test()
+            passed += 1
+            print("✓ \(name)")
+        } catch {
+            failed += 1
+            print("✗ \(name): \(error.localizedDescription)")
+        }
+    }
+
+    mutating func runAsync(
+        _ name: String,
+        test: () async throws -> Void
+    ) async {
+        do {
+            try await test()
+            passed += 1
+            print("✓ \(name)")
+        } catch {
+            failed += 1
+            print("✗ \(name): \(error.localizedDescription)")
+        }
+    }
+
+    func finish() -> Never {
+        print("\n\(passed) passed, \(failed) failed")
+        exit(failed == 0 ? EXIT_SUCCESS : EXIT_FAILURE)
+    }
+}
+
+private struct TestFailure: LocalizedError {
+    let message: String
+
+    init(_ message: String) {
+        self.message = message
+    }
+
+    var errorDescription: String? { message }
+}
+
+private func check(
+    _ condition: @autoclosure () -> Bool,
+    _ message: String
+) throws {
+    if !condition() {
+        throw TestFailure(message)
+    }
+}
+
+private func temporaryDirectory() throws -> URL {
+    let url = FileManager.default.temporaryDirectory
+        .appendingPathComponent("NanoIngestTests-\(UUID().uuidString)")
+    try FileManager.default.createDirectory(
+        at: url,
+        withIntermediateDirectories: true
+    )
+    return url
+}
+
+private func atom(type: String, payload: Data) -> Data {
+    var data = Data()
+    appendUInt32(UInt32(payload.count + 8), to: &data)
+    data.append(type.data(using: .ascii)!)
+    data.append(payload)
+    return data
+}
+
+private func appendUInt32(_ value: UInt32, to data: inout Data) {
+    data.append(UInt8((value >> 24) & 0xFF))
+    data.append(UInt8((value >> 16) & 0xFF))
+    data.append(UInt8((value >> 8) & 0xFF))
+    data.append(UInt8(value & 0xFF))
+}
+
+private extension FileManager {
+    func contentsOfDirectorySafely(at url: URL) -> [URL] {
+        (try? contentsOfDirectory(
+            at: url,
+            includingPropertiesForKeys: nil
+        )) ?? []
+    }
+}

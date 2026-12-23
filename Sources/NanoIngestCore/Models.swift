@@ -1,0 +1,382 @@
+import Foundation
+
+public enum VerificationMode: String, Codable, CaseIterable, Identifiable {
+    case none
+    case size
+    case sha256
+
+    public var id: String { rawValue }
+
+    public var displayName: String {
+        switch self {
+        case .none: return "不额外校验"
+        case .size: return "检查文件大小"
+        case .sha256: return "SHA-256 完整校验"
+        }
+    }
+}
+
+public enum ConflictPolicy: String, Codable, CaseIterable, Identifiable {
+    case rename
+    case skip
+    case replace
+
+    public var id: String { rawValue }
+
+    public var displayName: String {
+        switch self {
+        case .rename: return "内容不同则自动编号"
+        case .skip: return "跳过已存在文件"
+        case .replace: return "校验后替换"
+        }
+    }
+}
+
+public enum TransferMode: String, Codable, CaseIterable, Identifiable {
+    case directWithStaging
+    case alwaysStage
+    case directOnly
+
+    public var id: String { rawValue }
+
+    public var displayName: String {
+        switch self {
+        case .directWithStaging: return "NAS 在线时直传，否则暂存"
+        case .alwaysStage: return "总是先暂存，再传 NAS"
+        case .directOnly: return "只直传，不使用暂存"
+        }
+    }
+}
+
+public enum FileDateStrategy: String, Codable, CaseIterable, Identifiable {
+    case mediaThenCreated
+    case createdThenModified
+    case modified
+
+    public var id: String { rawValue }
+
+    public var displayName: String {
+        switch self {
+        case .mediaThenCreated: return "媒体拍摄时间优先"
+        case .createdThenModified: return "文件创建时间优先"
+        case .modified: return "文件修改时间"
+        }
+    }
+}
+
+public struct FolderReference: Codable, Hashable {
+    public var displayPath: String
+    public var bookmarkData: Data?
+
+    public init(displayPath: String = "", bookmarkData: Data? = nil) {
+        self.displayPath = displayPath
+        self.bookmarkData = bookmarkData
+    }
+
+    public var isConfigured: Bool {
+        !displayPath.trimmingCharacters(in: .whitespacesAndNewlines).isEmpty || bookmarkData != nil
+    }
+
+    public func resolvedURL() throws -> URL {
+        if let bookmarkData {
+            var isStale = false
+            let url = try URL(
+                resolvingBookmarkData: bookmarkData,
+                options: [.withSecurityScope],
+                relativeTo: nil,
+                bookmarkDataIsStale: &isStale
+            )
+            return url.standardizedFileURL
+        }
+
+        let expanded = NSString(string: displayPath).expandingTildeInPath
+        guard !expanded.isEmpty else {
+            throw NanoIngestError.missingConfiguration("尚未选择文件夹")
+        }
+        return URL(fileURLWithPath: expanded, isDirectory: true).standardizedFileURL
+    }
+
+    public static func make(from url: URL) throws -> FolderReference {
+        let standardized = url.standardizedFileURL
+        let bookmark = try standardized.bookmarkData(
+            options: [.withSecurityScope],
+            includingResourceValuesForKeys: nil,
+            relativeTo: nil
+        )
+        return FolderReference(displayPath: standardized.path, bookmarkData: bookmark)
+    }
+}
+
+public struct SourceMatcher: Codable, Hashable {
+    public var volumeName: String
+    public var volumeUUID: String
+    public var deviceVendor: String
+    public var deviceModel: String
+    public var requireRemovable: Bool
+    public var requireUSB: Bool
+    public var authorizationFolder: FolderReference
+    public var relativeFolders: [String]
+    public var fileExtensions: [String]
+
+    public init(
+        volumeName: String = "Osmo Nano",
+        volumeUUID: String = "",
+        deviceVendor: String = "",
+        deviceModel: String = "",
+        requireRemovable: Bool = true,
+        requireUSB: Bool = false,
+        authorizationFolder: FolderReference = FolderReference(),
+        relativeFolders: [String] = ["DCIM/DJI 001"],
+        fileExtensions: [String] = ["mp4", "mov"]
+    ) {
+        self.volumeName = volumeName
+        self.volumeUUID = volumeUUID
+        self.deviceVendor = deviceVendor
+        self.deviceModel = deviceModel
+        self.requireRemovable = requireRemovable
+        self.requireUSB = requireUSB
+        self.authorizationFolder = authorizationFolder
+        self.relativeFolders = relativeFolders
+        self.fileExtensions = fileExtensions
+    }
+}
+
+public struct IngestProfile: Codable, Identifiable, Hashable {
+    public var id: UUID
+    public var name: String
+    public var enabled: Bool
+    public var source: SourceMatcher
+    public var destination: FolderReference
+    public var folderTemplate: String
+    public var filenameTemplate: String
+    public var timeZoneIdentifier: String
+    public var dateStrategy: FileDateStrategy
+    public var transferMode: TransferMode
+    public var verification: VerificationMode
+    public var conflictPolicy: ConflictPolicy
+    public var autoEject: Bool
+    public var deleteSourceAfterVerifiedImport: Bool
+
+    public init(
+        id: UUID = UUID(),
+        name: String = "Osmo Nano",
+        enabled: Bool = true,
+        source: SourceMatcher = SourceMatcher(),
+        destination: FolderReference = FolderReference(),
+        folderTemplate: String = "{yyyy}/{yyyy-MM-dd}",
+        filenameTemplate: String = "{originalName}",
+        timeZoneIdentifier: String = TimeZone.current.identifier,
+        dateStrategy: FileDateStrategy = .mediaThenCreated,
+        transferMode: TransferMode = .directWithStaging,
+        verification: VerificationMode = .sha256,
+        conflictPolicy: ConflictPolicy = .rename,
+        autoEject: Bool = false,
+        deleteSourceAfterVerifiedImport: Bool = false
+    ) {
+        self.id = id
+        self.name = name
+        self.enabled = enabled
+        self.source = source
+        self.destination = destination
+        self.folderTemplate = folderTemplate
+        self.filenameTemplate = filenameTemplate
+        self.timeZoneIdentifier = timeZoneIdentifier
+        self.dateStrategy = dateStrategy
+        self.transferMode = transferMode
+        self.verification = verification
+        self.conflictPolicy = conflictPolicy
+        self.autoEject = autoEject
+        self.deleteSourceAfterVerifiedImport = deleteSourceAfterVerifiedImport
+    }
+}
+
+public struct AppConfiguration: Codable, Hashable {
+    public var schemaVersion: Int
+    public var profiles: [IngestProfile]
+    public var stagingFolder: FolderReference
+    public var stagingLimitGB: Int
+    public var autoConnectSMB: Bool
+    public var smbURL: String
+    public var bonjourServiceName: String
+    public var notificationsEnabled: Bool
+    public var launchAtLogin: Bool
+
+    public init(
+        schemaVersion: Int = 1,
+        profiles: [IngestProfile] = [IngestProfile()],
+        stagingFolder: FolderReference = FolderReference(
+            displayPath: "~/Movies/NanoIngestQueue"
+        ),
+        stagingLimitGB: Int = 100,
+        autoConnectSMB: Bool = false,
+        smbURL: String = "",
+        bonjourServiceName: String = "",
+        notificationsEnabled: Bool = true,
+        launchAtLogin: Bool = false
+    ) {
+        self.schemaVersion = schemaVersion
+        self.profiles = profiles
+        self.stagingFolder = stagingFolder
+        self.stagingLimitGB = stagingLimitGB
+        self.autoConnectSMB = autoConnectSMB
+        self.smbURL = smbURL
+        self.bonjourServiceName = bonjourServiceName
+        self.notificationsEnabled = notificationsEnabled
+        self.launchAtLogin = launchAtLogin
+    }
+}
+
+public struct VolumeDescriptor: Codable, Hashable, Identifiable {
+    public var id: String { mountURL.path }
+    public var mountURL: URL
+    public var volumeName: String
+    public var volumeUUID: String
+    public var deviceVendor: String
+    public var deviceModel: String
+    public var deviceProtocol: String
+    public var isRemovable: Bool?
+    public var isNetwork: Bool
+
+    public init(
+        mountURL: URL,
+        volumeName: String = "",
+        volumeUUID: String = "",
+        deviceVendor: String = "",
+        deviceModel: String = "",
+        deviceProtocol: String = "",
+        isRemovable: Bool? = nil,
+        isNetwork: Bool = false
+    ) {
+        self.mountURL = mountURL
+        self.volumeName = volumeName
+        self.volumeUUID = volumeUUID
+        self.deviceVendor = deviceVendor
+        self.deviceModel = deviceModel
+        self.deviceProtocol = deviceProtocol
+        self.isRemovable = isRemovable
+        self.isNetwork = isNetwork
+    }
+}
+
+public enum TransferStatus: String, Codable, CaseIterable {
+    case imported
+    case staged
+    case skipped
+    case failed
+}
+
+public struct TransferEvent: Codable, Identifiable, Hashable {
+    public var id: UUID
+    public var timestamp: Date
+    public var profileID: UUID
+    public var profileName: String
+    public var sourcePath: String
+    public var destinationPath: String
+    public var byteCount: Int64
+    public var status: TransferStatus
+    public var message: String
+
+    public init(
+        id: UUID = UUID(),
+        timestamp: Date = Date(),
+        profileID: UUID,
+        profileName: String,
+        sourcePath: String,
+        destinationPath: String,
+        byteCount: Int64,
+        status: TransferStatus,
+        message: String
+    ) {
+        self.id = id
+        self.timestamp = timestamp
+        self.profileID = profileID
+        self.profileName = profileName
+        self.sourcePath = sourcePath
+        self.destinationPath = destinationPath
+        self.byteCount = byteCount
+        self.status = status
+        self.message = message
+    }
+}
+
+public struct ImportLedgerRecord: Codable, Identifiable, Hashable {
+    public var id: UUID
+    public var quickKey: String
+    public var profileID: UUID
+    public var sourceRelativePath: String
+    public var sourceByteCount: Int64
+    public var sourceModifiedAt: Date
+    public var contentSHA256: String
+    public var destinationIdentity: String
+    public var destinationRelativePath: String
+    public var stagedRelativePath: String
+    public var status: TransferStatus
+    public var updatedAt: Date
+
+    public init(
+        id: UUID = UUID(),
+        quickKey: String,
+        profileID: UUID,
+        sourceRelativePath: String,
+        sourceByteCount: Int64,
+        sourceModifiedAt: Date,
+        contentSHA256: String,
+        destinationIdentity: String,
+        destinationRelativePath: String,
+        stagedRelativePath: String = "",
+        status: TransferStatus,
+        updatedAt: Date = Date()
+    ) {
+        self.id = id
+        self.quickKey = quickKey
+        self.profileID = profileID
+        self.sourceRelativePath = sourceRelativePath
+        self.sourceByteCount = sourceByteCount
+        self.sourceModifiedAt = sourceModifiedAt
+        self.contentSHA256 = contentSHA256
+        self.destinationIdentity = destinationIdentity
+        self.destinationRelativePath = destinationRelativePath
+        self.stagedRelativePath = stagedRelativePath
+        self.status = status
+        self.updatedAt = updatedAt
+    }
+}
+
+public struct TransferProgress: Hashable {
+    public var profileName: String
+    public var filename: String
+    public var completedBytes: Int64
+    public var totalBytes: Int64
+
+    public init(
+        profileName: String,
+        filename: String,
+        completedBytes: Int64,
+        totalBytes: Int64
+    ) {
+        self.profileName = profileName
+        self.filename = filename
+        self.completedBytes = completedBytes
+        self.totalBytes = totalBytes
+    }
+}
+
+public enum NanoIngestError: LocalizedError {
+    case missingConfiguration(String)
+    case invalidTemplate(String)
+    case destinationUnavailable(String)
+    case stagingLimitExceeded
+    case verificationFailed(String)
+    case unsupportedSource(String)
+
+    public var errorDescription: String? {
+        switch self {
+        case .missingConfiguration(let message): return message
+        case .invalidTemplate(let message): return "模板无效：\(message)"
+        case .destinationUnavailable(let message): return "目标不可用：\(message)"
+        case .stagingLimitExceeded: return "本地待传区已达到容量上限"
+        case .verificationFailed(let message): return "完整性校验失败：\(message)"
+        case .unsupportedSource(let message): return "来源无效：\(message)"
+        }
+    }
+}
