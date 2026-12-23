@@ -1,8 +1,28 @@
 import CryptoKit
 import Foundation
 
+private final class TransferStartNotifier: @unchecked Sendable {
+    private let lock = NSLock()
+    private var gate = OneShotStartGate()
+    private let handler: TransferEngine.StartHandler
+
+    init(handler: @escaping TransferEngine.StartHandler) {
+        self.handler = handler
+    }
+
+    func notify(_ context: TransferStartContext) {
+        let shouldNotify = lock.withLock {
+            gate.beginIfNeeded()
+        }
+        if shouldNotify {
+            handler(context)
+        }
+    }
+}
+
 public actor TransferEngine {
     public typealias ProgressHandler = @Sendable (TransferProgress) -> Void
+    public typealias StartHandler = @Sendable (TransferStartContext) -> Void
 
     private let fileManager = FileManager.default
     private let database: ImportDatabase
@@ -14,10 +34,12 @@ public actor TransferEngine {
     public func processVolume(
         _ volume: VolumeDescriptor,
         configuration: AppConfiguration,
-        progress: @escaping ProgressHandler
+        progress: @escaping ProgressHandler,
+        onTransferStarted: @escaping StartHandler = { _ in }
     ) async -> [TransferEvent] {
         guard !volume.isNetwork else { return [] }
         var events: [TransferEvent] = []
+        let startNotifier = TransferStartNotifier(handler: onTransferStarted)
 
         for profile in configuration.profiles where matchesIdentity(
             profile: profile,
@@ -27,6 +49,7 @@ public actor TransferEngine {
                 profile,
                 volume: volume,
                 configuration: configuration,
+                startNotifier: startNotifier,
                 progress: progress
             )
             events.append(contentsOf: profileEvents)
@@ -187,6 +210,7 @@ public actor TransferEngine {
         _ profile: IngestProfile,
         volume: VolumeDescriptor,
         configuration: AppConfiguration,
+        startNotifier: TransferStartNotifier,
         progress: @escaping ProgressHandler
     ) async -> [TransferEvent] {
         var events: [TransferEvent] = []
@@ -304,6 +328,14 @@ public actor TransferEngine {
                     || existing.status == .skipped {
                     continue
                 }
+
+                startNotifier.notify(TransferStartContext(
+                    profileID: profile.id,
+                    profileName: profile.name,
+                    sourcePath: candidate.url.path,
+                    filename: candidate.url.lastPathComponent,
+                    byteCount: candidate.byteCount
+                ))
 
                 let canDirect = destinationRoot != nil && profile.transferMode != .alwaysStage
                 if canDirect, let destinationRoot {

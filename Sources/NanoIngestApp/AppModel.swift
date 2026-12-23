@@ -351,14 +351,6 @@ final class AppModel: ObservableObject {
 
     func setAutoConnectSMB(_ enabled: Bool) {
         configuration.autoConnectSMB = enabled
-        if enabled {
-            localNetworkAccess = .checking(
-                "正在启动 Bonjour；macOS 可能显示本地网络权限请求"
-            )
-        } else {
-            localNetworkAccess = .notConfigured("未启用 NAS 自动发现")
-        }
-        updateMonitoringForConfiguration()
     }
 
     func clearTelegramToken() {
@@ -493,18 +485,25 @@ final class AppModel: ObservableObject {
             connectSMBIfNeeded()
         }
         beginJob()
-        sendTelegramStartNotification(
-            descriptor: descriptor,
-            matchingProfiles: matchingProfiles
-        )
-        statusText = "正在处理 \(descriptor.volumeName)"
-        detailText = "读取素材并应用导入规则"
+        statusText = "正在检查 \(descriptor.volumeName)"
+        detailText = "确认是否存在需要传输的新素材"
         let snapshot = configuration
         Task {
             let events = await transferEngine.processVolume(
                 descriptor,
                 configuration: snapshot,
-                progress: progressHandler()
+                progress: progressHandler(),
+                onTransferStarted: { [weak self] context in
+                    Task { @MainActor [weak self] in
+                        guard let self else { return }
+                        self.statusText = "开始传输 \(context.filename)"
+                        self.detailText = "已确认新素材，正在执行传输任务"
+                        self.sendTelegramStartNotification(
+                            descriptor: descriptor,
+                            context: context
+                        )
+                    }
+                }
             )
             let flushed = await transferEngine.flushStaging(
                 configuration: snapshot,
@@ -772,10 +771,12 @@ final class AppModel: ObservableObject {
             return
         }
         if configuration.autoConnectSMB {
-            localNetworkAccess = .checking("正在启动 Bonjour…")
-            bonjourMonitor.start(
+            let didStart = bonjourMonitor.start(
                 serviceName: configuration.bonjourServiceName
             )
+            if didStart {
+                localNetworkAccess = .checking("正在启动 Bonjour…")
+            }
             bonjourMonitor.update(
                 serviceName: configuration.bonjourServiceName
             )
@@ -1008,7 +1009,7 @@ final class AppModel: ObservableObject {
 
     private func sendTelegramStartNotification(
         descriptor: VolumeDescriptor,
-        matchingProfiles: [IngestProfile]
+        context: TransferStartContext
     ) {
         let settings = configuration.telegram
         guard settings.enabled, settings.notifyOnStart else { return }
@@ -1016,12 +1017,15 @@ final class AppModel: ObservableObject {
         let formatter = DateFormatter()
         formatter.dateStyle = .medium
         formatter.timeStyle = .medium
-        let profileNames = matchingProfiles.map(\.name).joined(separator: "、")
+        let byteFormatter = ByteCountFormatter()
+        byteFormatter.countStyle = .file
         let lines = [
-            "📥 NanoIngest 已识别到 Nano",
+            "📥 NanoIngest 开始传输",
             "设备：\(descriptor.volumeName)",
-            "规则：\(profileNames)",
-            "状态：开始读取并处理素材",
+            "规则：\(context.profileName)",
+            "文件：\(context.filename)",
+            "大小：\(byteFormatter.string(fromByteCount: context.byteCount))",
+            "状态：已确认新素材，开始执行传输任务",
             "时间：\(formatter.string(from: Date()))"
         ]
 
@@ -1033,7 +1037,7 @@ final class AppModel: ObservableObject {
                     text: lines.joined(separator: "\n")
                 )
                 await MainActor.run {
-                    self.telegramStatusText = "开始处理通知发送成功"
+                    self.telegramStatusText = "开始传输通知发送成功"
                 }
             } catch {
                 await MainActor.run {

@@ -1343,7 +1343,7 @@ private struct TelegramSettingsSection: View {
 
             if showAdvancedOptions {
                 Toggle(
-                    "识别到 Nano 并开始处理时通知",
+                    "确认有新素材并开始传输时通知",
                     isOn: $model.configuration.telegram.notifyOnStart
                 )
                 Toggle(

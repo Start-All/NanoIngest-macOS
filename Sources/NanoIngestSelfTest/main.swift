@@ -182,6 +182,17 @@ struct NanoIngestSelfTest {
             )
         }
 
+        runner.run("Bonjour 重复启动不会重新进入启动中") {
+            var gate = OneShotStartGate()
+            try check(gate.beginIfNeeded(), "首次启动没有被允许")
+            try check(
+                !gate.beginIfNeeded(),
+                "已运行的 Bonjour 被当成新任务重复启动"
+            )
+            gate.reset()
+            try check(gate.beginIfNeeded(), "停止后无法重新启动 Bonjour")
+        }
+
         await runner.runAsync("授权 DCIM 后事务直传与重复连接去重") {
             let root = try temporaryDirectory()
             defer { try? FileManager.default.removeItem(at: root) }
@@ -209,6 +220,10 @@ struct NanoIngestSelfTest {
             )
             let sourceFile = sourceFolder.appendingPathComponent("DJI_0001.MP4")
             try Data(repeating: 0x5A, count: 256 * 1_024).write(to: sourceFile)
+            let secondSourceFile = sourceFolder.appendingPathComponent("DJI_0002.MP4")
+            try Data(repeating: 0x6B, count: 128 * 1_024).write(
+                to: secondSourceFile
+            )
 
             let database = ImportDatabase(
                 baseURL: root.appendingPathComponent("Database")
@@ -235,13 +250,26 @@ struct NanoIngestSelfTest {
                 isRemovable: true
             )
 
+            let firstStarts = LockedArray<TransferStartContext>()
             let first = await engine.processVolume(
                 descriptor,
                 configuration: configuration,
-                progress: { _ in }
+                progress: { _ in },
+                onTransferStarted: { firstStarts.append($0) }
             )
-            try check(first.count == 1, "首次导入事件数量错误")
-            try check(first.first?.status == .imported, "首次导入未成功")
+            try check(first.count == 2, "首次导入事件数量错误")
+            try check(
+                first.allSatisfy { $0.status == .imported },
+                "首次导入未全部成功"
+            )
+            try check(
+                firstStarts.count == 1,
+                "多个待传文件没有合并成一次开始事件"
+            )
+            try check(
+                firstStarts.values.first?.profileName == profile.name,
+                "开始事件没有携带实际执行的规则"
+            )
             try check(
                 FileManager.default.fileExists(
                     atPath: first.first?.destinationPath ?? ""
@@ -254,12 +282,18 @@ struct NanoIngestSelfTest {
                 "残留临时文件"
             )
 
+            let duplicateStarts = LockedArray<TransferStartContext>()
             let second = await engine.processVolume(
                 descriptor,
                 configuration: configuration,
-                progress: { _ in }
+                progress: { _ in },
+                onTransferStarted: { duplicateStarts.append($0) }
             )
             try check(second.isEmpty, "重复连接时没有正确去重")
+            try check(
+                duplicateStarts.count == 0,
+                "没有待传文件时仍产生了开始事件"
+            )
         }
 
         await runner.runAsync("来源目录异常会明确失败") {
@@ -305,10 +339,12 @@ struct NanoIngestSelfTest {
                 isRemovable: true
             )
 
+            let starts = LockedArray<TransferStartContext>()
             let events = await engine.processVolume(
                 descriptor,
                 configuration: configuration,
-                progress: { _ in }
+                progress: { _ in },
+                onTransferStarted: { starts.append($0) }
             )
             try check(events.count == 1, "来源异常没有生成单独事件")
             try check(events.first?.status == .failed, "来源异常未标记失败")
@@ -316,6 +352,7 @@ struct NanoIngestSelfTest {
                 events.first?.message.contains("没有找到配置的素材目录") == true,
                 "来源异常信息不明确"
             )
+            try check(starts.count == 0, "来源无有效文件时产生了开始事件")
         }
 
         await runner.runAsync("NAS 离线暂存与恢复补传") {
@@ -445,6 +482,25 @@ private struct TestFailure: LocalizedError {
     }
 
     var errorDescription: String? { message }
+}
+
+private final class LockedArray<Element>: @unchecked Sendable {
+    private let lock = NSLock()
+    private var storage: [Element] = []
+
+    var values: [Element] {
+        lock.withLock { storage }
+    }
+
+    var count: Int {
+        lock.withLock { storage.count }
+    }
+
+    func append(_ value: Element) {
+        lock.withLock {
+            storage.append(value)
+        }
+    }
 }
 
 private func check(

@@ -1,4 +1,5 @@
 import Foundation
+import NanoIngestCore
 import Network
 
 final class BonjourMonitor {
@@ -11,6 +12,7 @@ final class BonjourMonitor {
 
     private let queue = DispatchQueue(label: "com.nanoingest.bonjour")
     private var browser: NWBrowser?
+    private var startGate = OneShotStartGate()
     private var desiredServiceName = ""
     private var visibleServices = Set<String>()
     private let serviceAppeared: (String) -> Void
@@ -24,10 +26,11 @@ final class BonjourMonitor {
         self.stateChanged = stateChanged
     }
 
-    func start(serviceName: String) {
+    @discardableResult
+    func start(serviceName: String) -> Bool {
         desiredServiceName = serviceName
             .trimmingCharacters(in: .whitespacesAndNewlines)
-        guard browser == nil else { return }
+        guard startGate.beginIfNeeded() else { return false }
 
         let parameters = NWParameters.tcp
         parameters.includePeerToPeer = true
@@ -72,6 +75,7 @@ final class BonjourMonitor {
         }
         browser.start(queue: queue)
         self.browser = browser
+        return true
     }
 
     func update(serviceName: String) {
@@ -84,6 +88,7 @@ final class BonjourMonitor {
     func stop() {
         browser?.cancel()
         browser = nil
+        startGate.reset()
         visibleServices.removeAll()
         stateChanged(.idle)
     }

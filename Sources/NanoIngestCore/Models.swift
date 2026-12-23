@@ -461,6 +461,22 @@ public struct MountEventDeduplicator: Sendable {
     }
 }
 
+public struct OneShotStartGate: Sendable {
+    private var hasStarted = false
+
+    public init() {}
+
+    public mutating func beginIfNeeded() -> Bool {
+        guard !hasStarted else { return false }
+        hasStarted = true
+        return true
+    }
+
+    public mutating func reset() {
+        hasStarted = false
+    }
+}
+
 public enum TransferStatus: String, Codable, CaseIterable {
     case imported
     case staged
@@ -542,6 +558,28 @@ public struct ImportLedgerRecord: Codable, Identifiable, Hashable {
         self.stagedRelativePath = stagedRelativePath
         self.status = status
         self.updatedAt = updatedAt
+    }
+}
+
+public struct TransferStartContext: Sendable, Equatable {
+    public let profileID: UUID
+    public let profileName: String
+    public let sourcePath: String
+    public let filename: String
+    public let byteCount: Int64
+
+    public init(
+        profileID: UUID,
+        profileName: String,
+        sourcePath: String,
+        filename: String,
+        byteCount: Int64
+    ) {
+        self.profileID = profileID
+        self.profileName = profileName
+        self.sourcePath = sourcePath
+        self.filename = filename
+        self.byteCount = byteCount
     }
 }
 
