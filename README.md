@@ -8,6 +8,8 @@ NanoIngest 是一个原生 macOS 菜单栏应用：当 Osmo Nano 的存储卷挂
 - NSWorkspace 监听本地与网络卷挂载事件。
 - Bonjour `_smb._tcp` 监听配置的 NAS 服务出现。
 - 支持多个可启用、复制和删除的导入规则。
+- 可在简单界面和高级界面之间即时切换。
+- 简单界面只显示设备、目标、暂存、日期目录、视频类型和通知等核心设置。
 - 来源卷名、UUID、厂商、型号、相对目录和扩展名全部可修改。
 - 目标文件夹、待传文件夹、SMB 地址和 Bonjour 名称全部可修改。
 - 日期目录、文件名、时区和时间来源全部可修改。
@@ -15,6 +17,8 @@ NanoIngest 是一个原生 macOS 菜单栏应用：当 Osmo Nano 的存储卷挂
 - NAS 离线时可先写入容量受控的本地待传区。
 - 持久化导入账本避免设备重复连接时重复复制。
 - 默认不删除源素材；自动弹出和校验后删除均需用户主动启用。
+- 可通过 Telegram Bot 发送导入成功、进入待传区或失败通知。
+- Bot Token 只保存在 macOS 钥匙串，不写入配置或设置导出文件。
 
 ## 系统要求
 
@@ -33,6 +37,18 @@ NanoIngest 是一个原生 macOS 菜单栏应用：当 Osmo Nano 的存储卷挂
    - 检查日期目录和文件名预览。
 5. 在“存储与 NAS”中选择本地待传目录，并按需设置 SMB 地址。
 6. 在“应用设置”中按需启用登录时启动。
+
+界面左上方可以在“简单”和“高级”之间切换。简单模式适合日常设置；高级模式提供多设备规则、精确卷匹配、命名模板、校验和冲突策略等全部选项。
+
+## Telegram Bot 通知
+
+1. 在 Telegram 中联系 `@BotFather`，使用 `/newbot` 创建机器人并取得 Bot Token。
+2. 先从目标私人聊天向机器人发送 `/start`，或把机器人加入目标群组/频道并授予发送权限。
+3. 在 NanoIngest 的“快速设置 → 通知”或“高级模式 → 应用设置 → Telegram Bot”中启用 Telegram。
+4. 填写 Bot Token 和 Chat ID；频道也可以使用 `@channelusername`。
+5. 点击“发送测试消息”验证。
+
+Bot Token 会存入 macOS 钥匙串。设置导出文件只包含 Chat ID 和通知偏好。Telegram 机器人无法主动联系从未与其互动过的用户。
 
 首次连接时，macOS 可能要求允许配件、可移除卷、本地网络和网络卷访问。Nano 屏幕上仍需选择“文件传输：内置存储”，存储卷出现后的流程由应用自动完成。
 
@@ -68,7 +84,7 @@ NanoIngest 是一个原生 macOS 菜单栏应用：当 Osmo Nano 的存储卷挂
 
 ```text
 dist/NanoIngest.app
-dist/NanoIngest-1.0.0.zip
+dist/NanoIngest-1.1.0.zip
 ```
 
 运行内置集成测试：

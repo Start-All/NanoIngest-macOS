@@ -31,6 +31,8 @@ final class AppModel: ObservableObject {
     @Published private(set) var detailText = "连接并在 Osmo Nano 上选择文件传输"
     @Published private(set) var progress: TransferProgress?
     @Published private(set) var isWorking = false
+    @Published var telegramTokenDraft = ""
+    @Published private(set) var telegramStatusText = "尚未测试"
     @Published var presentedError: String?
 
     private let supportURL: URL
@@ -64,14 +66,24 @@ final class AppModel: ObservableObject {
     }
 
     private init() {
-        supportURL = FileManager.default.urls(
-            for: .applicationSupportDirectory,
-            in: .userDomainMask
-        )[0].appendingPathComponent("NanoIngest", isDirectory: true)
+        if let override = ProcessInfo.processInfo.environment[
+            "NANOINGEST_DATA_DIR"
+        ], !override.isEmpty {
+            supportURL = URL(
+                fileURLWithPath: override,
+                isDirectory: true
+            ).standardizedFileURL
+        } else {
+            supportURL = FileManager.default.urls(
+                for: .applicationSupportDirectory,
+                in: .userDomainMask
+            )[0].appendingPathComponent("NanoIngest", isDirectory: true)
+        }
         configurationURL = supportURL.appendingPathComponent("configuration.json")
         configuration = Self.loadConfiguration(from: configurationURL)
         database = ImportDatabase(baseURL: supportURL)
         transferEngine = TransferEngine(database: database)
+        telegramTokenDraft = TelegramTokenStore.load()
         hasFinishedInitialization = true
     }
 
@@ -215,6 +227,66 @@ final class AppModel: ObservableObject {
         configuration.notificationsEnabled = enabled
         if enabled {
             requestNotificationPermission()
+        }
+    }
+
+    func saveTelegramToken() {
+        do {
+            try TelegramTokenStore.save(telegramTokenDraft)
+            telegramTokenDraft = TelegramTokenStore.load()
+            telegramStatusText = telegramTokenDraft.isEmpty
+                ? "Bot Token 已从本机移除"
+                : "Bot Token 已安全保存到 macOS 钥匙串"
+        } catch {
+            presentedError = error.localizedDescription
+        }
+    }
+
+    func clearTelegramToken() {
+        do {
+            try TelegramTokenStore.save("")
+            telegramTokenDraft = ""
+            telegramStatusText = "Bot Token 已从本机移除"
+        } catch {
+            presentedError = error.localizedDescription
+        }
+    }
+
+    func testTelegram() {
+        do {
+            try TelegramTokenStore.save(telegramTokenDraft)
+            telegramTokenDraft = TelegramTokenStore.load()
+        } catch {
+            presentedError = error.localizedDescription
+            return
+        }
+
+        telegramStatusText = "正在发送测试消息…"
+        let token = telegramTokenDraft
+        let chatID = configuration.telegram.chatID
+        Task {
+            do {
+                let formatter = DateFormatter()
+                formatter.dateStyle = .medium
+                formatter.timeStyle = .medium
+                try await TelegramClient.sendMessage(
+                    token: token,
+                    chatID: chatID,
+                    text: """
+                    ✅ NanoIngest Telegram 通知测试成功
+                    Mac mini 已可以通过此机器人发送导入状态。
+                    时间：\(formatter.string(from: Date()))
+                    """
+                )
+                await MainActor.run {
+                    self.telegramStatusText = "测试消息发送成功"
+                }
+            } catch {
+                await MainActor.run {
+                    self.telegramStatusText = error.localizedDescription
+                    self.presentedError = error.localizedDescription
+                }
+            }
         }
     }
 
@@ -382,6 +454,7 @@ final class AppModel: ObservableObject {
                     title: "NanoIngest 处理完成",
                     body: detailText
                 )
+                sendTelegramNotification(events: events)
             } else {
                 statusText = "处理完成，但有错误"
                 detailText = failures.first?.message ?? "请查看历史记录"
@@ -389,6 +462,7 @@ final class AppModel: ObservableObject {
                     title: "NanoIngest 需要注意",
                     body: detailText
                 )
+                sendTelegramNotification(events: events)
             }
         } else if !isWorking {
             statusText = "等待设备"
@@ -560,5 +634,52 @@ final class AppModel: ObservableObject {
             trigger: nil
         )
         UNUserNotificationCenter.current().add(request)
+    }
+
+    private func sendTelegramNotification(events: [TransferEvent]) {
+        let settings = configuration.telegram
+        guard settings.enabled, !events.isEmpty else { return }
+
+        let imported = events.filter { $0.status == .imported }.count
+        let staged = events.filter { $0.status == .staged }.count
+        let skipped = events.filter { $0.status == .skipped }.count
+        let failures = events.filter { $0.status == .failed }
+        let shouldSend: Bool
+        if !failures.isEmpty {
+            shouldSend = settings.notifyOnFailure
+        } else if imported > 0 || skipped > 0 {
+            shouldSend = settings.notifyOnSuccess
+        } else {
+            shouldSend = staged > 0 && settings.notifyOnStaged
+        }
+        guard shouldSend else { return }
+
+        let token = TelegramTokenStore.load()
+        let firstProfile = events.first?.profileName ?? "导入规则"
+        var lines = [
+            failures.isEmpty ? "✅ NanoIngest 处理完成" : "⚠️ NanoIngest 处理异常",
+            "规则：\(firstProfile)",
+            "已导入：\(imported)　待传：\(staged)　跳过：\(skipped)　失败：\(failures.count)"
+        ]
+        if let failure = failures.first {
+            lines.append("错误：\(failure.message)")
+        }
+
+        Task {
+            do {
+                try await TelegramClient.sendMessage(
+                    token: token,
+                    chatID: settings.chatID,
+                    text: lines.joined(separator: "\n")
+                )
+                await MainActor.run {
+                    self.telegramStatusText = "最近一次自动通知发送成功"
+                }
+            } catch {
+                await MainActor.run {
+                    self.telegramStatusText = error.localizedDescription
+                }
+            }
+        }
     }
 }

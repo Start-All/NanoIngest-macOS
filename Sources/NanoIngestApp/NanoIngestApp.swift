@@ -28,9 +28,27 @@ struct NanoIngestApplication: App {
 }
 
 final class AppDelegate: NSObject, NSApplicationDelegate {
+    private var qaWindow: NSWindow?
+
     func applicationDidFinishLaunching(_ notification: Notification) {
         if ProcessInfo.processInfo.environment["NANOINGEST_SAFE_MODE"] != "1" {
             AppModel.shared.start()
+        }
+        if ProcessInfo.processInfo.environment["NANOINGEST_SHOW_WINDOW"] == "1" {
+            DispatchQueue.main.asyncAfter(deadline: .now() + 0.5) {
+                let controller = NSHostingController(
+                    rootView: ContentView()
+                        .environmentObject(AppModel.shared)
+                )
+                let window = NSWindow(contentViewController: controller)
+                window.title = "NanoIngest"
+                window.setContentSize(NSSize(width: 980, height: 680))
+                window.minSize = NSSize(width: 900, height: 620)
+                window.center()
+                self.qaWindow = window
+                NSApplication.shared.activate(ignoringOtherApps: true)
+                window.makeKeyAndOrderFront(nil)
+            }
         }
     }
 

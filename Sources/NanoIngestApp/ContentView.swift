@@ -7,16 +7,34 @@ struct ContentView: View {
 
     var body: some View {
         NavigationSplitView {
-            List(SidebarSection.allCases, selection: $selection) { section in
-                Label(section.title, systemImage: section.icon)
-                    .tag(section)
+            VStack(spacing: 0) {
+                Picker(
+                    "界面模式",
+                    selection: $model.configuration.interfaceMode
+                ) {
+                    ForEach(InterfaceMode.allCases) { mode in
+                        Text(mode.displayName).tag(mode)
+                    }
+                }
+                .pickerStyle(.segmented)
+                .labelsHidden()
+                .padding(12)
+
+                Divider()
+
+                List(visibleSections, selection: $selection) { section in
+                    Label(section.title, systemImage: section.icon)
+                        .tag(section)
+                }
+                .navigationTitle("NanoIngest")
             }
-            .navigationTitle("NanoIngest")
             .navigationSplitViewColumnWidth(min: 180, ideal: 210)
         } detail: {
             switch selection ?? .overview {
             case .overview:
                 OverviewView()
+            case .quickSetup:
+                SimpleSetupView()
             case .profiles:
                 ProfilesView()
             case .storage:
@@ -27,6 +45,11 @@ struct ContentView: View {
                 GeneralSettingsView()
             case .help:
                 SetupGuideView()
+            }
+        }
+        .onChange(of: model.configuration.interfaceMode) { _, mode in
+            if !sections(for: mode).contains(selection ?? .overview) {
+                selection = mode == .simple ? .quickSetup : .overview
             }
         }
         .alert(
@@ -43,10 +66,24 @@ struct ContentView: View {
             Text(model.presentedError ?? "")
         }
     }
+
+    private var visibleSections: [SidebarSection] {
+        sections(for: model.configuration.interfaceMode)
+    }
+
+    private func sections(for mode: InterfaceMode) -> [SidebarSection] {
+        switch mode {
+        case .simple:
+            return [.overview, .quickSetup, .history]
+        case .advanced:
+            return [.overview, .profiles, .storage, .history, .general, .help]
+        }
+    }
 }
 
 private enum SidebarSection: String, CaseIterable, Identifiable {
     case overview
+    case quickSetup
     case profiles
     case storage
     case history
@@ -58,6 +95,7 @@ private enum SidebarSection: String, CaseIterable, Identifiable {
     var title: String {
         switch self {
         case .overview: return "状态"
+        case .quickSetup: return "快速设置"
         case .profiles: return "导入规则"
         case .storage: return "存储与 NAS"
         case .history: return "历史记录"
@@ -69,11 +107,234 @@ private enum SidebarSection: String, CaseIterable, Identifiable {
     var icon: String {
         switch self {
         case .overview: return "gauge.with.dots.needle.50percent"
+        case .quickSetup: return "wand.and.stars"
         case .profiles: return "slider.horizontal.3"
         case .storage: return "externaldrive.connected.to.line.below"
         case .history: return "clock.arrow.circlepath"
         case .general: return "gearshape"
         case .help: return "questionmark.circle"
+        }
+    }
+}
+
+private struct SimpleSetupView: View {
+    @EnvironmentObject private var model: AppModel
+
+    private var profile: IngestProfile {
+        model.configuration.profiles.first ?? IngestProfile()
+    }
+
+    private var profileID: UUID {
+        profile.id
+    }
+
+    var body: some View {
+        Form {
+            Section {
+                PageHeader(
+                    title: "快速设置",
+                    subtitle: "只保留完成自动导入所需的核心选项；更多控制可切换到高级模式。"
+                )
+            }
+
+            if model.configuration.profiles.count > 1 {
+                Section {
+                    Label(
+                        "简单模式只编辑第一条规则；其他 \(model.configuration.profiles.count - 1) 条规则仍会照常运行。",
+                        systemImage: "info.circle"
+                    )
+                    .font(.caption)
+                }
+            }
+
+            Section("1. Osmo Nano") {
+                LabeledContent("设备位置") {
+                    PathDisplay(path: profile.source.authorizationFolder.displayPath)
+                }
+                Button("连接并选择 Nano 根目录…") {
+                    model.pairSource(for: profileID)
+                }
+                TextField("素材目录", text: sourceFolderBinding)
+                TextField("视频类型", text: extensionsBinding)
+                Text("通常保持为 DCIM/DJI 001 和 mp4, mov 即可。")
+                    .font(.caption)
+                    .foregroundStyle(.secondary)
+            }
+
+            Section("2. NAS 目标") {
+                LabeledContent("目标文件夹") {
+                    PathDisplay(path: profile.destination.displayPath)
+                }
+                HStack {
+                    Button("选择目标文件夹…") {
+                        model.chooseDestination(for: profileID)
+                    }
+                    Button("测试写入") {
+                        model.testDestination(for: profileID)
+                    }
+                    .disabled(!profile.destination.isConfigured)
+                }
+                Picker("日期文件夹", selection: folderLayoutBinding) {
+                    ForEach(SimpleFolderLayout.allCases) { layout in
+                        Text(layout.displayName).tag(layout)
+                    }
+                }
+                LabeledContent("路径预览") {
+                    Text(TemplateRenderer.previewPath(
+                        folderTemplate: profile.folderTemplate,
+                        filenameTemplate: profile.filenameTemplate,
+                        date: Date(),
+                        sourceFilename: "DJI_0001.MP4",
+                        timeZoneIdentifier: profile.timeZoneIdentifier
+                    ))
+                    .font(.caption.monospaced())
+                }
+                Toggle(
+                    "完成后安全弹出 Nano",
+                    isOn: profileBinding(\.autoEject)
+                )
+            }
+
+            Section("3. NAS 离线时") {
+                LabeledContent("本地待传文件夹") {
+                    PathDisplay(path: model.configuration.stagingFolder.displayPath)
+                }
+                Button("选择待传文件夹…") {
+                    model.chooseStagingFolder()
+                }
+                Text("NAS 不在线时先安全保存到这里；NAS 恢复后自动补传。")
+                    .font(.caption)
+                    .foregroundStyle(.secondary)
+
+                DisclosureGroup("NAS 自动连接（可选）") {
+                    Toggle(
+                        "需要时请求连接 SMB",
+                        isOn: $model.configuration.autoConnectSMB
+                    )
+                    TextField(
+                        "例如 smb://nas.example/Media",
+                        text: $model.configuration.smbURL
+                    )
+                    Button("现在连接") {
+                        model.connectSMB()
+                    }
+                    .disabled(model.configuration.smbURL.isEmpty)
+                }
+            }
+
+            Section("4. 通知") {
+                Toggle(
+                    "发送 macOS 通知",
+                    isOn: Binding(
+                        get: { model.configuration.notificationsEnabled },
+                        set: { model.setNotificationsEnabled($0) }
+                    )
+                )
+                TelegramSettingsSection(showAdvancedOptions: false)
+            }
+
+            Section("后台运行") {
+                Toggle(
+                    "登录时启动 NanoIngest",
+                    isOn: Binding(
+                        get: { model.configuration.launchAtLogin },
+                        set: { model.setLaunchAtLogin($0) }
+                    )
+                )
+                Text("关闭窗口后应用仍会留在菜单栏等待设备事件。")
+                    .font(.caption)
+                    .foregroundStyle(.secondary)
+            }
+        }
+        .formStyle(.grouped)
+        .navigationTitle("快速设置")
+    }
+
+    private func profileBinding<Value>(
+        _ keyPath: WritableKeyPath<IngestProfile, Value>
+    ) -> Binding<Value> {
+        let fallback = profile[keyPath: keyPath]
+        return Binding(
+            get: {
+                model.configuration.profiles.first?[keyPath: keyPath] ?? fallback
+            },
+            set: { newValue in
+                guard !model.configuration.profiles.isEmpty else { return }
+                model.configuration.profiles[0][keyPath: keyPath] = newValue
+            }
+        )
+    }
+
+    private var sourceFolderBinding: Binding<String> {
+        Binding(
+            get: { profile.source.relativeFolders.first ?? "DCIM/DJI 001" },
+            set: { value in
+                guard !model.configuration.profiles.isEmpty else { return }
+                let clean = value.trimmingCharacters(in: .whitespacesAndNewlines)
+                model.configuration.profiles[0].source.relativeFolders = clean.isEmpty
+                    ? []
+                    : [clean]
+            }
+        )
+    }
+
+    private var extensionsBinding: Binding<String> {
+        Binding(
+            get: { profile.source.fileExtensions.joined(separator: ", ") },
+            set: { value in
+                guard !model.configuration.profiles.isEmpty else { return }
+                model.configuration.profiles[0].source.fileExtensions = value
+                    .split(separator: ",")
+                    .map {
+                        $0.trimmingCharacters(
+                            in: CharacterSet(charactersIn: ". ")
+                        ).lowercased()
+                    }
+                    .filter { !$0.isEmpty }
+            }
+        )
+    }
+
+    private var folderLayoutBinding: Binding<SimpleFolderLayout> {
+        Binding(
+            get: {
+                SimpleFolderLayout(template: profile.folderTemplate)
+            },
+            set: { layout in
+                guard !model.configuration.profiles.isEmpty else { return }
+                model.configuration.profiles[0].folderTemplate = layout.template
+            }
+        )
+    }
+}
+
+private enum SimpleFolderLayout: String, CaseIterable, Identifiable {
+    case yearAndDate
+    case date
+    case yearMonthDate
+    case none
+
+    var id: String { rawValue }
+
+    init(template: String) {
+        self = Self.allCases.first { $0.template == template } ?? .yearAndDate
+    }
+
+    var displayName: String {
+        switch self {
+        case .yearAndDate: return "年份 / 日期"
+        case .date: return "仅日期"
+        case .yearMonthDate: return "年份 / 月份 / 日期"
+        case .none: return "不创建日期文件夹"
+        }
+    }
+
+    var template: String {
+        switch self {
+        case .yearAndDate: return "{yyyy}/{yyyy-MM-dd}"
+        case .date: return "{yyyy-MM-dd}"
+        case .yearMonthDate: return "{yyyy}/{MM}/{yyyy-MM-dd}"
+        case .none: return ""
         }
     }
 }
@@ -658,6 +919,10 @@ private struct GeneralSettingsView: View {
                     .foregroundStyle(.secondary)
             }
 
+            Section("Telegram Bot") {
+                TelegramSettingsSection(showAdvancedOptions: true)
+            }
+
             Section("配置与诊断") {
                 HStack {
                     Button("导出设置…") {
@@ -688,6 +953,73 @@ private struct GeneralSettingsView: View {
         }
         .formStyle(.grouped)
         .navigationTitle("应用设置")
+    }
+}
+
+private struct TelegramSettingsSection: View {
+    @EnvironmentObject private var model: AppModel
+    let showAdvancedOptions: Bool
+
+    var body: some View {
+        Toggle(
+            "启用 Telegram Bot 通知",
+            isOn: $model.configuration.telegram.enabled
+        )
+
+        if model.configuration.telegram.enabled {
+            SecureField(
+                "Bot Token",
+                text: $model.telegramTokenDraft
+            )
+            TextField(
+                "Chat ID 或 @频道用户名",
+                text: $model.configuration.telegram.chatID
+            )
+
+            HStack {
+                Button("保存 Token") {
+                    model.saveTelegramToken()
+                }
+                Button("发送测试消息") {
+                    model.testTelegram()
+                }
+                .disabled(
+                    model.telegramTokenDraft
+                        .trimmingCharacters(in: .whitespacesAndNewlines)
+                        .isEmpty
+                    || model.configuration.telegram.chatID
+                        .trimmingCharacters(in: .whitespacesAndNewlines)
+                        .isEmpty
+                )
+                Button("移除 Token", role: .destructive) {
+                    model.clearTelegramToken()
+                }
+                .disabled(model.telegramTokenDraft.isEmpty)
+            }
+
+            Text(model.telegramStatusText)
+                .font(.caption)
+                .foregroundStyle(.secondary)
+
+            if showAdvancedOptions {
+                Toggle(
+                    "导入成功时通知",
+                    isOn: $model.configuration.telegram.notifyOnSuccess
+                )
+                Toggle(
+                    "进入本地待传区时通知",
+                    isOn: $model.configuration.telegram.notifyOnStaged
+                )
+                Toggle(
+                    "传输失败时通知",
+                    isOn: $model.configuration.telegram.notifyOnFailure
+                )
+            }
+
+            Text("Token 只保存在 macOS 钥匙串，不会进入设置导出文件。先在 Telegram 中向机器人发送 /start；机器人不能主动联系从未与它互动过的用户。")
+                .font(.caption)
+                .foregroundStyle(.secondary)
+        }
     }
 }
 

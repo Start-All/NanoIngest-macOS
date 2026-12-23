@@ -64,6 +64,42 @@ public enum FileDateStrategy: String, Codable, CaseIterable, Identifiable {
     }
 }
 
+public enum InterfaceMode: String, Codable, CaseIterable, Identifiable {
+    case simple
+    case advanced
+
+    public var id: String { rawValue }
+
+    public var displayName: String {
+        switch self {
+        case .simple: return "简单"
+        case .advanced: return "高级"
+        }
+    }
+}
+
+public struct TelegramSettings: Codable, Hashable {
+    public var enabled: Bool
+    public var chatID: String
+    public var notifyOnSuccess: Bool
+    public var notifyOnStaged: Bool
+    public var notifyOnFailure: Bool
+
+    public init(
+        enabled: Bool = false,
+        chatID: String = "",
+        notifyOnSuccess: Bool = true,
+        notifyOnStaged: Bool = true,
+        notifyOnFailure: Bool = true
+    ) {
+        self.enabled = enabled
+        self.chatID = chatID
+        self.notifyOnSuccess = notifyOnSuccess
+        self.notifyOnStaged = notifyOnStaged
+        self.notifyOnFailure = notifyOnFailure
+    }
+}
+
 public struct FolderReference: Codable, Hashable {
     public var displayPath: String
     public var bookmarkData: Data?
@@ -192,6 +228,7 @@ public struct IngestProfile: Codable, Identifiable, Hashable {
 
 public struct AppConfiguration: Codable, Hashable {
     public var schemaVersion: Int
+    public var interfaceMode: InterfaceMode
     public var profiles: [IngestProfile]
     public var stagingFolder: FolderReference
     public var stagingLimitGB: Int
@@ -200,9 +237,11 @@ public struct AppConfiguration: Codable, Hashable {
     public var bonjourServiceName: String
     public var notificationsEnabled: Bool
     public var launchAtLogin: Bool
+    public var telegram: TelegramSettings
 
     public init(
-        schemaVersion: Int = 1,
+        schemaVersion: Int = 2,
+        interfaceMode: InterfaceMode = .simple,
         profiles: [IngestProfile] = [IngestProfile()],
         stagingFolder: FolderReference = FolderReference(
             displayPath: "~/Movies/NanoIngestQueue"
@@ -212,9 +251,11 @@ public struct AppConfiguration: Codable, Hashable {
         smbURL: String = "",
         bonjourServiceName: String = "",
         notificationsEnabled: Bool = true,
-        launchAtLogin: Bool = false
+        launchAtLogin: Bool = false,
+        telegram: TelegramSettings = TelegramSettings()
     ) {
         self.schemaVersion = schemaVersion
+        self.interfaceMode = interfaceMode
         self.profiles = profiles
         self.stagingFolder = stagingFolder
         self.stagingLimitGB = stagingLimitGB
@@ -223,6 +264,74 @@ public struct AppConfiguration: Codable, Hashable {
         self.bonjourServiceName = bonjourServiceName
         self.notificationsEnabled = notificationsEnabled
         self.launchAtLogin = launchAtLogin
+        self.telegram = telegram
+    }
+
+    private enum CodingKeys: String, CodingKey {
+        case schemaVersion
+        case interfaceMode
+        case profiles
+        case stagingFolder
+        case stagingLimitGB
+        case autoConnectSMB
+        case smbURL
+        case bonjourServiceName
+        case notificationsEnabled
+        case launchAtLogin
+        case telegram
+    }
+
+    public init(from decoder: Decoder) throws {
+        let container = try decoder.container(keyedBy: CodingKeys.self)
+        schemaVersion = try container.decodeIfPresent(
+            Int.self,
+            forKey: .schemaVersion
+        ) ?? 1
+        // Existing v1 users keep the full interface until they choose simple mode.
+        interfaceMode = try container.decodeIfPresent(
+            InterfaceMode.self,
+            forKey: .interfaceMode
+        ) ?? .advanced
+        profiles = try container.decodeIfPresent(
+            [IngestProfile].self,
+            forKey: .profiles
+        ) ?? [IngestProfile()]
+        if profiles.isEmpty {
+            profiles = [IngestProfile()]
+        }
+        stagingFolder = try container.decodeIfPresent(
+            FolderReference.self,
+            forKey: .stagingFolder
+        ) ?? FolderReference(displayPath: "~/Movies/NanoIngestQueue")
+        stagingLimitGB = try container.decodeIfPresent(
+            Int.self,
+            forKey: .stagingLimitGB
+        ) ?? 100
+        autoConnectSMB = try container.decodeIfPresent(
+            Bool.self,
+            forKey: .autoConnectSMB
+        ) ?? false
+        smbURL = try container.decodeIfPresent(
+            String.self,
+            forKey: .smbURL
+        ) ?? ""
+        bonjourServiceName = try container.decodeIfPresent(
+            String.self,
+            forKey: .bonjourServiceName
+        ) ?? ""
+        notificationsEnabled = try container.decodeIfPresent(
+            Bool.self,
+            forKey: .notificationsEnabled
+        ) ?? true
+        launchAtLogin = try container.decodeIfPresent(
+            Bool.self,
+            forKey: .launchAtLogin
+        ) ?? false
+        telegram = try container.decodeIfPresent(
+            TelegramSettings.self,
+            forKey: .telegram
+        ) ?? TelegramSettings()
+        schemaVersion = max(schemaVersion, 2)
     }
 }
 

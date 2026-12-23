@@ -58,6 +58,35 @@ struct NanoIngestSelfTest {
             )
         }
 
+        runner.run("v1 配置无损迁移") {
+            let encoder = JSONEncoder()
+            let original = AppConfiguration()
+            let encoded = try encoder.encode(original)
+            var object = try JSONSerialization.jsonObject(
+                with: encoded
+            ) as! [String: Any]
+            object.removeValue(forKey: "interfaceMode")
+            object.removeValue(forKey: "telegram")
+            object["schemaVersion"] = 1
+            let legacyData = try JSONSerialization.data(withJSONObject: object)
+            let migrated = try JSONDecoder().decode(
+                AppConfiguration.self,
+                from: legacyData
+            )
+            try check(
+                migrated.interfaceMode == .advanced,
+                "旧配置没有保留高级界面"
+            )
+            try check(
+                migrated.telegram.enabled == false,
+                "旧配置迁移后意外启用了 Telegram"
+            )
+            try check(
+                migrated.profiles.first?.name == original.profiles.first?.name,
+                "旧导入规则没有保留"
+            )
+        }
+
         await runner.runAsync("事务直传与重复连接去重") {
             let root = try temporaryDirectory()
             defer { try? FileManager.default.removeItem(at: root) }
