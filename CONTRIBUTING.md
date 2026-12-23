@@ -29,6 +29,7 @@
 ```sh
 export DEVELOPER_DIR=/Applications/Xcode.app/Contents/Developer
 xcrun swift --version
+python3 scripts/check-privacy.py
 xcrun swift run NanoIngestSelfTest
 catalog="$(mktemp -d)"
 xcrun swift build --product NanoIngest \
@@ -42,6 +43,12 @@ python3 scripts/check-package.py dist/NanoIngest-0.1.2.zip
 当前基线有 14 项自测。测试进程失败时会返回非零退出码。打包脚本读取 [Info.plist](Packaging/Info.plist) 中的版本，生成图标，构建应用并在解压后再次验签。签名前脚本会移除调试符号并拦截常见的本地构建路径。默认采用临时签名。已安装 Developer ID Application 证书时，可通过环境变量 `NANOINGEST_SIGNING_IDENTITY` 指定签名身份。是否完成公证需要单独核实。
 
 [GitHub Actions](.github/workflows/ci.yml) 会对主分支提交和面向主分支的拉取请求运行以上检查。新增界面文字请用 `String(localized:)`，同步更新 [英文](Packaging/en.lproj) 和 [简体中文](Packaging/zh-Hans.lproj) 资源。保留格式参数。查看[模拟演示生成方法](docs/demo.md)可以检查文字排版。编译器导出的 `.stringsdata` 可能带有本地源码路径，请勿上传。
+
+### 推送前检查隐私
+
+暂存准备提交的文件后，在仓库根目录运行 `python3 scripts/check-privacy.py`。如需检查仓库外的发布草稿，将环境变量 `NOTES` 设为文件路径，再加上参数 `--notes "$NOTES"`。可以重复使用该参数，逐份检查草稿或日志。脚本只在本地读取 Git 暂存区和指定的文件，未暂存的内容不在检查范围内。
+
+检查项包括非示例 SMB 主机、内网地址、本机路径、设备标识、凭据和过时的项目链接。发现可疑文本时，脚本只输出 Git 对象短编号、行号和风险类型。将 `BLOB` 设为提示的编号，运行 `git ls-files --stage | grep "$BLOB"` 可在本机定位文件。请勿公开这条命令的输出。截图、动图及 ZIP 仍需单独复查。CI 在上传后才会复查文本，请在推送前先运行本地检查。
 
 ### 实机复核清单
 
