@@ -1,0 +1,43 @@
+name: macOS build and tests
+
+on:
+  push:
+    branches: [main]
+  pull_request:
+    branches: [main]
+  workflow_dispatch:
+
+permissions:
+  contents: read
+
+concurrency:
+  group: build-${{ github.workflow }}-${{ github.ref }}
+  cancel-in-progress: true
+
+jobs:
+  verify:
+    name: Swift, translations and package
+    runs-on: macos-26
+    timeout-minutes: 18
+    steps:
+      - name: Check out source
+        uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          persist-credentials: false
+      - name: Show toolchain
+        run: |
+          xcodebuild -version
+          xcrun swift --version
+      - name: Run transfer and ledger self-tests
+        run: xcrun swift run NanoIngestSelfTest
+      - name: Check English and Simplified Chinese against the compiled source
+        run: |
+          mkdir -p "$RUNNER_TEMP/catalog"
+          xcrun swift build --product NanoIngest \
+            -Xswiftc -emit-localized-strings \
+            -Xswiftc -emit-localized-strings-path -Xswiftc "$RUNNER_TEMP/catalog"
+          xcrun swift scripts/check-localizations.swift "$RUNNER_TEMP/catalog"
+      - name: Build locally signed app and check ZIP privacy
+        run: |
+          zsh scripts/build-app.sh
+          python3 scripts/check-package.py dist/NanoIngest-*.zip
