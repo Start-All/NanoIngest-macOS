@@ -1,0 +1,20 @@
+# SwiftPM, Xcode and local packaging
+.build/
+.swiftpm/
+.build-release/
+.module-cache-release/
+DerivedData/
+xcuserdata/
+*.xcuserstate
+dist/
+.DS_Store
+
+# Local app data, exports and signing material
+NanoIngest-configuration*.json
+configuration.json
+ledger.json
+history.json
+*.p12
+*.p8
+.env
+.env.local

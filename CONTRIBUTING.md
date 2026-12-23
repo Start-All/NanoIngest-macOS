@@ -1,0 +1,53 @@
+# 开发与反馈指南
+
+[报告问题](https://github.com/Start-All/NanoIngest-macOS/issues/new/choose) · [English guide](docs/english.md) · [开发历程](CHANGELOG.md)
+
+欢迎用中文或英文反馈。维护者 [@Start-All](https://github.com/Start-All) 负责本仓库的版本发布。请注明应用版本和构建号，尤其是 1.3.0 和 1.3.1 有多个不同快照。
+
+## 怎样提供可复现的问题
+
+先用一段可丢弃的视频和空目录复现，保持自动删除关闭。报告中写明 macOS 版本、芯片、相机连接方式、NAS 是否已挂载、传输模式、校验选项和账本状态。若担心素材丢失，请先保留原始文件、待传副本和本地账本，暂停重置与覆盖操作。
+
+请用示例名称替换真实路径、设备 UUID、NAS 地址和用户信息。不要附带导出的 JSON、应用数据目录、原始照片或视频、Telegram Token、Chat ID 或安全作用域书签。
+
+## 修改前先定位问题
+
+| 现象 | 代码入口 | 验证重点 |
+| --- | --- | --- |
+| 挂载后没有启动，或同一设备重复处理 | [VolumeMonitor](Sources/NanoIngestApp/VolumeMonitor.swift) · [VolumeDescriptionParser](Sources/NanoIngestCore/VolumeDescriptionParser.swift) | 挂载描述延迟到达、UUID 解析、卸载后重新连接 |
+| 网络卷重复打开或状态停在启动中 | [BonjourMonitor](Sources/NanoIngestApp/BonjourMonitor.swift) · [AppModel](Sources/NanoIngestApp/AppModel.swift) | 共享已挂载、重复权限检查、服务重新出现 |
+| 日期目录不对或文件名冲突 | [MediaDateReader](Sources/NanoIngestCore/MediaDateReader.swift) · [TemplateRenderer](Sources/NanoIngestCore/TemplateRenderer.swift) | 媒体时间、跨日时区、文件名与不安全路径 |
+| 重传、去重或待传区数据不一致 | [TransferEngine](Sources/NanoIngestCore/TransferEngine.swift) · [ImportDatabase](Sources/NanoIngestCore/ImportDatabase.swift) | 重复挂载、同名文件、离线后重新挂载、原路径覆盖 |
+| 通知乱序或内容缺失 | [AppModel](Sources/NanoIngestApp/AppModel.swift) · [TelegramClient](Sources/NanoIngestApp/TelegramClient.swift) | 设备挂载和任务开始分开验证，网络延迟不应阻塞弹出 |
+
+从 `main` 建立工作分支。`archive/2026-07-25` 用于查阅历史。修改数据处理逻辑时，在 [NanoIngestSelfTest](Sources/NanoIngestSelfTest/main.swift) 中用临时目录构造最小样例。提交时说明原有行为、改动后的结果和没有验证的硬件场景。
+
+## 本地验证
+
+在 macOS 上使用完整 Xcode。若 Xcode 在其他位置，请相应调整路径。
+
+```sh
+export DEVELOPER_DIR=/Applications/Xcode.app/Contents/Developer
+xcrun swift --version
+xcrun swift run NanoIngestSelfTest
+zsh scripts/build-app.sh
+```
+
+0.1.1 基线有 14 项自测。测试进程失败时会返回非零退出码。打包脚本读取 [Info.plist](Packaging/Info.plist) 中的版本，生成图标，构建应用并在解压后再次验签。签名前脚本会移除调试符号并拦截常见的本地构建路径。默认采用临时签名。已安装 Developer ID Application 证书时，可通过环境变量 `NANOINGEST_SIGNING_IDENTITY` 指定签名身份。是否完成公证需要单独核实。
+
+### 实机复核清单
+
+以下项目需要对应设备或服务。请在变更说明里分别标注通过、失败或未测试。
+
+- [ ] **在线导入**。用独立目录导入一个已知文件。对来源与 NAS 副本分别运行 `shasum -a 256`，核对内容、日期路径和账本。
+- [ ] **重复挂载**。安全弹出后再次接入同一设备，确认不会又生成一份副本。
+- [ ] **离线补传**。默认模式下让测试共享离线，再接入含新素材的设备。确认账本显示待传，恢复挂载后检查 NAS 文件和暂存清理。
+- [ ] **重传与冲突**。仅对测试副本请求重传，检查目标相对路径、覆盖结果和重传标记。
+- [ ] **弹出与通知**。测试无新媒体时的 10 秒倒计时及取消条件。仅在配置了专用测试聊天时检查 Telegram 通知次序。
+
+## 发布检查
+
+1. 核对版本、构建号和目标提交。在 [开发历程](CHANGELOG.md) 记录用户能观察到的改变、已知限制以及有无配置迁移。
+2. 运行自测和受影响的实机场景。归档前检查源码、文档和附件中是否含有私人配置、凭据或设备信息。
+3. 对最终要上传的 ZIP 运行 `shasum -a 256`。在发布说明中注明适用系统、架构、签名与公证状态，区分实测结果和待验证项。
+4. 发布后核对标签指向、附件摘要和 Latest 标记。历史还原版本使用独立标签和 Pre-release 标记，保留原始正式版的附件。
