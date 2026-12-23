@@ -58,6 +58,20 @@ final class AppDelegate: NSObject, NSApplicationDelegate {
         }
     }
 
+    func applicationShouldTerminate(_ sender: NSApplication) -> NSApplication.TerminateReply {
+        do {
+            try AppModel.shared.flushSettings()
+            return .terminateNow
+        } catch {
+            let alert = NSAlert()
+            alert.messageText = String(localized: "最近的设置尚未保存")
+            alert.informativeText = error.localizedDescription
+            alert.addButton(withTitle: String(localized: "取消"))
+            alert.addButton(withTitle: String(localized: "仍然退出"))
+            return alert.runModal() == .alertFirstButtonReturn ? .terminateCancel : .terminateNow
+        }
+    }
+
     func applicationShouldTerminateAfterLastWindowClosed(
         _ sender: NSApplication
     ) -> Bool {

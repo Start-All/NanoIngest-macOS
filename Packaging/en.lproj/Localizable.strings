@@ -273,7 +273,6 @@
 "设置和导入账本已清空，所有素材文件均已保留" = "Settings and ledger cleared. All media files were kept.";
 "无法重置 NanoIngest：%@" = "Could not reset NanoIngest (%@)";
 "导出 NanoIngest 设置" = "Export NanoIngest Settings";
-"导出文件可能含有明文 Telegram 令牌、聊天 ID、文件夹路径和访问书签。请仅在可信的位置保存，切勿上传到公开问题或代码仓库。" = "This export may contain a plaintext Telegram token, chat ID, folder paths and access bookmarks. Store it privately. Never upload it to a public issue or repository.";
 "无法导出设置：%@" = "Could not export settings (%@)";
 "导入 NanoIngest 设置" = "Import NanoIngest Settings";
 "导入" = "Import";
@@ -452,3 +451,13 @@
 "至少选择一种素材扩展名" = "Choose at least one file extension.";
 "读取时源文件发生变化，已保留原件" = "The source changed while being read. The original has been kept.";
 "；未能清理暂存副本：%@" = " Could not remove the local copy. %@";
+"仅导入可信的设置文件。规则可能允许删除源文件、替换目标或向 Telegram 发送消息。导入不会更改系统登录项。" = "Use only a trusted backup. Rules may delete originals, replace existing files or send Telegram messages. This does not change the system login item.";
+"仍然退出" = "Quit Anyway";
+"包含明文 Telegram 令牌和聊天 ID" = "Include Telegram token and chat ID in plain text";
+"原设置无法读取，已暂停自动导入并保留文件。请检查数据文件夹或导入备份。" = "Automatic import is paused. The existing settings are unreadable and have been preserved. Check the data folder or import a backup.";
+"备份含有文件夹路径、访问书签和网络位置。请保存在可信位置，不要公开分享。" = "This backup includes folder paths, access bookmarks and network locations. Store it privately and do not share it publicly.";
+"如需登录，请在访达中完成" = "Sign in using Finder if prompted.";
+"替换当前设置？" = "Replace current settings?";
+"最近的设置尚未保存" = "Recent settings could not be saved";
+"访达未能打开共享位置" = "Finder could not open the share.";
+"请选择已挂载的共享文件夹，或填写 SMB 地址" = "Select a mounted share or enter an SMB address.";

@@ -11,8 +11,9 @@ final class AppModel: ObservableObject {
 
     @Published var configuration: AppConfiguration {
         didSet {
-            guard hasFinishedInitialization else { return }
+            guard hasFinishedInitialization, configurationIssue == nil, configuration != oldValue else { return }
             scheduleConfigurationSave()
+            guard hasStarted else { return }
             if oldValue.profiles != configuration.profiles {
                 cancelAllPendingNoMediaEjects()
             }
@@ -23,7 +24,8 @@ final class AppModel: ObservableObject {
                 schedulePermissionRefresh()
             }
             if oldValue.autoConnectSMB != configuration.autoConnectSMB
-                || oldValue.bonjourServiceName != configuration.bonjourServiceName {
+                || oldValue.bonjourServiceName != configuration.bonjourServiceName
+                || oldValue.smbURL != configuration.smbURL {
                 updateMonitoringForConfiguration()
             }
         }
@@ -51,16 +53,18 @@ final class AppModel: ObservableObject {
     }
 
     private let supportURL: URL
-    private let configurationURL: URL
+    private let settings: SettingsWriter
+    @Published private(set) var configurationIssue: String?
     private let database: ImportDatabase
     private let transferEngine: TransferEngine
     private var hasFinishedInitialization = false
     private var hasStarted = false
     private var monitoringStarted = false
     private var activeJobs = 0
-    private var pendingSave: DispatchWorkItem?
     private var pendingPermissionRefresh: DispatchWorkItem?
-    private var lastSMBConnectAttempt = Date.distantPast
+    private let networkShares = NetworkShares()
+    private var connectionGate = ConnectionGate()
+    private var detection: Task<Void, Never>?
     private var telegramNotifiedMountPaths = Set<String>()
     private var telegramSendTail: (
         id: UUID,
@@ -95,22 +99,21 @@ final class AppModel: ObservableObject {
         }
     )
 
-    private init() {
-        if let override = ProcessInfo.processInfo.environment[
-            "NANOINGEST_DATA_DIR"
-        ], !override.isEmpty {
-            supportURL = URL(
-                fileURLWithPath: override,
-                isDirectory: true
-            ).standardizedFileURL
-        } else {
-            supportURL = FileManager.default.urls(
-                for: .applicationSupportDirectory,
-                in: .userDomainMask
-            )[0].appendingPathComponent("NanoIngest", isDirectory: true)
+    init(dataDirectory: URL? = nil) {
+        let override = ProcessInfo.processInfo.environment["NANOINGEST_DATA_DIR"].flatMap {
+            $0.isEmpty ? nil : URL(fileURLWithPath: $0, isDirectory: true).standardizedFileURL
         }
-        configurationURL = supportURL.appendingPathComponent("configuration.json")
-        configuration = Self.loadConfiguration(from: configurationURL)
+        supportURL = dataDirectory ?? override ?? FileManager.default.urls(
+            for: .applicationSupportDirectory, in: .userDomainMask
+        )[0].appendingPathComponent("NanoIngest", isDirectory: true)
+        let file = SettingsFile(url: supportURL.appendingPathComponent("configuration.json"))
+        settings = SettingsWriter(file: file)
+        do {
+            configuration = try file.load()
+        } catch {
+            configuration = AppConfiguration()
+            configurationIssue = String(localized: "原设置无法读取，已暂停自动导入并保留文件。请检查数据文件夹或导入备份。")
+        }
         database = ImportDatabase(baseURL: supportURL)
         transferEngine = TransferEngine(database: database)
         hasFinishedInitialization = true
@@ -119,6 +122,11 @@ final class AppModel: ObservableObject {
     func start() {
         guard !hasStarted else { return }
         hasStarted = true
+        if let configurationIssue {
+            presentedError = configurationIssue
+            refreshLedger()
+            return
+        }
         let loginItemEnabled = SMAppService.mainApp.status == .enabled
         if configuration.launchAtLogin != loginItemEnabled {
             configuration.launchAtLogin = loginItemEnabled
@@ -128,7 +136,7 @@ final class AppModel: ObservableObject {
     }
 
     func applicationBecameActive() {
-        guard hasStarted else { return }
+        guard hasStarted, configurationIssue == nil else { return }
         refreshPermissionStatus()
     }
 
@@ -227,6 +235,7 @@ final class AppModel: ObservableObject {
             guard let self else { return }
             self.updateProfile(profileID) { $0.destination = reference }
             self.testDestination(for: profileID)
+            self.suggestSMBIfNeeded()
         }
     }
 
@@ -316,16 +325,7 @@ final class AppModel: ObservableObject {
     }
 
     func connectSMB() {
-        guard let url = normalizedSMBURL() else {
-            presentedError = String(localized: "请先填写有效的 SMB 地址，例如 smb://nas.example/Media")
-            return
-        }
-        guard !isConfiguredNASConnected(to: url) else {
-            statusText = String(localized: "NAS 已连接")
-            detailText = String(localized: "目标网络卷当前可用，不需要重新连接 SMB")
-            return
-        }
-        requestSMBConnection(url)
+        requestSMBConnection(manual: true)
     }
 
     func setLaunchAtLogin(_ enabled: Bool) {
@@ -360,6 +360,7 @@ final class AppModel: ObservableObject {
 
     func setAutoConnectSMB(_ enabled: Bool) {
         configuration.autoConnectSMB = enabled
+        if enabled { suggestSMBIfNeeded() }
     }
 
     func clearTelegramToken() {
@@ -466,18 +467,13 @@ final class AppModel: ObservableObject {
         }
 
         stopMonitoring()
-        pendingSave?.cancel()
         pendingPermissionRefresh?.cancel()
 
         Task {
             do {
                 try await database.reset()
                 let initialConfiguration = AppConfiguration()
-                try Self.saveConfiguration(
-                    initialConfiguration,
-                    to: configurationURL
-                )
-                configuration = initialConfiguration
+                try installConfiguration(initialConfiguration)
                 ledgerRecords = []
                 mountedVolumes = []
                 telegramNotifiedMountPaths.removeAll()
@@ -505,42 +501,55 @@ final class AppModel: ObservableObject {
     func exportConfiguration() {
         let panel = NSSavePanel()
         panel.title = String(localized: "导出 NanoIngest 设置")
-        panel.message = String(localized: "导出文件可能含有明文 Telegram 令牌、聊天 ID、文件夹路径和访问书签。请仅在可信的位置保存，切勿上传到公开问题或代码仓库。")
+        panel.message = String(localized: "备份含有文件夹路径、访问书签和网络位置。请保存在可信位置，不要公开分享。")
+        let includeSecrets = NSButton(checkboxWithTitle: String(localized: "包含明文 Telegram 令牌和聊天 ID"),
+                                      target: nil, action: nil)
+        includeSecrets.state = .off
+        includeSecrets.sizeToFit()
+        panel.accessoryView = includeSecrets
         panel.nameFieldStringValue = "NanoIngest-configuration.json"
         panel.allowedContentTypes = [.json]
         guard panel.runModal() == .OK, let url = panel.url else { return }
-
         do {
-            let encoder = JSONEncoder()
-            encoder.outputFormatting = [.prettyPrinted, .sortedKeys]
-            try encoder.encode(configuration).write(to: url, options: .atomic)
+            try SettingsFile(url: url).export(configuration, includeTelegram: includeSecrets.state == .on)
         } catch {
             presentedError = String(localized: "无法导出设置：\(error.localizedDescription)")
         }
     }
 
     func importConfiguration() {
+        guard !isWorking else { return }
         let panel = NSOpenPanel()
         panel.title = String(localized: "导入 NanoIngest 设置")
         panel.prompt = String(localized: "导入")
-        panel.canChooseFiles = true
-        panel.canChooseDirectories = false
-        panel.allowsMultipleSelection = false
         panel.allowedContentTypes = [.json]
         guard panel.runModal() == .OK, let url = panel.url else { return }
-
         do {
-            let data = try Data(contentsOf: url)
-            let imported = try JSONDecoder().decode(
-                AppConfiguration.self,
-                from: data
-            )
-            configuration = imported
+            var imported = try SettingsFile(url: url).read()
+            let confirmation = NSAlert()
+            confirmation.messageText = String(localized: "替换当前设置？")
+            confirmation.informativeText = String(localized: "仅导入可信的设置文件。规则可能允许删除源文件、替换目标或向 Telegram 发送消息。导入不会更改系统登录项。")
+            confirmation.addButton(withTitle: String(localized: "导入"))
+            confirmation.addButton(withTitle: String(localized: "取消"))
+            guard confirmation.runModal() == .alertFirstButtonReturn, !isWorking else { return }
+            imported.launchAtLogin = configuration.launchAtLogin
+            try installConfiguration(imported)
             statusText = String(localized: "设置已导入")
             detailText = String(localized: "请检查文件夹权限和卷匹配信息")
+            if hasStarted { refreshPermissionStatus() }
         } catch {
             presentedError = String(localized: "无法导入设置：\(error.localizedDescription)")
         }
+    }
+
+    func installConfiguration(_ replacement: AppConfiguration) throws {
+        try settings.replace(with: replacement)
+        configurationIssue = nil
+        configuration = replacement
+    }
+
+    func flushSettings() throws {
+        try settings.flush()
     }
 
     func quit() {
@@ -561,10 +570,7 @@ final class AppModel: ObservableObject {
         }
 
         if descriptor.isNetwork {
-            if let smbURL = normalizedSMBURL(),
-               isConfiguredNASConnected(to: smbURL) {
-                lastSMBConnectAttempt = .distantPast
-            }
+            suggestSMBIfNeeded()
             statusText = String(localized: "检测到网络卷")
             detailText = descriptor.mountURL.path
             flushStaging()
@@ -902,105 +908,47 @@ final class AppModel: ObservableObject {
     }
 
     private func connectSMBIfNeeded() {
-        guard configuration.autoConnectSMB,
-              let url = normalizedSMBURL(),
-              !isConfiguredNASConnected(to: url),
-              Date().timeIntervalSince(lastSMBConnectAttempt) > 30 else {
+        guard configuration.autoConnectSMB else { return }
+        requestSMBConnection(manual: false)
+    }
+
+    private func suggestSMBIfNeeded() {
+        guard configuration.autoConnectSMB, configuration.smbURL.isEmpty else { return }
+        let profiles = configuration.profiles
+        detection?.cancel()
+        detection = Task {
+            let suggestion = await networkShares.suggestedShare(in: profiles)
+            guard !Task.isCancelled, configuration.autoConnectSMB, configuration.smbURL.isEmpty,
+                  configuration.profiles == profiles, let suggestion else { return }
+            configuration.smbURL = suggestion.url.absoluteString
+        }
+    }
+
+    private func requestSMBConnection(manual: Bool) {
+        guard let share = SMBShare(configuration.smbURL) else {
+            if manual {
+                presentedError = String(localized: "请先填写有效的 SMB 地址，例如 smb://nas.example/Media")
+            }
             return
         }
-        requestSMBConnection(url)
-    }
-
-    private func requestSMBConnection(_ url: URL) {
-        lastSMBConnectAttempt = Date()
-        NSWorkspace.shared.open(url)
-        statusText = String(localized: "正在请求连接 NAS")
-        detailText = url.absoluteString
-    }
-
-    private func isConfiguredNASConnected(to smbURL: URL) -> Bool {
-        for profile in configuration.profiles
-        where profile.enabled && profile.destination.isConfigured {
-            guard let resolution = try? profile.destination.resolve() else {
-                continue
-            }
-            let destination = resolution.url.standardizedFileURL
-            let scoped = destination.startAccessingSecurityScopedResource()
-            defer {
-                if scoped {
-                    destination.stopAccessingSecurityScopedResource()
+        Task {
+            let mounted = await networkShares.contains(share, profiles: configuration.profiles)
+            guard manual || (monitoringStarted && configuration.autoConnectSMB),
+                  share == SMBShare(configuration.smbURL) else { return }
+            guard connectionGate.request(share, manual: manual, mounted: mounted) else {
+                if manual && mounted {
+                    statusText = String(localized: "NAS 已连接")
+                    detailText = String(localized: "目标网络卷当前可用，不需要重新连接 SMB")
                 }
+                return
             }
-
-            var isDirectory: ObjCBool = false
-            guard FileManager.default.fileExists(
-                atPath: destination.path,
-                isDirectory: &isDirectory
-            ), isDirectory.boolValue,
-            let values = try? destination.resourceValues(
-                forKeys: [.volumeIsLocalKey]
-            ), values.volumeIsLocal == false else {
-                continue
+            if NSWorkspace.shared.open(share.url) {
+                statusText = String(localized: "正在请求连接 NAS")
+                detailText = String(localized: "如需登录，请在访达中完成")
+            } else if manual {
+                presentedError = String(localized: "访达未能打开共享位置")
             }
-
-            // A configured destination that is reachable on a network volume is
-            // authoritative even if macOS reports the server by another alias.
-            return true
         }
-
-        guard let expected = smbShareIdentity(smbURL) else { return false }
-        let keys: [URLResourceKey] = [
-            .volumeIsLocalKey,
-            .volumeURLForRemountingKey
-        ]
-        let mountedVolumes = FileManager.default.mountedVolumeURLs(
-            includingResourceValuesForKeys: keys,
-            options: [.skipHiddenVolumes]
-        ) ?? []
-        return mountedVolumes.contains { volume in
-            guard let values = try? volume.resourceValues(
-                forKeys: Set(keys)
-            ), values.volumeIsLocal == false,
-            let remountURL = values.volumeURLForRemounting,
-            let mounted = smbShareIdentity(remountURL) else {
-                return false
-            }
-            return mounted == expected
-        }
-    }
-
-    private func smbShareIdentity(_ url: URL) -> String? {
-        guard url.scheme?.caseInsensitiveCompare("smb") == .orderedSame,
-              let decodedHost = url.host?.removingPercentEncoding,
-              let encodedShare = url.path
-                .split(separator: "/", omittingEmptySubsequences: true)
-                .first,
-              let decodedShare = String(encodedShare).removingPercentEncoding else {
-            return nil
-        }
-        var host = decodedHost.lowercased()
-        let share = decodedShare.lowercased()
-        guard !host.isEmpty,
-              !share.isEmpty else {
-            return nil
-        }
-        if host.hasSuffix(".local") {
-            host.removeLast(".local".count)
-        }
-        return "\(host)/\(share)"
-    }
-
-    private func normalizedSMBURL() -> URL? {
-        let raw = configuration.smbURL
-            .trimmingCharacters(in: .whitespacesAndNewlines)
-        guard !raw.isEmpty else { return nil }
-        let withScheme = raw.lowercased().hasPrefix("smb://")
-            ? raw
-            : "smb://\(raw)"
-        guard let url = URL(string: withScheme), url.scheme == "smb" else {
-            return nil
-        }
-        return url
     }
 
     private func refreshFilePermissionStatus() {
@@ -1062,11 +1010,12 @@ final class AppModel: ObservableObject {
     }
 
     private func startMonitoringIfNeeded() {
-        guard hasStarted, hasRequiredFullDiskAccess else { return }
+        guard hasStarted, configurationIssue == nil, hasRequiredFullDiskAccess else { return }
         if !monitoringStarted {
             monitoringStarted = true
             volumeMonitor.start()
             volumeMonitor.scanMountedVolumes()
+            suggestSMBIfNeeded()
         }
         updateMonitoringForConfiguration()
     }
@@ -1092,15 +1041,13 @@ final class AppModel: ObservableObject {
             return
         }
         if configuration.autoConnectSMB {
-            let didStart = bonjourMonitor.start(
-                serviceName: configuration.bonjourServiceName
-            )
-            if didStart {
+            let override = configuration.bonjourServiceName
+            let name = SMBShare(configuration.smbURL)?.discoveryName(override: override) ?? override
+            if bonjourMonitor.start(serviceName: name) {
                 localNetworkAccess = .checking(String(localized: "正在启动 Bonjour…"))
+            } else if name.isEmpty {
+                localNetworkAccess = .notConfigured(String(localized: "请选择已挂载的共享文件夹，或填写 SMB 地址"))
             }
-            bonjourMonitor.update(
-                serviceName: configuration.bonjourServiceName
-            )
         } else {
             bonjourMonitor.stop()
             localNetworkAccess = .notConfigured(String(localized: "未启用 NAS 自动发现"))
@@ -1155,23 +1102,9 @@ final class AppModel: ObservableObject {
     }
 
     private func scheduleConfigurationSave() {
-        pendingSave?.cancel()
-        let snapshot = configuration
-        let url = configurationURL
-        let workItem = DispatchWorkItem {
-            do {
-                try Self.saveConfiguration(snapshot, to: url)
-            } catch {
-                Task { @MainActor [weak self = self] in
-                    self?.presentedError = String(localized: "无法保存设置：\(error.localizedDescription)")
-                }
-            }
+        settings.enqueue(configuration) { [weak self] message in
+            self?.presentedError = String(localized: "无法保存设置：\(message)")
         }
-        pendingSave = workItem
-        DispatchQueue.global(qos: .utility).asyncAfter(
-            deadline: .now() + 0.35,
-            execute: workItem
-        )
     }
 
     private func schedulePermissionRefresh() {
@@ -1186,30 +1119,6 @@ final class AppModel: ObservableObject {
             deadline: .now() + 0.6,
             execute: workItem
         )
-    }
-
-    private static func loadConfiguration(from url: URL) -> AppConfiguration {
-        guard let data = try? Data(contentsOf: url),
-              let configuration = try? JSONDecoder().decode(
-                AppConfiguration.self,
-                from: data
-              ) else {
-            return AppConfiguration()
-        }
-        return configuration
-    }
-
-    nonisolated private static func saveConfiguration(
-        _ configuration: AppConfiguration,
-        to url: URL
-    ) throws {
-        try FileManager.default.createDirectory(
-            at: url.deletingLastPathComponent(),
-            withIntermediateDirectories: true
-        )
-        let encoder = JSONEncoder()
-        encoder.outputFormatting = [.prettyPrinted, .sortedKeys]
-        try encoder.encode(configuration).write(to: url, options: .atomic)
     }
 
     private static func permissionSettingsChanged(
