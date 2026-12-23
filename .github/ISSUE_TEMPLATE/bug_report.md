@@ -4,8 +4,8 @@ about: "反馈设备识别、导入、补传或通知异常 / Report an import o
 title: ""
 ---
 
-请用可丢弃的测试文件复现。请勿附带设置导出、账本、原始素材或凭据。
-Use disposable test files. Omit configuration exports, ledgers, media, tokens, chat IDs and device identifiers.
+安全问题请走[私密报告](https://github.com/Start-All/NanoIngest-macOS/security/advisories/new)。请用可丢弃的测试文件复现。请勿附带设置导出、账本、原始素材或凭据。
+For vulnerabilities, [report privately](https://github.com/Start-All/NanoIngest-macOS/security/advisories/new). Use disposable test files. Omit configuration exports, ledgers, media, tokens, chat IDs and device identifiers.
 
 ## 环境 / Environment
 

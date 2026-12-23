@@ -1,0 +1,5 @@
+blank_issues_enabled: true
+contact_links:
+  - name: Security report · 私密安全报告
+    url: https://github.com/Start-All/NanoIngest-macOS/security/advisories/new
+    about: Report sensitive issues privately. 请勿在公开 Issue 发布漏洞或隐私信息。

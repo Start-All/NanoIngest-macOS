@@ -11,5 +11,6 @@
 - macOS、芯片和 Xcode / Environment
 - `xcrun swift run NanoIngestSelfTest` 结果 / Self-test result
 - 实机检查及未覆盖场景 / Hardware checks and untested cases
+- 中英文界面与占位符检查（如适用） / Language and format checks, if applicable
 
 <!-- 不要粘贴设置、设备标识、凭据或私人路径。Omit configuration, identifiers, credentials and private paths. -->

@@ -18,3 +18,11 @@ history.json
 *.p8
 .env
 .env.local
+
+# Local checks, compiler catalogs and private review notes
+.local-review/
+*.stringsdata
+*.xcresult/
+*.keychain-db
+*.mobileprovision
+*.dSYM/
