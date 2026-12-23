@@ -16,10 +16,10 @@ public enum TemplateRenderer {
         let components = rendered
             .replacingOccurrences(of: "\\", with: "/")
             .split(separator: "/", omittingEmptySubsequences: true)
-            .map(String.init)
+            .map { String($0).trimmingCharacters(in: .whitespacesAndNewlines) }
 
         for component in components {
-            if component == "." || component == ".." || component.contains("\0") {
+            if component.isEmpty || component == "." || component == ".." || component.contains("\0") {
                 throw NanoIngestError.invalidTemplate(String(localized: "目录模板包含不安全的路径组件"))
             }
         }

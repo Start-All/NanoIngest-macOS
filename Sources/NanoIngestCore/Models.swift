@@ -190,7 +190,7 @@ public struct FolderReference: Codable, Hashable {
             var isStale = false
             let url = try URL(
                 resolvingBookmarkData: bookmarkData,
-                options: [.withSecurityScope],
+                options: [.withSecurityScope, .withoutMounting, .withoutUI],
                 relativeTo: nil,
                 bookmarkDataIsStale: &isStale
             )
@@ -201,7 +201,7 @@ public struct FolderReference: Codable, Hashable {
         }
 
         let expanded = NSString(string: displayPath).expandingTildeInPath
-        guard !expanded.isEmpty else {
+        guard expanded.hasPrefix("/"), !expanded.contains("\0") else {
             throw NanoIngestError.missingConfiguration(String(localized: "尚未选择文件夹"))
         }
         return FolderResolution(
