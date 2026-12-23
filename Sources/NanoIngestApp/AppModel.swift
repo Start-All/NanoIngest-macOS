@@ -25,7 +25,7 @@ final class AppModel: ObservableObject {
             }
         }
     }
-    @Published private(set) var history: [TransferEvent] = []
+    @Published private(set) var ledgerRecords: [ImportLedgerRecord] = []
     @Published private(set) var mountedVolumes: [VolumeDescriptor] = []
     @Published private(set) var statusText = "等待设备"
     @Published private(set) var detailText = "连接并在 Osmo Nano 上选择文件传输"
@@ -58,6 +58,7 @@ final class AppModel: ObservableObject {
     private var pendingSave: DispatchWorkItem?
     private var pendingPermissionRefresh: DispatchWorkItem?
     private var lastSMBConnectAttempt = Date.distantPast
+    private var telegramNotifiedMountPaths = Set<String>()
 
     private lazy var volumeMonitor = VolumeMonitor(
         mountHandler: { [weak self] descriptor in
@@ -67,9 +68,7 @@ final class AppModel: ObservableObject {
         },
         unmountHandler: { [weak self] url in
             Task { @MainActor [weak self] in
-                self?.mountedVolumes.removeAll {
-                    $0.mountURL.standardizedFileURL == url.standardizedFileURL
-                }
+                self?.handleUnmount(url)
             }
         }
     )
@@ -114,9 +113,7 @@ final class AppModel: ObservableObject {
         if configuration.launchAtLogin != loginItemEnabled {
             configuration.launchAtLogin = loginItemEnabled
         }
-        Task {
-            history = await database.historySnapshot()
-        }
+        refreshLedger()
         refreshPermissionStatus(showGuideIfNeeded: true)
     }
 
@@ -313,10 +310,12 @@ final class AppModel: ObservableObject {
             presentedError = "请先填写有效的 SMB 地址，例如 smb://nas.example/Media"
             return
         }
-        lastSMBConnectAttempt = Date()
-        NSWorkspace.shared.open(url)
-        statusText = "正在请求连接 NAS"
-        detailText = url.absoluteString
+        guard !isConfiguredNASConnected(to: url) else {
+            statusText = "NAS 已连接"
+            detailText = "目标网络卷当前可用，不需要重新连接 SMB"
+            return
+        }
+        requestSMBConnection(url)
     }
 
     func setLaunchAtLogin(_ enabled: Bool) {
@@ -388,13 +387,99 @@ final class AppModel: ObservableObject {
         }
     }
 
-    func clearHistory() {
+    func requestRetransfer(recordIDs: Set<UUID>) {
+        guard !recordIDs.isEmpty else { return }
         Task {
             do {
-                try await database.clearHistory()
-                history = []
+                let count = try await database.requestRetry(
+                    recordIDs: recordIDs
+                )
+                ledgerRecords = await database.ledgerSnapshot()
+                statusText = "已请求重新传输"
+                detailText = "\(count) 个文件将在对应 Nano 下次连接时原子覆盖原目标"
             } catch {
                 presentedError = error.localizedDescription
+            }
+        }
+    }
+
+    func cancelRetransfer(recordIDs: Set<UUID>) {
+        guard !recordIDs.isEmpty else { return }
+        Task {
+            do {
+                let count = try await database.cancelRetry(
+                    recordIDs: recordIDs
+                )
+                ledgerRecords = await database.ledgerSnapshot()
+                statusText = "已取消重新传输"
+                detailText = "\(count) 条账本记录已恢复正常去重"
+            } catch {
+                presentedError = error.localizedDescription
+            }
+        }
+    }
+
+    func removeLedgerRecords(recordIDs: Set<UUID>) {
+        guard !recordIDs.isEmpty else { return }
+        Task {
+            do {
+                let count = try await database.removeRecords(
+                    recordIDs: recordIDs
+                )
+                ledgerRecords = await database.ledgerSnapshot()
+                statusText = "已修改导入账本"
+                detailText = "移除了 \(count) 条记录；没有删除任何素材文件"
+            } catch {
+                presentedError = error.localizedDescription
+            }
+        }
+    }
+
+    func retryStagingNow() {
+        guard requireFullDiskAccess() else { return }
+        flushStaging()
+    }
+
+    func resetToInitialState() {
+        guard !isWorking else {
+            presentedError = "传输进行中，完成后才能重置 NanoIngest"
+            return
+        }
+
+        do {
+            if SMAppService.mainApp.status == .enabled {
+                try SMAppService.mainApp.unregister()
+            }
+        } catch {
+            presentedError = "无法关闭登录项，重置已取消：\(error.localizedDescription)"
+            return
+        }
+
+        stopMonitoring()
+        pendingSave?.cancel()
+        pendingPermissionRefresh?.cancel()
+
+        Task {
+            do {
+                try await database.reset()
+                let initialConfiguration = AppConfiguration()
+                try Self.saveConfiguration(
+                    initialConfiguration,
+                    to: configurationURL
+                )
+                configuration = initialConfiguration
+                ledgerRecords = []
+                mountedVolumes = []
+                telegramNotifiedMountPaths.removeAll()
+                progress = nil
+                telegramStatusText = "尚未测试"
+                statusText = "NanoIngest 已重置"
+                detailText = "设置和导入账本已清空，所有素材文件均已保留"
+                presentedError = nil
+                refreshPermissionStatus()
+            } catch {
+                presentedError = "无法重置 NanoIngest：\(error.localizedDescription)"
+                refreshPermissionStatus()
             }
         }
     }
@@ -464,6 +549,10 @@ final class AppModel: ObservableObject {
         }
 
         if descriptor.isNetwork {
+            if let smbURL = normalizedSMBURL(),
+               isConfiguredNASConnected(to: smbURL) {
+                lastSMBConnectAttempt = .distantPast
+            }
             statusText = "检测到网络卷"
             detailText = descriptor.mountURL.path
             flushStaging()
@@ -481,6 +570,10 @@ final class AppModel: ObservableObject {
             return
         }
 
+        sendTelegramDeviceConnectedNotification(
+            descriptor: descriptor,
+            matchingProfiles: matchingProfiles
+        )
         if configuration.autoConnectSMB {
             connectSMBIfNeeded()
         }
@@ -498,19 +591,27 @@ final class AppModel: ObservableObject {
                         guard let self else { return }
                         self.statusText = "开始传输 \(context.filename)"
                         self.detailText = "已确认新素材，正在执行传输任务"
-                        self.sendTelegramStartNotification(
-                            descriptor: descriptor,
-                            context: context
-                        )
+                        self.sendTelegramStartNotification(context: context)
                     }
                 }
             )
             let flushed = await transferEngine.flushStaging(
                 configuration: snapshot,
-                progress: progressHandler()
+                progress: progressHandler(),
+                onTransferStarted: { [weak self] context in
+                    Task { @MainActor [weak self] in
+                        self?.sendTelegramStagingFlushStartNotification(
+                            context: context
+                        )
+                    }
+                }
             )
             await MainActor.run {
-                self.finishJob(events: events + flushed)
+                self.finishJob(
+                    events: events + flushed,
+                    ingestEvents: events,
+                    flushEvents: flushed
+                )
                 self.autoEjectIfAppropriate(
                     descriptor: descriptor,
                     matchingProfiles: matchingProfiles,
@@ -527,10 +628,20 @@ final class AppModel: ObservableObject {
         Task {
             let events = await transferEngine.flushStaging(
                 configuration: snapshot,
-                progress: progressHandler()
+                progress: progressHandler(),
+                onTransferStarted: { [weak self] context in
+                    Task { @MainActor [weak self] in
+                        self?.sendTelegramStagingFlushStartNotification(
+                            context: context
+                        )
+                    }
+                }
             )
             await MainActor.run {
-                self.finishJob(events: events)
+                self.finishJob(
+                    events: events,
+                    flushEvents: events
+                )
             }
         }
     }
@@ -552,13 +663,16 @@ final class AppModel: ObservableObject {
         isWorking = true
     }
 
-    private func finishJob(events: [TransferEvent]) {
+    private func finishJob(
+        events: [TransferEvent],
+        ingestEvents: [TransferEvent] = [],
+        flushEvents: [TransferEvent] = []
+    ) {
         activeJobs = max(0, activeJobs - 1)
         isWorking = activeJobs > 0
         progress = nil
+        refreshLedger()
         if !events.isEmpty {
-            history = events.reversed() + history
-            history = Array(history.prefix(500))
             let failures = events.filter { $0.status == .failed }
             if failures.isEmpty {
                 let imported = events.filter { $0.status == .imported }.count
@@ -569,19 +683,33 @@ final class AppModel: ObservableObject {
                     title: "NanoIngest 处理完成",
                     body: detailText
                 )
-                sendTelegramNotification(events: events)
             } else {
                 statusText = "处理完成，但有错误"
-                detailText = failures.first?.message ?? "请查看历史记录"
+                detailText = failures.first?.message ?? "请检查导入账本和当前配置"
                 sendNotification(
                     title: "NanoIngest 需要注意",
                     body: detailText
                 )
-                sendTelegramNotification(events: events)
             }
         } else if !isWorking {
             statusText = "等待设备"
             detailText = "没有发现需要处理的新素材"
+        }
+        sendTelegramIngestNotifications(events: ingestEvents)
+        sendTelegramStagingFlushResultNotification(events: flushEvents)
+    }
+
+    private func handleUnmount(_ url: URL) {
+        let standardized = url.standardizedFileURL
+        mountedVolumes.removeAll {
+            $0.mountURL.standardizedFileURL == standardized
+        }
+        telegramNotifiedMountPaths.remove(standardized.path)
+    }
+
+    private func refreshLedger() {
+        Task {
+            ledgerRecords = await database.ledgerSnapshot()
         }
     }
 
@@ -662,12 +790,91 @@ final class AppModel: ObservableObject {
 
     private func connectSMBIfNeeded() {
         guard configuration.autoConnectSMB,
-              Date().timeIntervalSince(lastSMBConnectAttempt) > 30,
-              let url = normalizedSMBURL() else {
+              let url = normalizedSMBURL(),
+              !isConfiguredNASConnected(to: url),
+              Date().timeIntervalSince(lastSMBConnectAttempt) > 30 else {
             return
         }
+        requestSMBConnection(url)
+    }
+
+    private func requestSMBConnection(_ url: URL) {
         lastSMBConnectAttempt = Date()
         NSWorkspace.shared.open(url)
+        statusText = "正在请求连接 NAS"
+        detailText = url.absoluteString
+    }
+
+    private func isConfiguredNASConnected(to smbURL: URL) -> Bool {
+        for profile in configuration.profiles
+        where profile.enabled && profile.destination.isConfigured {
+            guard let resolution = try? profile.destination.resolve() else {
+                continue
+            }
+            let destination = resolution.url.standardizedFileURL
+            let scoped = destination.startAccessingSecurityScopedResource()
+            defer {
+                if scoped {
+                    destination.stopAccessingSecurityScopedResource()
+                }
+            }
+
+            var isDirectory: ObjCBool = false
+            guard FileManager.default.fileExists(
+                atPath: destination.path,
+                isDirectory: &isDirectory
+            ), isDirectory.boolValue,
+            let values = try? destination.resourceValues(
+                forKeys: [.volumeIsLocalKey]
+            ), values.volumeIsLocal == false else {
+                continue
+            }
+
+            // A configured destination that is reachable on a network volume is
+            // authoritative even if macOS reports the server by another alias.
+            return true
+        }
+
+        guard let expected = smbShareIdentity(smbURL) else { return false }
+        let keys: [URLResourceKey] = [
+            .volumeIsLocalKey,
+            .volumeURLForRemountingKey
+        ]
+        let mountedVolumes = FileManager.default.mountedVolumeURLs(
+            includingResourceValuesForKeys: keys,
+            options: [.skipHiddenVolumes]
+        ) ?? []
+        return mountedVolumes.contains { volume in
+            guard let values = try? volume.resourceValues(
+                forKeys: Set(keys)
+            ), values.volumeIsLocal == false,
+            let remountURL = values.volumeURLForRemounting,
+            let mounted = smbShareIdentity(remountURL) else {
+                return false
+            }
+            return mounted == expected
+        }
+    }
+
+    private func smbShareIdentity(_ url: URL) -> String? {
+        guard url.scheme?.caseInsensitiveCompare("smb") == .orderedSame,
+              let decodedHost = url.host?.removingPercentEncoding,
+              let encodedShare = url.path
+                .split(separator: "/", omittingEmptySubsequences: true)
+                .first,
+              let decodedShare = String(encodedShare).removingPercentEncoding else {
+            return nil
+        }
+        var host = decodedHost.lowercased()
+        let share = decodedShare.lowercased()
+        guard !host.isEmpty,
+              !share.isEmpty else {
+            return nil
+        }
+        if host.hasSuffix(".local") {
+            host.removeLast(".local".count)
+        }
+        return "\(host)/\(share)"
     }
 
     private func normalizedSMBURL() -> URL? {
@@ -839,13 +1046,7 @@ final class AppModel: ObservableObject {
         let url = configurationURL
         let workItem = DispatchWorkItem {
             do {
-                try FileManager.default.createDirectory(
-                    at: url.deletingLastPathComponent(),
-                    withIntermediateDirectories: true
-                )
-                let encoder = JSONEncoder()
-                encoder.outputFormatting = [.prettyPrinted, .sortedKeys]
-                try encoder.encode(snapshot).write(to: url, options: .atomic)
+                try Self.saveConfiguration(snapshot, to: url)
             } catch {
                 Task { @MainActor [weak self] in
                     self?.presentedError = "无法保存设置：\(error.localizedDescription)"
@@ -882,6 +1083,19 @@ final class AppModel: ObservableObject {
             return AppConfiguration()
         }
         return configuration
+    }
+
+    nonisolated private static func saveConfiguration(
+        _ configuration: AppConfiguration,
+        to url: URL
+    ) throws {
+        try FileManager.default.createDirectory(
+            at: url.deletingLastPathComponent(),
+            withIntermediateDirectories: true
+        )
+        let encoder = JSONEncoder()
+        encoder.outputFormatting = [.prettyPrinted, .sortedKeys]
+        try encoder.encode(configuration).write(to: url, options: .atomic)
     }
 
     private static func permissionSettingsChanged(
@@ -961,83 +1175,438 @@ final class AppModel: ObservableObject {
         UNUserNotificationCenter.current().add(request)
     }
 
-    private func sendTelegramNotification(events: [TransferEvent]) {
+    private func sendTelegramDeviceConnectedNotification(
+        descriptor: VolumeDescriptor,
+        matchingProfiles: [IngestProfile]
+    ) {
         let settings = configuration.telegram
-        guard settings.enabled, !events.isEmpty else { return }
+        guard settings.enabled, settings.notifyOnDeviceConnected else { return }
 
-        let imported = events.filter { $0.status == .imported }.count
-        let staged = events.filter { $0.status == .staged }.count
-        let skipped = events.filter { $0.status == .skipped }.count
-        let failures = events.filter { $0.status == .failed }
-        let shouldSend: Bool
-        if !failures.isEmpty {
-            shouldSend = settings.notifyOnFailure
-        } else if imported > 0 || skipped > 0 {
-            shouldSend = settings.notifyOnSuccess
-        } else {
-            shouldSend = staged > 0 && settings.notifyOnStaged
-        }
-        guard shouldSend else { return }
+        let mountPath = descriptor.mountURL.standardizedFileURL.path
+        guard telegramNotifiedMountPaths.insert(mountPath).inserted else { return }
 
-        let firstProfile = events.first?.profileName ?? "导入规则"
-        var lines = [
-            failures.isEmpty ? "✅ NanoIngest 处理完成" : "⚠️ NanoIngest 处理异常",
-            "规则：\(firstProfile)",
-            "已导入：\(imported)　待传：\(staged)　跳过：\(skipped)　失败：\(failures.count)"
+        let matchingProfileSummary = uniqueSummary(
+            matchingProfiles.map(\.name),
+            fallback: "导入规则"
+        )
+        let lines = [
+            "🔌 NanoIngest 设备已连接",
+            "设备：\(descriptor.volumeName)",
+            "匹配规则：\(matchingProfileSummary)",
+            "时间：\(telegramTimestamp())"
         ]
-        if let failure = failures.first {
-            lines.append("错误：\(failure.message)")
-        }
-
-        Task {
-            do {
-                try await TelegramClient.sendMessage(
-                    token: settings.botToken,
-                    chatID: settings.chatID,
-                    text: lines.joined(separator: "\n")
-                )
-                await MainActor.run {
-                    self.telegramStatusText = "最近一次自动通知发送成功"
-                }
-            } catch {
-                await MainActor.run {
-                    self.telegramStatusText = error.localizedDescription
-                }
-            }
-        }
+        sendTelegram(
+            text: lines.joined(separator: "\n"),
+            successStatus: "设备连接通知发送成功"
+        )
     }
 
     private func sendTelegramStartNotification(
-        descriptor: VolumeDescriptor,
         context: TransferStartContext
     ) {
         let settings = configuration.telegram
         guard settings.enabled, settings.notifyOnStart else { return }
 
-        let formatter = DateFormatter()
-        formatter.dateStyle = .medium
-        formatter.timeStyle = .medium
-        let byteFormatter = ByteCountFormatter()
-        byteFormatter.countStyle = .file
+        let task = context.isRequestedRetry
+            ? "重新传输账本中指定的素材"
+            : "导入新素材"
+        let deviceName = compactTelegramField(
+            context.sourceDeviceName,
+            fallback: "未知设备"
+        )
+        let profileName = compactTelegramField(
+            context.profileName,
+            fallback: "导入规则"
+        )
         let lines = [
             "📥 NanoIngest 开始传输",
-            "设备：\(descriptor.volumeName)",
-            "规则：\(context.profileName)",
-            "文件：\(context.filename)",
-            "大小：\(byteFormatter.string(fromByteCount: context.byteCount))",
-            "状态：已确认新素材，开始执行传输任务",
-            "时间：\(formatter.string(from: Date()))"
+            "设备：\(deviceName)",
+            "规则：\(profileName)",
+            "任务：\(task)",
+            "时间：\(telegramTimestamp())"
         ]
+        sendTelegram(
+            text: lines.joined(separator: "\n"),
+            successStatus: "开始传输通知发送成功"
+        )
+    }
+
+    private func sendTelegramIngestNotifications(
+        events: [TransferEvent]
+    ) {
+        let settings = configuration.telegram
+        guard settings.enabled, !events.isEmpty else { return }
+
+        let imported = events.filter { $0.status == .imported }
+        let skipped = events.filter { $0.status == .skipped }
+        let staged = events.filter { $0.status == .staged }
+        let failures = events.filter { $0.status == .failed }
+
+        if settings.notifyOnSuccess, !imported.isEmpty || !skipped.isEmpty {
+            var lines = [
+                "✅ NanoIngest 传输完成",
+                "设备：\(deviceSummary(events))",
+                "规则：\(profileSummary(events))",
+                "",
+                "媒体日期："
+            ]
+            let dateLines = mediaDateLines(events: imported)
+            lines.append(contentsOf: dateLines.isEmpty ? ["无新上传"] : dateLines)
+            lines.append(contentsOf: [
+                "",
+                "已上传：\(imported.count)",
+                "已跳过：\(skipped.count)",
+                "时间：\(telegramTimestamp())"
+            ])
+            sendTelegram(
+                text: lines.joined(separator: "\n"),
+                successStatus: "传输完成通知发送成功"
+            )
+        }
+
+        if settings.notifyOnStaged, !staged.isEmpty {
+            var lines = [
+                "📦 NanoIngest 素材已进入待传区",
+                "设备：\(deviceSummary(staged))",
+                "规则：\(profileSummary(staged))",
+                "",
+                "原因："
+            ]
+            lines.append(contentsOf: stagingReasonLines(events: staged))
+            lines.append(contentsOf: [
+                "",
+                "本次新增待传：\(staged.count)",
+                "时间：\(telegramTimestamp())"
+            ])
+            sendTelegram(
+                text: lines.joined(separator: "\n"),
+                successStatus: "待传区通知发送成功"
+            )
+        }
+
+        if settings.notifyOnFailure, !failures.isEmpty {
+            let headerLines = [
+                "⚠️ NanoIngest 处理异常",
+                "设备：\(deviceSummary(events))",
+                "规则：\(profileSummary(events))",
+                "",
+                "已上传：\(imported.count)",
+                "待传：\(staged.count)",
+                "失败：\(failures.count)",
+                "",
+                "错误明细："
+            ]
+            let text = detailedTelegramMessage(
+                headerLines: headerLines,
+                detailLines: failureDetailLines(events: failures),
+                footerLines: [
+                    "",
+                    "时间：\(telegramTimestamp())"
+                ]
+            )
+            sendTelegram(
+                text: text,
+                successStatus: "处理异常通知发送成功"
+            )
+        }
+    }
+
+    private func sendTelegramStagingFlushStartNotification(
+        context: TransferStartContext
+    ) {
+        let settings = configuration.telegram
+        guard settings.enabled, settings.notifyOnStagingFlush else { return }
+
+        let enabledProfileIDs = Set(
+            configuration.profiles.filter(\.enabled).map(\.id)
+        )
+        let stagedRecords = ledgerRecords.filter {
+            $0.status == .staged
+                && enabledProfileIDs.contains($0.profileID)
+        }
+        let devices = stagedRecords.map(\.sourceDeviceName)
+            + [context.sourceDeviceName]
+        var destinations = stagedRecords.compactMap { record in
+            configuration.profiles.first {
+                $0.id == record.profileID
+            }?.destination.displayPath
+        }
+        if let currentDestination = configuration.profiles.first(where: {
+            $0.id == context.profileID
+        })?.destination.displayPath {
+            destinations.append(currentDestination)
+        }
+        let deviceNames = uniqueSummary(
+            devices,
+            fallback: "未知设备"
+        )
+        let destinationNames = uniqueSummary(
+            destinations,
+            fallback: "已配置的 NAS 目标"
+        )
+        let lines = [
+            "🔄 NanoIngest 开始补传",
+            "设备：\(deviceNames)",
+            "待传文件：\(max(context.pendingFileCount, 1))",
+            "目标：\(destinationNames)",
+            "时间：\(telegramTimestamp())"
+        ]
+        sendTelegram(
+            text: lines.joined(separator: "\n"),
+            successStatus: "开始补传通知发送成功"
+        )
+    }
+
+    private func sendTelegramStagingFlushResultNotification(
+        events: [TransferEvent]
+    ) {
+        let settings = configuration.telegram
+        guard settings.enabled,
+              settings.notifyOnStagingFlush,
+              !events.isEmpty else {
+            return
+        }
+
+        let imported = events.filter { $0.status == .imported }
+        let skipped = events.filter { $0.status == .skipped }
+        let failures = events.filter { $0.status == .failed }
+        var headerLines = [
+            failures.isEmpty
+                ? "✅ NanoIngest 补传完成"
+                : "⚠️ NanoIngest 补传异常",
+            "设备：\(deviceSummary(events))",
+            "",
+            "媒体日期："
+        ]
+        let dateLines = mediaDateLines(events: imported)
+        headerLines.append(
+            contentsOf: dateLines.isEmpty ? ["无成功补传"] : dateLines
+        )
+        headerLines.append(contentsOf: [
+            "",
+            "已补传：\(imported.count)",
+            "已跳过：\(skipped.count)"
+        ])
+
+        let text: String
+        if failures.isEmpty {
+            headerLines.append("时间：\(telegramTimestamp())")
+            text = headerLines.joined(separator: "\n")
+        } else {
+            headerLines.append("失败：\(failures.count)")
+            headerLines.append("")
+            headerLines.append("错误明细：")
+            text = detailedTelegramMessage(
+                headerLines: headerLines,
+                detailLines: failureDetailLines(events: failures),
+                footerLines: [
+                    "",
+                    "时间：\(telegramTimestamp())"
+                ]
+            )
+        }
+        sendTelegram(
+            text: text,
+            successStatus: failures.isEmpty
+                ? "补传完成通知发送成功"
+                : "补传异常通知发送成功"
+        )
+    }
+
+    private func mediaDateLines(events: [TransferEvent]) -> [String] {
+        var counts: [String: Int] = [:]
+        var labels: [String: String] = [:]
+
+        for event in events {
+            guard let mediaDate = event.mediaDate else { continue }
+            let timeZone = TimeZone(
+                identifier: event.mediaTimeZoneIdentifier
+            ) ?? .current
+            let calendar = Calendar(identifier: .gregorian)
+            let components = calendar.dateComponents(
+                in: timeZone,
+                from: mediaDate
+            )
+            guard let year = components.year,
+                  let month = components.month,
+                  let day = components.day else {
+                continue
+            }
+            let key = String(
+                format: "%04d-%02d-%02d",
+                year,
+                month,
+                day
+            )
+            counts[key, default: 0] += 1
+            labels[key] = "\(year)年\(month)月\(day)日"
+        }
+
+        return counts.keys.sorted().map { key in
+            "\(labels[key] ?? key)：\(counts[key] ?? 0)"
+        }
+    }
+
+    private func stagingReasonLines(
+        events: [TransferEvent]
+    ) -> [String] {
+        var order: [String] = []
+        var counts: [String: Int] = [:]
+        for event in events {
+            let reason = compactTelegramField(
+                event.message,
+                fallback: "未提供原因"
+            )
+            if counts[reason] == nil {
+                order.append(reason)
+            }
+            counts[reason, default: 0] += 1
+        }
+        return order.map { "\($0)：\(counts[$0] ?? 0)" }
+    }
+
+    private func failureDetailLines(
+        events: [TransferEvent]
+    ) -> [String] {
+        events.enumerated().map { index, event in
+            let filename = URL(
+                fileURLWithPath: event.sourcePath
+            ).lastPathComponent
+            let subject: String
+            if event.byteCount > 0, !filename.isEmpty {
+                subject = compactTelegramField(
+                    filename,
+                    fallback: "未知文件"
+                )
+            } else {
+                let ruleName = compactTelegramField(
+                    event.profileName,
+                    fallback: "导入规则"
+                )
+                subject = "规则“\(ruleName)”"
+            }
+            let message = truncatedTelegramField(
+                compactTelegramField(
+                    event.message,
+                    fallback: "未提供错误原因"
+                ),
+                maximumCount: 700
+            )
+            return "\(index + 1). \(subject)：\(message)"
+        }
+    }
+
+    private func detailedTelegramMessage(
+        headerLines: [String],
+        detailLines: [String],
+        footerLines: [String]
+    ) -> String {
+        let maximumCount = 3_900
+        var included: [String] = []
+
+        for detail in detailLines {
+            let candidateDetails = included + [detail]
+            let omittedCount = detailLines.count - candidateDetails.count
+            let candidate = (
+                headerLines
+                    + candidateDetails
+                    + (omittedCount > 0
+                        ? ["另有 \(omittedCount) 条错误因消息长度限制未列出"]
+                        : [])
+                    + footerLines
+            ).joined(separator: "\n")
+            guard candidate.count <= maximumCount else { break }
+            included = candidateDetails
+        }
+
+        let omittedCount = detailLines.count - included.count
+        let message = (
+            headerLines
+                + included
+                + (omittedCount > 0
+                    ? ["另有 \(omittedCount) 条错误因消息长度限制未列出"]
+                    : [])
+                + footerLines
+        ).joined(separator: "\n")
+        return String(message.prefix(maximumCount))
+    }
+
+    private func deviceSummary(
+        _ events: [TransferEvent]
+    ) -> String {
+        uniqueSummary(
+            events.map(\.sourceDeviceName),
+            fallback: "未知设备"
+        )
+    }
+
+    private func profileSummary(
+        _ events: [TransferEvent]
+    ) -> String {
+        uniqueSummary(
+            events.map(\.profileName),
+            fallback: "导入规则"
+        )
+    }
+
+    private func uniqueSummary(
+        _ values: [String],
+        fallback: String
+    ) -> String {
+        var seen = Set<String>()
+        let unique = values.compactMap { value -> String? in
+            let compact = compactTelegramField(value, fallback: "")
+            guard !compact.isEmpty, seen.insert(compact).inserted else {
+                return nil
+            }
+            return compact
+        }
+        return unique.isEmpty ? fallback : unique.joined(separator: "、")
+    }
+
+    private func compactTelegramField(
+        _ value: String,
+        fallback: String
+    ) -> String {
+        let compact = value
+            .split(whereSeparator: \.isWhitespace)
+            .joined(separator: " ")
+        return compact.isEmpty ? fallback : compact
+    }
+
+    private func truncatedTelegramField(
+        _ value: String,
+        maximumCount: Int
+    ) -> String {
+        guard value.count > maximumCount else { return value }
+        return "\(value.prefix(max(0, maximumCount - 1)))…"
+    }
+
+    private func telegramTimestamp() -> String {
+        let formatter = DateFormatter()
+        formatter.locale = Locale(identifier: "zh_CN")
+        formatter.calendar = Calendar(identifier: .gregorian)
+        formatter.timeZone = .current
+        formatter.dateFormat = "yyyy年M月d日 HH:mm"
+        return formatter.string(from: Date())
+    }
+
+    private func sendTelegram(
+        text: String,
+        successStatus: String
+    ) {
+        let settings = configuration.telegram
+        guard settings.enabled else { return }
 
         Task {
             do {
                 try await TelegramClient.sendMessage(
                     token: settings.botToken,
                     chatID: settings.chatID,
-                    text: lines.joined(separator: "\n")
+                    text: text
                 )
                 await MainActor.run {
-                    self.telegramStatusText = "开始传输通知发送成功"
+                    self.telegramStatusText = successStatus
                 }
             } catch {
                 await MainActor.run {

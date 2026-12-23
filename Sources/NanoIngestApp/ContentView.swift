@@ -41,8 +41,8 @@ struct ContentView: View {
                 ProfilesView()
             case .storage:
                 StorageView()
-            case .history:
-                HistoryView()
+            case .ledger:
+                LedgerView()
             case .general:
                 GeneralSettingsView()
             case .help:
@@ -81,14 +81,14 @@ struct ContentView: View {
     private func sections(for mode: InterfaceMode) -> [SidebarSection] {
         switch mode {
         case .simple:
-            return [.overview, .permissions, .quickSetup, .history]
+            return [.overview, .permissions, .quickSetup, .ledger]
         case .advanced:
             return [
                 .overview,
                 .permissions,
                 .profiles,
                 .storage,
-                .history,
+                .ledger,
                 .general,
                 .help
             ]
@@ -102,7 +102,7 @@ private enum SidebarSection: String, CaseIterable, Identifiable {
     case quickSetup
     case profiles
     case storage
-    case history
+    case ledger
     case general
     case help
 
@@ -115,7 +115,7 @@ private enum SidebarSection: String, CaseIterable, Identifiable {
         case .quickSetup: return "快速设置"
         case .profiles: return "导入规则"
         case .storage: return "存储与 NAS"
-        case .history: return "历史记录"
+        case .ledger: return "导入账本"
         case .general: return "应用设置"
         case .help: return "连接说明"
         }
@@ -128,7 +128,7 @@ private enum SidebarSection: String, CaseIterable, Identifiable {
         case .quickSetup: return "wand.and.stars"
         case .profiles: return "slider.horizontal.3"
         case .storage: return "externaldrive.connected.to.line.below"
-        case .history: return "clock.arrow.circlepath"
+        case .ledger: return "books.vertical"
         case .general: return "gearshape"
         case .help: return "questionmark.circle"
         }
@@ -714,24 +714,27 @@ private struct OverviewView: View {
                     )
                     MetricCard(
                         title: "待传记录",
-                        value: "\(model.history.filter { $0.status == .staged }.count)",
+                        value: "\(model.ledgerRecords.filter { $0.status == .staged }.count)",
                         icon: "tray.and.arrow.up"
                     )
                 }
 
-                GroupBox("最近活动") {
-                    if model.history.isEmpty {
+                GroupBox("最近账本更新") {
+                    if model.ledgerRecords.isEmpty {
                         ContentUnavailableView(
-                            "还没有传输记录",
-                            systemImage: "film.stack",
-                            description: Text("完成首个导入后会显示在这里。")
+                            "导入账本为空",
+                            systemImage: "books.vertical",
+                            description: Text("处理首个素材后会显示在这里。")
                         )
                         .frame(maxWidth: .infinity, minHeight: 140)
                     } else {
                         VStack(spacing: 0) {
-                            ForEach(model.history.prefix(6)) { event in
-                                HistoryRow(event: event)
-                                if event.id != model.history.prefix(6).last?.id {
+                            let recent = model.ledgerRecords
+                                .sorted { $0.updatedAt > $1.updatedAt }
+                                .prefix(6)
+                            ForEach(recent) { record in
+                                LedgerCompactRow(record: record)
+                                if record.id != recent.last?.id {
                                     Divider()
                                 }
                             }
@@ -1169,64 +1172,371 @@ private struct StorageView: View {
     }
 }
 
-private struct HistoryView: View {
+private struct LedgerView: View {
     @EnvironmentObject private var model: AppModel
-    @State private var filter: TransferStatus?
-    @State private var confirmClear = false
+    @State private var filter = LedgerFilter.all
+    @State private var searchText = ""
+    @State private var selection = Set<UUID>()
+    @State private var confirmRetry = false
+    @State private var confirmRemove = false
 
-    private var visibleEvents: [TransferEvent] {
-        guard let filter else { return model.history }
-        return model.history.filter { $0.status == filter }
+    private var visibleRecords: [ImportLedgerRecord] {
+        model.ledgerRecords.filter { record in
+            guard filter.matches(record) else { return false }
+            let query = searchText.trimmingCharacters(
+                in: .whitespacesAndNewlines
+            )
+            guard !query.isEmpty else { return true }
+            return record.sourceRelativePath.localizedCaseInsensitiveContains(query)
+                || record.destinationRelativePath
+                    .localizedCaseInsensitiveContains(query)
+                || record.destinationIdentity
+                    .localizedCaseInsensitiveContains(query)
+                || profileName(for: record)
+                    .localizedCaseInsensitiveContains(query)
+        }
+    }
+
+    private var selectedRecords: [ImportLedgerRecord] {
+        model.ledgerRecords.filter { selection.contains($0.id) }
+    }
+
+    private var retryableSelection: Set<UUID> {
+        Set(selectedRecords.compactMap { record in
+            guard record.retryRequestedAt == nil,
+                  record.status == .imported || record.status == .skipped else {
+                return nil
+            }
+            return record.id
+        })
+    }
+
+    private var cancellableSelection: Set<UUID> {
+        Set(selectedRecords.compactMap { record in
+            guard record.retryRequestedAt != nil,
+                  record.status == .imported || record.status == .skipped else {
+                return nil
+            }
+            return record.id
+        })
+    }
+
+    private var stagedCount: Int {
+        model.ledgerRecords.filter { $0.status == .staged }.count
     }
 
     var body: some View {
         VStack(spacing: 0) {
             HStack {
                 Picker("筛选", selection: $filter) {
-                    Text("全部").tag(TransferStatus?.none)
-                    Text("已导入").tag(TransferStatus?.some(.imported))
-                    Text("待传").tag(TransferStatus?.some(.staged))
-                    Text("已跳过").tag(TransferStatus?.some(.skipped))
-                    Text("失败").tag(TransferStatus?.some(.failed))
+                    ForEach(LedgerFilter.allCases) { item in
+                        Text(item.title).tag(item)
+                    }
                 }
                 .pickerStyle(.segmented)
-                .frame(maxWidth: 460)
+                .frame(maxWidth: 520)
                 Spacer()
-                Button("清空历史") {
-                    confirmClear = true
+                Button("请求重传") {
+                    confirmRetry = true
                 }
-                .disabled(model.history.isEmpty)
+                .disabled(retryableSelection.isEmpty || model.isWorking)
+                Button("取消重传") {
+                    model.cancelRetransfer(
+                        recordIDs: cancellableSelection
+                    )
+                }
+                .disabled(cancellableSelection.isEmpty || model.isWorking)
+                Button("立即补传\(stagedCount > 0 ? "（\(stagedCount)）" : "")") {
+                    model.retryStagingNow()
+                }
+                .disabled(stagedCount == 0 || model.isWorking)
+                Button("移除记录", role: .destructive) {
+                    confirmRemove = true
+                }
+                .disabled(selection.isEmpty || model.isWorking)
             }
             .padding()
             Divider()
 
-            if visibleEvents.isEmpty {
+            if visibleRecords.isEmpty {
                 ContentUnavailableView(
-                    "没有记录",
-                    systemImage: "clock.arrow.circlepath"
+                    model.ledgerRecords.isEmpty ? "导入账本为空" : "没有匹配的记录",
+                    systemImage: "books.vertical",
+                    description: Text(
+                        model.ledgerRecords.isEmpty
+                            ? "处理首个素材后会生成去重记录。"
+                            : "请调整搜索内容或状态筛选。"
+                    )
                 )
             } else {
-                List(visibleEvents) { event in
-                    HistoryRow(event: event)
-                        .padding(.vertical, 4)
+                List(selection: $selection) {
+                    ForEach(LedgerTreeBuilder.groups(from: visibleRecords)) { group in
+                        Section {
+                            OutlineGroup(group.nodes, children: \.children) { node in
+                                if let record = node.record {
+                                    LedgerRecordRow(
+                                        record: record,
+                                        profileName: profileName(for: record)
+                                    )
+                                    .tag(record.id)
+                                    .contextMenu {
+                                        recordMenu(record)
+                                    }
+                                } else {
+                                    Label(node.title, systemImage: "folder")
+                                        .contextMenu {
+                                            Button("选择此目录中的全部记录") {
+                                                selection.formUnion(node.recordIDs)
+                                            }
+                                        }
+                                }
+                            }
+                        } header: {
+                            HStack {
+                                Image(systemName: "externaldrive.connected.to.line.below")
+                                Text(group.title)
+                                    .textSelection(.enabled)
+                                Spacer()
+                                Text("\(group.recordIDs.count) 个文件")
+                                    .foregroundStyle(.secondary)
+                            }
+                            .contextMenu {
+                                Button("选择此目标中的全部记录") {
+                                    selection.formUnion(group.recordIDs)
+                                }
+                            }
+                        }
+                    }
                 }
                 .listStyle(.inset)
             }
         }
+        .searchable(
+            text: $searchText,
+            placement: .toolbar,
+            prompt: "搜索文件名、来源、目标或规则"
+        )
+        .onChange(of: filter) { _, _ in
+            retainVisibleSelection()
+        }
+        .onChange(of: searchText) { _, _ in
+            retainVisibleSelection()
+        }
         .confirmationDialog(
-            "清空显示历史？导入去重账本会保留。",
-            isPresented: $confirmClear
+            "重新传输 \(retryableSelection.count) 个文件？",
+            isPresented: $confirmRetry
         ) {
-            Button("清空历史", role: .destructive) {
-                model.clearHistory()
+            Button("校验后原子覆盖原目标", role: .destructive) {
+                model.requestRetransfer(recordIDs: retryableSelection)
+            }
+            Button("取消", role: .cancel) {}
+        } message: {
+            Text("文件会在对应 Nano 下次连接时重新读取；旧目标会保留到新文件写入并校验成功。")
+        }
+        .confirmationDialog(
+            "从账本移除 \(selection.count) 条记录？",
+            isPresented: $confirmRemove
+        ) {
+            Button("只移除账本记录", role: .destructive) {
+                model.removeLedgerRecords(recordIDs: selection)
+                selection.removeAll()
+            }
+            Button("取消", role: .cancel) {}
+        } message: {
+            Text("不会删除 Nano、NAS 或本地待传区中的任何文件。下次连接将按当前冲突策略处理。")
+        }
+        .navigationTitle("导入账本")
+    }
+
+    @ViewBuilder
+    private func recordMenu(_ record: ImportLedgerRecord) -> some View {
+        if record.retryRequestedAt == nil,
+           record.status == .imported || record.status == .skipped {
+            Button("请求重新传输") {
+                selection = [record.id]
+                confirmRetry = true
             }
         }
-        .navigationTitle("历史记录")
+        if record.retryRequestedAt != nil,
+           record.status == .imported || record.status == .skipped {
+            Button("取消重新传输") {
+                model.cancelRetransfer(recordIDs: [record.id])
+            }
+        }
+        if record.status == .staged {
+            Button("立即尝试补传") {
+                model.retryStagingNow()
+            }
+        }
+        Divider()
+        Button("从账本移除…", role: .destructive) {
+            selection = [record.id]
+            confirmRemove = true
+        }
+    }
+
+    private func profileName(for record: ImportLedgerRecord) -> String {
+        model.configuration.profiles.first {
+            $0.id == record.profileID
+        }?.name ?? "已删除的规则"
+    }
+
+    private func retainVisibleSelection() {
+        selection.formIntersection(Set(visibleRecords.map(\.id)))
+    }
+}
+
+private enum LedgerFilter: String, CaseIterable, Identifiable {
+    case all
+    case imported
+    case staged
+    case skipped
+    case retryRequested
+
+    var id: String { rawValue }
+
+    var title: String {
+        switch self {
+        case .all: return "全部"
+        case .imported: return "已导入"
+        case .staged: return "待传"
+        case .skipped: return "已跳过"
+        case .retryRequested: return "等待重传"
+        }
+    }
+
+    func matches(_ record: ImportLedgerRecord) -> Bool {
+        switch self {
+        case .all: return true
+        case .imported: return record.status == .imported
+        case .staged: return record.status == .staged
+        case .skipped: return record.status == .skipped
+        case .retryRequested: return record.retryRequestedAt != nil
+        }
+    }
+}
+
+private struct LedgerDestinationGroup: Identifiable {
+    let id: String
+    let title: String
+    let nodes: [LedgerTreeNode]
+    let recordIDs: [UUID]
+}
+
+private struct LedgerTreeNode: Identifiable {
+    let id: String
+    let title: String
+    let children: [LedgerTreeNode]?
+    let record: ImportLedgerRecord?
+
+    var recordIDs: [UUID] {
+        if let record {
+            return [record.id]
+        }
+        return children?.flatMap(\.recordIDs) ?? []
+    }
+}
+
+private enum LedgerTreeBuilder {
+    private final class Directory {
+        var directories: [String: Directory] = [:]
+        var records: [ImportLedgerRecord] = []
+    }
+
+    static func groups(
+        from records: [ImportLedgerRecord]
+    ) -> [LedgerDestinationGroup] {
+        let grouped = Dictionary(grouping: records) {
+            let identity = $0.destinationIdentity.trimmingCharacters(
+                in: .whitespacesAndNewlines
+            )
+            return identity.isEmpty ? "未配置目标" : identity
+        }
+
+        return grouped.keys.sorted {
+            $0.localizedStandardCompare($1) == .orderedAscending
+        }.map { destination in
+            let root = Directory()
+            for record in grouped[destination] ?? [] {
+                let components = record.destinationRelativePath
+                    .replacingOccurrences(of: "\\", with: "/")
+                    .split(separator: "/", omittingEmptySubsequences: true)
+                    .map(String.init)
+                var directory = root
+                for component in components.dropLast() {
+                    if directory.directories[component] == nil {
+                        directory.directories[component] = Directory()
+                    }
+                    directory = directory.directories[component]!
+                }
+                directory.records.append(record)
+            }
+
+            let nodes = makeNodes(
+                from: root,
+                identity: destination,
+                relativePath: ""
+            )
+            return LedgerDestinationGroup(
+                id: destination,
+                title: destination,
+                nodes: nodes,
+                recordIDs: nodes.flatMap(\.recordIDs)
+            )
+        }
+    }
+
+    private static func makeNodes(
+        from directory: Directory,
+        identity: String,
+        relativePath: String
+    ) -> [LedgerTreeNode] {
+        let directoryNodes = directory.directories.keys.sorted {
+            $0.localizedStandardCompare($1) == .orderedAscending
+        }.map { name -> LedgerTreeNode in
+            let path = relativePath.isEmpty ? name : "\(relativePath)/\(name)"
+            let child = directory.directories[name]!
+            return LedgerTreeNode(
+                id: "folder:\(identity):\(path)",
+                title: name,
+                children: makeNodes(
+                    from: child,
+                    identity: identity,
+                    relativePath: path
+                ),
+                record: nil
+            )
+        }
+
+        let recordNodes = directory.records.sorted {
+            $0.destinationRelativePath.localizedStandardCompare(
+                $1.destinationRelativePath
+            ) == .orderedAscending
+        }.map { record in
+            let filename = URL(
+                fileURLWithPath: record.destinationRelativePath
+            ).lastPathComponent
+            return LedgerTreeNode(
+                id: "record:\(record.id.uuidString)",
+                title: filename.isEmpty
+                    ? URL(fileURLWithPath: record.sourceRelativePath)
+                        .lastPathComponent
+                    : filename,
+                children: nil,
+                record: record
+            )
+        }
+        return directoryNodes + recordNodes
     }
 }
 
 private struct GeneralSettingsView: View {
     @EnvironmentObject private var model: AppModel
+    @State private var confirmReset = false
+
+    private var stagedRecordCount: Int {
+        model.ledgerRecords.filter { $0.status == .staged }.count
+    }
 
     var body: some View {
         Form {
@@ -1283,7 +1593,17 @@ private struct GeneralSettingsView: View {
                         .font(.caption.monospaced())
                         .textSelection(.enabled)
                 }
-                Text("这里保存设置、导入账本和历史。SMB 密码不存放在此处。")
+                Text("这里保存设置和导入账本。SMB 密码不存放在此处。")
+                    .font(.caption)
+                    .foregroundStyle(.secondary)
+            }
+
+            Section("重置") {
+                Button("重置 NanoIngest…", role: .destructive) {
+                    confirmReset = true
+                }
+                .disabled(model.isWorking)
+                Text("恢复首次使用状态并清空设置和导入账本。不会备份，也不会删除 Nano、NAS 或本地待传区中的素材。macOS 系统权限不会被撤销。")
                     .font(.caption)
                     .foregroundStyle(.secondary)
             }
@@ -1296,6 +1616,21 @@ private struct GeneralSettingsView: View {
         }
         .formStyle(.grouped)
         .navigationTitle("应用设置")
+        .confirmationDialog(
+            "将 NanoIngest 重置为初始状态？",
+            isPresented: $confirmReset
+        ) {
+            Button("清空设置和导入账本", role: .destructive) {
+                model.resetToInitialState()
+            }
+            Button("取消", role: .cancel) {}
+        } message: {
+            if stagedRecordCount > 0 {
+                Text("当前有 \(stagedRecordCount) 条待传记录。暂存文件会保留，但重置后不会再自动补传。此操作不会创建备份。")
+            } else {
+                Text("此操作不会创建备份，也不会删除任何素材文件。")
+            }
+        }
     }
 }
 
@@ -1343,11 +1678,15 @@ private struct TelegramSettingsSection: View {
 
             if showAdvancedOptions {
                 Toggle(
+                    "匹配的设备连接时通知",
+                    isOn: $model.configuration.telegram.notifyOnDeviceConnected
+                )
+                Toggle(
                     "确认有新素材并开始传输时通知",
                     isOn: $model.configuration.telegram.notifyOnStart
                 )
                 Toggle(
-                    "导入成功时通知",
+                    "传输完成时通知",
                     isOn: $model.configuration.telegram.notifyOnSuccess
                 )
                 Toggle(
@@ -1357,6 +1696,10 @@ private struct TelegramSettingsSection: View {
                 Toggle(
                     "传输失败时通知",
                     isOn: $model.configuration.telegram.notifyOnFailure
+                )
+                Toggle(
+                    "待传区开始或完成补传时通知",
+                    isOn: $model.configuration.telegram.notifyOnStagingFlush
                 )
             }
 
@@ -1447,47 +1790,113 @@ private struct MetricCard: View {
     }
 }
 
-private struct HistoryRow: View {
-    let event: TransferEvent
+private struct LedgerCompactRow: View {
+    let record: ImportLedgerRecord
 
     var body: some View {
         HStack(spacing: 12) {
-            Image(systemName: statusIcon)
-                .foregroundStyle(statusColor)
-                .frame(width: 22)
+            LedgerStatusIcon(record: record)
             VStack(alignment: .leading, spacing: 3) {
-                HStack {
-                    Text(URL(fileURLWithPath: event.sourcePath).lastPathComponent)
-                        .fontWeight(.medium)
-                    Text("· \(event.profileName)")
-                        .foregroundStyle(.secondary)
-                }
-                Text(event.message)
+                Text(URL(
+                    fileURLWithPath: record.destinationRelativePath
+                ).lastPathComponent)
+                .fontWeight(.medium)
+                Text(record.destinationRelativePath)
                     .font(.caption)
                     .foregroundStyle(.secondary)
-                if !event.destinationPath.isEmpty {
-                    Text(event.destinationPath)
-                        .font(.caption2.monospaced())
-                        .foregroundStyle(.tertiary)
-                        .lineLimit(1)
-                }
+                    .lineLimit(1)
             }
             Spacer()
             VStack(alignment: .trailing) {
-                Text(event.timestamp, style: .relative)
+                Text(record.updatedAt, style: .relative)
                     .font(.caption)
                 Text(ByteCountFormatter.string(
-                    fromByteCount: event.byteCount,
+                    fromByteCount: record.sourceByteCount,
                     countStyle: .file
                 ))
                 .font(.caption2)
                 .foregroundStyle(.secondary)
             }
         }
+        .padding(.vertical, 5)
+    }
+}
+
+private struct LedgerRecordRow: View {
+    let record: ImportLedgerRecord
+    let profileName: String
+
+    var body: some View {
+        HStack(spacing: 12) {
+            LedgerStatusIcon(record: record)
+            VStack(alignment: .leading, spacing: 3) {
+                HStack {
+                    Text(URL(
+                        fileURLWithPath: record.destinationRelativePath
+                    ).lastPathComponent)
+                    .fontWeight(.medium)
+                    Text("· \(profileName)")
+                        .foregroundStyle(.secondary)
+                    if record.retryRequestedAt != nil {
+                        Text("等待重传")
+                            .font(.caption.weight(.semibold))
+                            .foregroundStyle(.orange)
+                    }
+                }
+                Text("来源：\(record.sourceRelativePath)")
+                    .font(.caption)
+                    .foregroundStyle(.secondary)
+                    .lineLimit(1)
+                Text("目标：\(record.destinationRelativePath)")
+                    .font(.caption2.monospaced())
+                    .foregroundStyle(.tertiary)
+                    .lineLimit(1)
+            }
+            Spacer()
+            VStack(alignment: .trailing, spacing: 3) {
+                Text(statusTitle)
+                    .font(.caption.weight(.medium))
+                Text(ByteCountFormatter.string(
+                    fromByteCount: record.sourceByteCount,
+                    countStyle: .file
+                ))
+                .font(.caption2)
+                .foregroundStyle(.secondary)
+                Text(record.updatedAt, style: .relative)
+                    .font(.caption2)
+                    .foregroundStyle(.secondary)
+            }
+        }
+        .padding(.vertical, 4)
     }
 
-    private var statusIcon: String {
-        switch event.status {
+    private var statusTitle: String {
+        if record.retryRequestedAt != nil {
+            return "等待重传"
+        }
+        switch record.status {
+        case .imported: return "已导入"
+        case .staged: return "待传"
+        case .skipped: return "已跳过"
+        case .failed: return "失败"
+        }
+    }
+}
+
+private struct LedgerStatusIcon: View {
+    let record: ImportLedgerRecord
+
+    var body: some View {
+        Image(systemName: icon)
+            .foregroundStyle(color)
+            .frame(width: 22)
+    }
+
+    private var icon: String {
+        if record.retryRequestedAt != nil {
+            return "arrow.clockwise.circle.fill"
+        }
+        switch record.status {
         case .imported: return "checkmark.circle.fill"
         case .staged: return "tray.and.arrow.up.fill"
         case .skipped: return "forward.fill"
@@ -1495,8 +1904,11 @@ private struct HistoryRow: View {
         }
     }
 
-    private var statusColor: Color {
-        switch event.status {
+    private var color: Color {
+        if record.retryRequestedAt != nil {
+            return .orange
+        }
+        switch record.status {
         case .imported: return .green
         case .staged: return .blue
         case .skipped: return .secondary

@@ -59,9 +59,17 @@ public actor TransferEngine {
 
     public func flushStaging(
         configuration: AppConfiguration,
-        progress: @escaping ProgressHandler
+        progress: @escaping ProgressHandler,
+        onTransferStarted: @escaping StartHandler = { _ in }
     ) async -> [TransferEvent] {
         var events: [TransferEvent] = []
+        let startNotifier = TransferStartNotifier(handler: onTransferStarted)
+        let enabledProfileIDs = Set(
+            configuration.profiles.filter(\.enabled).map(\.id)
+        )
+        let pendingFileCount = await database.stagedRecordCount(
+            profileIDs: enabledProfileIDs
+        )
 
         for profile in configuration.profiles where profile.enabled {
             let stagedRecords = await database.stagedRecords(profileID: profile.id)
@@ -79,13 +87,18 @@ public actor TransferEngine {
                 for record in stagedRecords {
                     let event = makeEvent(
                         profile: profile,
-                        sourcePath: configuration.stagingFolder.displayPath,
+                        record: record,
+                        sourcePath: URL(
+                            fileURLWithPath: configuration
+                                .stagingFolder.displayPath
+                        ).appendingPathComponent(
+                            record.stagedRelativePath
+                        ).path,
                         destinationPath: profile.destination.displayPath,
                         byteCount: record.sourceByteCount,
                         status: .failed,
                         message: "NAS 目标权限或路径错误：\(error.localizedDescription)"
                     )
-                    await persist(event)
                     events.append(event)
                 }
                 continue
@@ -109,13 +122,18 @@ public actor TransferEngine {
                 for record in stagedRecords {
                     let event = makeEvent(
                         profile: profile,
-                        sourcePath: configuration.stagingFolder.displayPath,
+                        record: record,
+                        sourcePath: URL(
+                            fileURLWithPath: configuration
+                                .stagingFolder.displayPath
+                        ).appendingPathComponent(
+                            record.stagedRelativePath
+                        ).path,
                         destinationPath: profile.destination.displayPath,
                         byteCount: record.sourceByteCount,
                         status: .failed,
                         message: "本地待传区权限或路径错误：\(error.localizedDescription)"
                     )
-                    await persist(event)
                     events.append(event)
                 }
                 continue
@@ -132,6 +150,7 @@ public actor TransferEngine {
                 guard fileManager.fileExists(atPath: stagedURL.path) else {
                     let event = makeEvent(
                         profile: profile,
+                        record: record,
                         sourcePath: stagedURL.path,
                         destinationPath: destinationRoot
                             .appendingPathComponent(record.destinationRelativePath).path,
@@ -139,10 +158,20 @@ public actor TransferEngine {
                         status: .failed,
                         message: "待传记录存在，但本地暂存文件已经不存在"
                     )
-                    await persist(event)
                     events.append(event)
                     continue
                 }
+
+                startNotifier.notify(TransferStartContext(
+                    profileID: profile.id,
+                    profileName: profile.name,
+                    sourceDeviceName: record.sourceDeviceName,
+                    sourcePath: stagedURL.path,
+                    filename: stagedURL.lastPathComponent,
+                    byteCount: record.sourceByteCount,
+                    isRequestedRetry: record.retryRequestedAt != nil,
+                    pendingFileCount: pendingFileCount
+                ))
 
                 do {
                     let requestedDestination = destinationRoot.appendingPathComponent(
@@ -153,12 +182,14 @@ public actor TransferEngine {
                         requestedDestination: requestedDestination,
                         verification: profile.verification,
                         conflictPolicy: profile.conflictPolicy,
+                        forceReplace: record.retryRequestedAt != nil,
                         profileName: profile.name,
                         progress: progress
                     )
 
                     var updated = record
                     updated.status = outcome.wasSkipped ? .skipped : .imported
+                    updated.retryRequestedAt = nil
                     updated.contentSHA256 = outcome.sha256
                     updated.destinationIdentity = destinationIdentity(profile.destination)
                     updated.destinationRelativePath = relativePath(
@@ -178,6 +209,7 @@ public actor TransferEngine {
 
                     let event = makeEvent(
                         profile: profile,
+                        record: record,
                         sourcePath: stagedURL.path,
                         destinationPath: outcome.destination.path,
                         byteCount: record.sourceByteCount,
@@ -186,11 +218,11 @@ public actor TransferEngine {
                             ? "NAS 中已有该文件，已清理本地暂存副本"
                             : "已从本地待传区传输到目标并完成校验"
                     )
-                    await persist(event)
                     events.append(event)
                 } catch {
                     let event = makeEvent(
                         profile: profile,
+                        record: record,
                         sourcePath: stagedURL.path,
                         destinationPath: destinationRoot
                             .appendingPathComponent(record.destinationRelativePath).path,
@@ -198,7 +230,6 @@ public actor TransferEngine {
                         status: .failed,
                         message: error.localizedDescription
                     )
-                    await persist(event)
                     events.append(event)
                 }
             }
@@ -233,13 +264,13 @@ public actor TransferEngine {
             } catch {
                 let event = makeEvent(
                     profile: profile,
+                    sourceDeviceName: volume.volumeName,
                     sourcePath: volumeRoot.path,
                     destinationPath: profile.destination.displayPath,
                     byteCount: 0,
                     status: .failed,
                     message: "Nano 文件夹授权失效：\(error.localizedDescription)"
                 )
-                await persist(event)
                 return [event]
             }
         }
@@ -260,13 +291,13 @@ public actor TransferEngine {
         } catch {
             let event = makeEvent(
                 profile: profile,
+                sourceDeviceName: volume.volumeName,
                 sourcePath: sourceRoot.path,
                 destinationPath: profile.destination.displayPath,
                 byteCount: 0,
                 status: .failed,
                 message: error.localizedDescription
             )
-            await persist(event)
             return [event]
         }
         guard !candidates.isEmpty else { return [] }
@@ -278,13 +309,13 @@ public actor TransferEngine {
             for candidate in candidates {
                 let event = makeEvent(
                     profile: profile,
+                    sourceDeviceName: volume.volumeName,
                     sourcePath: candidate.url.path,
                     destinationPath: profile.destination.displayPath,
                     byteCount: candidate.byteCount,
                     status: .failed,
                     message: "NAS 目标权限或路径错误：\(error.localizedDescription)"
                 )
-                await persist(event)
                 events.append(event)
             }
             return events
@@ -301,6 +332,7 @@ public actor TransferEngine {
                 for: candidate.url,
                 strategy: profile.dateStrategy
             )
+            var candidateIsRequestedRetry = false
 
             do {
                 let folder = try TemplateRenderer.renderFolder(
@@ -322,30 +354,52 @@ public actor TransferEngine {
                     targetRelative: targetRelative
                 )
 
-                if let existing = await database.record(forQuickKey: quickKey),
-                   existing.status == .imported
-                    || existing.status == .staged
-                    || existing.status == .skipped {
+                let existing = await database.record(forQuickKey: quickKey)
+                if let existing,
+                   existing.status == .staged
+                    || (
+                        existing.retryRequestedAt == nil
+                            && (
+                                existing.status == .imported
+                                    || existing.status == .skipped
+                            )
+                    ) {
                     continue
+                }
+                let isRequestedRetry = existing?.retryRequestedAt != nil
+                candidateIsRequestedRetry = isRequestedRetry
+                let requestedRelative: String
+                if isRequestedRetry,
+                   let existing,
+                   !existing.destinationRelativePath.isEmpty {
+                    requestedRelative = existing.destinationRelativePath
+                } else {
+                    requestedRelative = targetRelative
                 }
 
                 startNotifier.notify(TransferStartContext(
                     profileID: profile.id,
                     profileName: profile.name,
+                    sourceDeviceName: volume.volumeName,
                     sourcePath: candidate.url.path,
                     filename: candidate.url.lastPathComponent,
-                    byteCount: candidate.byteCount
+                    byteCount: candidate.byteCount,
+                    isRequestedRetry: isRequestedRetry
                 ))
 
+                var stagingReason = profile.transferMode == .alwaysStage
+                    ? "规则设置为总是先暂存"
+                    : "NAS 尚未连接或目标当前不可用"
                 let canDirect = destinationRoot != nil && profile.transferMode != .alwaysStage
                 if canDirect, let destinationRoot {
                     do {
                         let outcome = try copyTransactional(
                             source: candidate.url,
                             requestedDestination: destinationRoot
-                                .appendingPathComponent(targetRelative),
+                                .appendingPathComponent(requestedRelative),
                             verification: profile.verification,
                             conflictPolicy: profile.conflictPolicy,
+                            forceReplace: isRequestedRetry,
                             profileName: profile.name,
                             progress: progress
                         )
@@ -355,15 +409,19 @@ public actor TransferEngine {
                             from: destinationRoot
                         )
                         let record = ImportLedgerRecord(
+                            id: existing?.id ?? UUID(),
                             quickKey: quickKey,
                             profileID: profile.id,
+                            sourceDeviceName: volume.volumeName,
                             sourceRelativePath: candidate.relativePath,
                             sourceByteCount: candidate.byteCount,
                             sourceModifiedAt: candidate.modifiedAt,
                             contentSHA256: outcome.sha256,
                             destinationIdentity: destinationIdentity(profile.destination),
                             destinationRelativePath: actualRelative,
-                            status: outcome.wasSkipped ? .skipped : .imported
+                            status: outcome.wasSkipped ? .skipped : .imported,
+                            mediaDate: captureDate,
+                            mediaTimeZoneIdentifier: profile.timeZoneIdentifier
                         )
                         try await database.upsert(record)
 
@@ -381,19 +439,22 @@ public actor TransferEngine {
 
                         let event = makeEvent(
                             profile: profile,
+                            sourceDeviceName: volume.volumeName,
                             sourcePath: candidate.url.path,
                             destinationPath: outcome.destination.path,
                             byteCount: candidate.byteCount,
                             status: outcome.wasSkipped ? .skipped : .imported,
-                            message: message
+                            message: message,
+                            mediaDate: captureDate,
+                            isRequestedRetry: isRequestedRetry
                         )
-                        await persist(event)
                         events.append(event)
                         continue
                     } catch {
                         if profile.transferMode == .directOnly {
                             throw error
                         }
+                        stagingReason = "NAS 直传失败：\(error.localizedDescription)"
                     }
                 }
 
@@ -405,9 +466,13 @@ public actor TransferEngine {
 
                 let stagedEvent = try await stage(
                     candidate: candidate,
-                    targetRelative: targetRelative,
+                    targetRelative: requestedRelative,
                     quickKey: quickKey,
+                    existingRecord: existing,
                     profile: profile,
+                    sourceDeviceName: volume.volumeName,
+                    mediaDate: captureDate,
+                    stagingReason: stagingReason,
                     configuration: configuration,
                     progress: progress
                 )
@@ -415,13 +480,15 @@ public actor TransferEngine {
             } catch {
                 let event = makeEvent(
                     profile: profile,
+                    sourceDeviceName: volume.volumeName,
                     sourcePath: candidate.url.path,
                     destinationPath: profile.destination.displayPath,
                     byteCount: candidate.byteCount,
                     status: .failed,
-                    message: error.localizedDescription
+                    message: error.localizedDescription,
+                    mediaDate: captureDate,
+                    isRequestedRetry: candidateIsRequestedRetry
                 )
-                await persist(event)
                 events.append(event)
             }
         }
@@ -432,7 +499,11 @@ public actor TransferEngine {
         candidate: CandidateFile,
         targetRelative: String,
         quickKey: String,
+        existingRecord: ImportLedgerRecord?,
         profile: IngestProfile,
+        sourceDeviceName: String,
+        mediaDate: Date,
+        stagingReason: String,
         configuration: AppConfiguration,
         progress: @escaping ProgressHandler
     ) async throws -> TransferEvent {
@@ -463,13 +534,16 @@ public actor TransferEngine {
             requestedDestination: requested,
             verification: profile.verification,
             conflictPolicy: profile.conflictPolicy,
+            forceReplace: existingRecord?.retryRequestedAt != nil,
             profileName: profile.name,
             progress: progress
         )
         let stagedRelative = relativePath(of: outcome.destination, from: stagingRoot)
         let record = ImportLedgerRecord(
+            id: existingRecord?.id ?? UUID(),
             quickKey: quickKey,
             profileID: profile.id,
+            sourceDeviceName: sourceDeviceName,
             sourceRelativePath: candidate.relativePath,
             sourceByteCount: candidate.byteCount,
             sourceModifiedAt: candidate.modifiedAt,
@@ -477,19 +551,24 @@ public actor TransferEngine {
             destinationIdentity: destinationIdentity(profile.destination),
             destinationRelativePath: targetRelative,
             stagedRelativePath: stagedRelative,
-            status: .staged
+            status: .staged,
+            retryRequestedAt: existingRecord?.retryRequestedAt,
+            mediaDate: mediaDate,
+            mediaTimeZoneIdentifier: profile.timeZoneIdentifier
         )
         try await database.upsert(record)
 
         let event = makeEvent(
             profile: profile,
+            sourceDeviceName: sourceDeviceName,
             sourcePath: candidate.url.path,
             destinationPath: outcome.destination.path,
             byteCount: candidate.byteCount,
             status: .staged,
-            message: "NAS 当前不可用，素材已安全写入本地待传区"
+            message: stagingReason,
+            mediaDate: mediaDate,
+            isRequestedRetry: existingRecord?.retryRequestedAt != nil
         )
-        await persist(event)
         return event
     }
 
@@ -672,6 +751,7 @@ public actor TransferEngine {
         requestedDestination: URL,
         verification: VerificationMode,
         conflictPolicy: ConflictPolicy,
+        forceReplace: Bool = false,
         profileName: String,
         progress: @escaping ProgressHandler
     ) throws -> CopyOutcome {
@@ -684,34 +764,38 @@ public actor TransferEngine {
         var finalDestination = requestedDestination
         var shouldReplace = false
         if fileManager.fileExists(atPath: finalDestination.path) {
-            switch conflictPolicy {
-            case .skip:
-                return CopyOutcome(
-                    destination: finalDestination,
-                    sha256: "",
-                    wasCopied: false,
-                    wasSkipped: true
-                )
-            case .replace:
-                if try filesMatch(source, finalDestination) {
-                    return CopyOutcome(
-                        destination: finalDestination,
-                        sha256: try hashFile(source),
-                        wasCopied: false,
-                        wasSkipped: true
-                    )
-                }
+            if forceReplace {
                 shouldReplace = true
-            case .rename:
-                if try filesMatch(source, finalDestination) {
+            } else {
+                switch conflictPolicy {
+                case .skip:
                     return CopyOutcome(
                         destination: finalDestination,
-                        sha256: try hashFile(source),
+                        sha256: "",
                         wasCopied: false,
                         wasSkipped: true
                     )
+                case .replace:
+                    if try filesMatch(source, finalDestination) {
+                        return CopyOutcome(
+                            destination: finalDestination,
+                            sha256: try hashFile(source),
+                            wasCopied: false,
+                            wasSkipped: true
+                        )
+                    }
+                    shouldReplace = true
+                case .rename:
+                    if try filesMatch(source, finalDestination) {
+                        return CopyOutcome(
+                            destination: finalDestination,
+                            sha256: try hashFile(source),
+                            wasCopied: false,
+                            wasSkipped: true
+                        )
+                    }
+                    finalDestination = availableNumberedURL(finalDestination)
                 }
-                finalDestination = availableNumberedURL(finalDestination)
             }
         }
 
@@ -728,24 +812,37 @@ public actor TransferEngine {
             let destinationHandle = try FileHandle(forWritingTo: temporary)
             var hasher = SHA256()
             var completed: Int64 = 0
+            var lastReportedBytes: Int64 = -1
+            var lastProgressTime = -Double.infinity
 
-            defer {
-                try? sourceHandle.close()
-                try? destinationHandle.close()
-            }
-
-            while let chunk = try sourceHandle.read(upToCount: 4 * 1_024 * 1_024),
-                  !chunk.isEmpty {
-                try destinationHandle.write(contentsOf: chunk)
-                hasher.update(data: chunk)
-                completed += Int64(chunk.count)
+            func reportProgress(force: Bool = false) {
+                let now = ProcessInfo.processInfo.systemUptime
+                guard completed != lastReportedBytes,
+                      force || now - lastProgressTime >= 0.2 else {
+                    return
+                }
                 progress(TransferProgress(
                     profileName: profileName,
                     filename: source.lastPathComponent,
                     completedBytes: completed,
                     totalBytes: totalBytes
                 ))
+                lastReportedBytes = completed
+                lastProgressTime = now
             }
+
+            defer {
+                try? sourceHandle.close()
+                try? destinationHandle.close()
+            }
+
+            try forEachFileChunk(from: sourceHandle) { chunk in
+                try destinationHandle.write(contentsOf: chunk)
+                hasher.update(data: chunk)
+                completed += Int64(chunk.count)
+                reportProgress()
+            }
+            reportProgress(force: true)
             try destinationHandle.synchronize()
 
             let sourceHash = hasher.finalize().hexString
@@ -794,11 +891,28 @@ public actor TransferEngine {
         let handle = try FileHandle(forReadingFrom: url)
         defer { try? handle.close() }
         var hasher = SHA256()
-        while let chunk = try handle.read(upToCount: 4 * 1_024 * 1_024),
-              !chunk.isEmpty {
+        try forEachFileChunk(from: handle) { chunk in
             hasher.update(data: chunk)
         }
         return hasher.finalize().hexString
+    }
+
+    private func forEachFileChunk(
+        from handle: FileHandle,
+        body: (Data) throws -> Void
+    ) throws {
+        let chunkSize = 4 * 1_024 * 1_024
+        while true {
+            let didReadChunk = try autoreleasepool { () throws -> Bool in
+                guard let chunk = try handle.read(upToCount: chunkSize),
+                      !chunk.isEmpty else {
+                    return false
+                }
+                try body(chunk)
+                return true
+            }
+            guard didReadChunk else { return }
+        }
     }
 
     private func fileSize(_ url: URL) -> Int64 {
@@ -907,6 +1021,33 @@ public actor TransferEngine {
 
     private func makeEvent(
         profile: IngestProfile,
+        sourceDeviceName: String = "",
+        sourcePath: String,
+        destinationPath: String,
+        byteCount: Int64,
+        status: TransferStatus,
+        message: String,
+        mediaDate: Date? = nil,
+        isRequestedRetry: Bool = false
+    ) -> TransferEvent {
+        TransferEvent(
+            profileID: profile.id,
+            profileName: profile.name,
+            sourceDeviceName: sourceDeviceName,
+            sourcePath: sourcePath,
+            destinationPath: destinationPath,
+            byteCount: byteCount,
+            status: status,
+            message: message,
+            mediaDate: mediaDate,
+            mediaTimeZoneIdentifier: profile.timeZoneIdentifier,
+            isRequestedRetry: isRequestedRetry
+        )
+    }
+
+    private func makeEvent(
+        profile: IngestProfile,
+        record: ImportLedgerRecord,
         sourcePath: String,
         destinationPath: String,
         byteCount: Int64,
@@ -916,16 +1057,16 @@ public actor TransferEngine {
         TransferEvent(
             profileID: profile.id,
             profileName: profile.name,
+            sourceDeviceName: record.sourceDeviceName,
             sourcePath: sourcePath,
             destinationPath: destinationPath,
             byteCount: byteCount,
             status: status,
-            message: message
+            message: message,
+            mediaDate: record.mediaDate,
+            mediaTimeZoneIdentifier: record.mediaTimeZoneIdentifier,
+            isRequestedRetry: record.retryRequestedAt != nil
         )
-    }
-
-    private func persist(_ event: TransferEvent) async {
-        try? await database.appendHistory(event)
     }
 
     private func removeEmptyParents(startingAt url: URL, stoppingAt root: URL) {

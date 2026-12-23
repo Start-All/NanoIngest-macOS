@@ -3,9 +3,8 @@ import Foundation
 public actor ImportDatabase {
     private let fileManager = FileManager.default
     private let ledgerURL: URL
-    private let historyURL: URL
+    private let legacyHistoryURL: URL
     private var ledger: [ImportLedgerRecord]
-    private var history: [TransferEvent]
 
     public init(baseURL: URL? = nil) {
         let root = baseURL ?? FileManager.default.urls(
@@ -13,20 +12,33 @@ public actor ImportDatabase {
             in: .userDomainMask
         )[0].appendingPathComponent("NanoIngest", isDirectory: true)
         ledgerURL = root.appendingPathComponent("ledger.json")
-        historyURL = root.appendingPathComponent("history.json")
+        legacyHistoryURL = root.appendingPathComponent("history.json")
 
         let decoder = JSONDecoder()
         decoder.dateDecodingStrategy = .iso8601
         ledger = (
             try? Data(contentsOf: ledgerURL)
         ).flatMap { try? decoder.decode([ImportLedgerRecord].self, from: $0) } ?? []
-        history = (
-            try? Data(contentsOf: historyURL)
-        ).flatMap { try? decoder.decode([TransferEvent].self, from: $0) } ?? []
     }
 
     public func record(forQuickKey quickKey: String) -> ImportLedgerRecord? {
         ledger.first { $0.quickKey == quickKey }
+    }
+
+    public func ledgerSnapshot() -> [ImportLedgerRecord] {
+        ledger.sorted { first, second in
+            if first.destinationIdentity != second.destinationIdentity {
+                return first.destinationIdentity.localizedStandardCompare(
+                    second.destinationIdentity
+                ) == .orderedAscending
+            }
+            if first.destinationRelativePath != second.destinationRelativePath {
+                return first.destinationRelativePath.localizedStandardCompare(
+                    second.destinationRelativePath
+                ) == .orderedAscending
+            }
+            return first.updatedAt > second.updatedAt
+        }
     }
 
     public func stagedRecords(profileID: UUID) -> [ImportLedgerRecord] {
@@ -37,6 +49,12 @@ public actor ImportDatabase {
         ledger
             .filter { $0.status == .staged }
             .reduce(0) { $0 + $1.sourceByteCount }
+    }
+
+    public func stagedRecordCount(profileIDs: Set<UUID>) -> Int {
+        ledger.filter {
+            $0.status == .staged && profileIDs.contains($0.profileID)
+        }.count
     }
 
     public func upsert(_ record: ImportLedgerRecord) throws {
@@ -50,29 +68,69 @@ public actor ImportDatabase {
         try saveLedger()
     }
 
-    public func appendHistory(_ event: TransferEvent) throws {
-        history.insert(event, at: 0)
-        if history.count > 2_000 {
-            history.removeLast(history.count - 2_000)
+    @discardableResult
+    public func requestRetry(recordIDs: Set<UUID>) throws -> Int {
+        let requestedAt = Date()
+        var changed = 0
+        for index in ledger.indices
+        where recordIDs.contains(ledger[index].id)
+            && ledger[index].retryRequestedAt == nil
+            && (ledger[index].status == .imported
+                || ledger[index].status == .skipped) {
+            ledger[index].retryRequestedAt = requestedAt
+            ledger[index].updatedAt = requestedAt
+            changed += 1
         }
-        try saveHistory()
+        if changed > 0 {
+            try saveLedger()
+        }
+        return changed
     }
 
-    public func historySnapshot(limit: Int = 500) -> [TransferEvent] {
-        Array(history.prefix(max(0, limit)))
+    @discardableResult
+    public func cancelRetry(recordIDs: Set<UUID>) throws -> Int {
+        let updatedAt = Date()
+        var changed = 0
+        for index in ledger.indices
+        where recordIDs.contains(ledger[index].id)
+            && ledger[index].retryRequestedAt != nil {
+            guard ledger[index].status == .imported
+                || ledger[index].status == .skipped else {
+                continue
+            }
+            ledger[index].retryRequestedAt = nil
+            ledger[index].updatedAt = updatedAt
+            changed += 1
+        }
+        if changed > 0 {
+            try saveLedger()
+        }
+        return changed
     }
 
-    public func clearHistory() throws {
-        history.removeAll()
-        try saveHistory()
+    @discardableResult
+    public func removeRecords(recordIDs: Set<UUID>) throws -> Int {
+        let originalCount = ledger.count
+        ledger.removeAll { recordIDs.contains($0.id) }
+        let removed = originalCount - ledger.count
+        if removed > 0 {
+            try saveLedger()
+        }
+        return removed
+    }
+
+    public func reset() throws {
+        if fileManager.fileExists(atPath: ledgerURL.path) {
+            try fileManager.removeItem(at: ledgerURL)
+        }
+        ledger.removeAll()
+        if fileManager.fileExists(atPath: legacyHistoryURL.path) {
+            try? fileManager.removeItem(at: legacyHistoryURL)
+        }
     }
 
     private func saveLedger() throws {
         try save(ledger, to: ledgerURL)
-    }
-
-    private func saveHistory() throws {
-        try save(history, to: historyURL)
     }
 
     private func save<T: Encodable>(_ value: T, to url: URL) throws {

@@ -75,12 +75,6 @@ private struct MenuBarContent: View {
             .font(.caption)
             .foregroundStyle(.secondary)
             .lineLimit(2)
-        if let progress = model.progress, progress.totalBytes > 0 {
-            ProgressView(
-                value: Double(progress.completedBytes),
-                total: Double(progress.totalBytes)
-            )
-        }
         Divider()
         SettingsLink {
             Text("打开 NanoIngest")

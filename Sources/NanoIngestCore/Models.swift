@@ -82,37 +82,45 @@ public struct TelegramSettings: Codable, Hashable {
     public var enabled: Bool
     public var botToken: String
     public var chatID: String
+    public var notifyOnDeviceConnected: Bool
     public var notifyOnStart: Bool
     public var notifyOnSuccess: Bool
     public var notifyOnStaged: Bool
     public var notifyOnFailure: Bool
+    public var notifyOnStagingFlush: Bool
 
     public init(
         enabled: Bool = false,
         botToken: String = "",
         chatID: String = "",
+        notifyOnDeviceConnected: Bool = true,
         notifyOnStart: Bool = true,
         notifyOnSuccess: Bool = true,
         notifyOnStaged: Bool = true,
-        notifyOnFailure: Bool = true
+        notifyOnFailure: Bool = true,
+        notifyOnStagingFlush: Bool = true
     ) {
         self.enabled = enabled
         self.botToken = botToken
         self.chatID = chatID
+        self.notifyOnDeviceConnected = notifyOnDeviceConnected
         self.notifyOnStart = notifyOnStart
         self.notifyOnSuccess = notifyOnSuccess
         self.notifyOnStaged = notifyOnStaged
         self.notifyOnFailure = notifyOnFailure
+        self.notifyOnStagingFlush = notifyOnStagingFlush
     }
 
     private enum CodingKeys: String, CodingKey {
         case enabled
         case botToken
         case chatID
+        case notifyOnDeviceConnected
         case notifyOnStart
         case notifyOnSuccess
         case notifyOnStaged
         case notifyOnFailure
+        case notifyOnStagingFlush
     }
 
     public init(from decoder: Decoder) throws {
@@ -129,6 +137,10 @@ public struct TelegramSettings: Codable, Hashable {
             String.self,
             forKey: .chatID
         ) ?? ""
+        notifyOnDeviceConnected = try container.decodeIfPresent(
+            Bool.self,
+            forKey: .notifyOnDeviceConnected
+        ) ?? true
         notifyOnStart = try container.decodeIfPresent(
             Bool.self,
             forKey: .notifyOnStart
@@ -144,6 +156,10 @@ public struct TelegramSettings: Codable, Hashable {
         notifyOnFailure = try container.decodeIfPresent(
             Bool.self,
             forKey: .notifyOnFailure
+        ) ?? true
+        notifyOnStagingFlush = try container.decodeIfPresent(
+            Bool.self,
+            forKey: .notifyOnStagingFlush
         ) ?? true
     }
 }
@@ -489,32 +505,44 @@ public struct TransferEvent: Codable, Identifiable, Hashable {
     public var timestamp: Date
     public var profileID: UUID
     public var profileName: String
+    public var sourceDeviceName: String
     public var sourcePath: String
     public var destinationPath: String
     public var byteCount: Int64
     public var status: TransferStatus
     public var message: String
+    public var mediaDate: Date?
+    public var mediaTimeZoneIdentifier: String
+    public var isRequestedRetry: Bool
 
     public init(
         id: UUID = UUID(),
         timestamp: Date = Date(),
         profileID: UUID,
         profileName: String,
+        sourceDeviceName: String = "",
         sourcePath: String,
         destinationPath: String,
         byteCount: Int64,
         status: TransferStatus,
-        message: String
+        message: String,
+        mediaDate: Date? = nil,
+        mediaTimeZoneIdentifier: String = TimeZone.current.identifier,
+        isRequestedRetry: Bool = false
     ) {
         self.id = id
         self.timestamp = timestamp
         self.profileID = profileID
         self.profileName = profileName
+        self.sourceDeviceName = sourceDeviceName
         self.sourcePath = sourcePath
         self.destinationPath = destinationPath
         self.byteCount = byteCount
         self.status = status
         self.message = message
+        self.mediaDate = mediaDate
+        self.mediaTimeZoneIdentifier = mediaTimeZoneIdentifier
+        self.isRequestedRetry = isRequestedRetry
     }
 }
 
@@ -522,6 +550,7 @@ public struct ImportLedgerRecord: Codable, Identifiable, Hashable {
     public var id: UUID
     public var quickKey: String
     public var profileID: UUID
+    public var sourceDeviceName: String
     public var sourceRelativePath: String
     public var sourceByteCount: Int64
     public var sourceModifiedAt: Date
@@ -530,12 +559,16 @@ public struct ImportLedgerRecord: Codable, Identifiable, Hashable {
     public var destinationRelativePath: String
     public var stagedRelativePath: String
     public var status: TransferStatus
+    public var retryRequestedAt: Date?
+    public var mediaDate: Date?
+    public var mediaTimeZoneIdentifier: String
     public var updatedAt: Date
 
     public init(
         id: UUID = UUID(),
         quickKey: String,
         profileID: UUID,
+        sourceDeviceName: String = "",
         sourceRelativePath: String,
         sourceByteCount: Int64,
         sourceModifiedAt: Date,
@@ -544,11 +577,15 @@ public struct ImportLedgerRecord: Codable, Identifiable, Hashable {
         destinationRelativePath: String,
         stagedRelativePath: String = "",
         status: TransferStatus,
+        retryRequestedAt: Date? = nil,
+        mediaDate: Date? = nil,
+        mediaTimeZoneIdentifier: String = TimeZone.current.identifier,
         updatedAt: Date = Date()
     ) {
         self.id = id
         self.quickKey = quickKey
         self.profileID = profileID
+        self.sourceDeviceName = sourceDeviceName
         self.sourceRelativePath = sourceRelativePath
         self.sourceByteCount = sourceByteCount
         self.sourceModifiedAt = sourceModifiedAt
@@ -557,6 +594,9 @@ public struct ImportLedgerRecord: Codable, Identifiable, Hashable {
         self.destinationRelativePath = destinationRelativePath
         self.stagedRelativePath = stagedRelativePath
         self.status = status
+        self.retryRequestedAt = retryRequestedAt
+        self.mediaDate = mediaDate
+        self.mediaTimeZoneIdentifier = mediaTimeZoneIdentifier
         self.updatedAt = updatedAt
     }
 }
@@ -564,22 +604,31 @@ public struct ImportLedgerRecord: Codable, Identifiable, Hashable {
 public struct TransferStartContext: Sendable, Equatable {
     public let profileID: UUID
     public let profileName: String
+    public let sourceDeviceName: String
     public let sourcePath: String
     public let filename: String
     public let byteCount: Int64
+    public let isRequestedRetry: Bool
+    public let pendingFileCount: Int
 
     public init(
         profileID: UUID,
         profileName: String,
+        sourceDeviceName: String = "",
         sourcePath: String,
         filename: String,
-        byteCount: Int64
+        byteCount: Int64,
+        isRequestedRetry: Bool = false,
+        pendingFileCount: Int = 1
     ) {
         self.profileID = profileID
         self.profileName = profileName
+        self.sourceDeviceName = sourceDeviceName
         self.sourcePath = sourcePath
         self.filename = filename
         self.byteCount = byteCount
+        self.isRequestedRetry = isRequestedRetry
+        self.pendingFileCount = pendingFileCount
     }
 }
 

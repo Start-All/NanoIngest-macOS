@@ -294,6 +294,165 @@ struct NanoIngestSelfTest {
                 duplicateStarts.count == 0,
                 "没有待传文件时仍产生了开始事件"
             )
+
+            let ledger = await database.ledgerSnapshot()
+            guard let retryRecord = ledger.first(where: {
+                $0.sourceRelativePath.hasSuffix("DJI_0001.MP4")
+            }) else {
+                throw TestFailure("账本中没有找到待重传记录")
+            }
+            let retryTarget = destination.appendingPathComponent(
+                retryRecord.destinationRelativePath
+            )
+            try Data(
+                repeating: 0x00,
+                count: Int(retryRecord.sourceByteCount)
+            ).write(to: retryTarget)
+            let requestedCount = try await database.requestRetry(
+                recordIDs: [retryRecord.id]
+            )
+            try check(requestedCount == 1, "没有标记选中的重传记录")
+            let markedLedger = await database.ledgerSnapshot()
+            try check(
+                markedLedger.first {
+                    $0.id == retryRecord.id
+                }?.retryRequestedAt != nil,
+                "重传标记没有写入账本"
+            )
+
+            let retryStarts = LockedArray<TransferStartContext>()
+            let retryEvents = await engine.processVolume(
+                descriptor,
+                configuration: configuration,
+                progress: { _ in },
+                onTransferStarted: { retryStarts.append($0) }
+            )
+            try check(retryEvents.count == 1, "重传处理了未选中的文件")
+            try check(
+                retryEvents.first?.status == .imported,
+                "重传没有完成导入"
+            )
+            try check(retryStarts.count == 1, "重传没有触发一次开始事件")
+            try check(
+                retryEvents.first?.destinationPath == retryTarget.path,
+                "重传没有覆盖账本保存的实际目标"
+            )
+            let retriedData = try Data(contentsOf: retryTarget)
+            let sourceData = try Data(contentsOf: sourceFile)
+            try check(
+                retriedData == sourceData,
+                "重传后的目标内容与来源不一致"
+            )
+            let retriedLedger = await database.ledgerSnapshot()
+            try check(retriedLedger.count == 2, "重传产生了额外账本记录")
+            try check(
+                retriedLedger.first {
+                    $0.id == retryRecord.id
+                }?.retryRequestedAt == nil,
+                "重传成功后没有清除请求标记"
+            )
+
+            let removedCount = try await database.removeRecords(
+                recordIDs: [retryRecord.id]
+            )
+            try check(removedCount == 1, "没有移除选中的账本记录")
+            try check(
+                FileManager.default.fileExists(atPath: retryTarget.path),
+                "移除账本时错误删除了目标素材"
+            )
+        }
+
+        await runner.runAsync("重置账本不会删除任何素材") {
+            let root = try temporaryDirectory()
+            defer { try? FileManager.default.removeItem(at: root) }
+            let databaseRoot = root.appendingPathComponent(
+                "Database",
+                isDirectory: true
+            )
+            let preservedFile = root.appendingPathComponent("preserved.mp4")
+            try Data(repeating: 0x7C, count: 1_024).write(to: preservedFile)
+            let database = ImportDatabase(baseURL: databaseRoot)
+            let profileID = UUID()
+            try await database.upsert(ImportLedgerRecord(
+                quickKey: "reset-test",
+                profileID: profileID,
+                sourceRelativePath: "DJI_001/preserved.mp4",
+                sourceByteCount: 1_024,
+                sourceModifiedAt: Date(),
+                contentSHA256: "",
+                destinationIdentity: root.path,
+                destinationRelativePath: "2026/2026-07-25/preserved.mp4",
+                stagedRelativePath: preservedFile.lastPathComponent,
+                status: .staged
+            ))
+
+            try await database.reset()
+            let resetLedger = await database.ledgerSnapshot()
+            try check(
+                resetLedger.isEmpty,
+                "重置后账本仍有记录"
+            )
+            try check(
+                FileManager.default.fileExists(atPath: preservedFile.path),
+                "重置账本错误删除了素材文件"
+            )
+        }
+
+        await runner.runAsync("没有候选素材时不启动传输") {
+            let root = try temporaryDirectory()
+            defer { try? FileManager.default.removeItem(at: root) }
+            let sourceRoot = root.appendingPathComponent("Nano", isDirectory: true)
+            let authorizationRoot = sourceRoot.appendingPathComponent(
+                "DCIM",
+                isDirectory: true
+            )
+            let sourceFolder = authorizationRoot.appendingPathComponent(
+                "DJI_001",
+                isDirectory: true
+            )
+            let destination = root.appendingPathComponent(
+                "Destination",
+                isDirectory: true
+            )
+            try FileManager.default.createDirectory(
+                at: sourceFolder,
+                withIntermediateDirectories: true
+            )
+            try FileManager.default.createDirectory(
+                at: destination,
+                withIntermediateDirectories: true
+            )
+            try Data("not media".utf8).write(
+                to: sourceFolder.appendingPathComponent("README.txt")
+            )
+
+            let database = ImportDatabase(
+                baseURL: root.appendingPathComponent("Database")
+            )
+            let engine = TransferEngine(database: database)
+            var profile = IngestProfile()
+            profile.source.volumeName = "Osmo Nano"
+            profile.source.authorizationFolder = FolderReference(
+                displayPath: authorizationRoot.path
+            )
+            profile.source.relativeFolders = ["DJI_001"]
+            profile.destination = FolderReference(displayPath: destination.path)
+            let configuration = AppConfiguration(profiles: [profile])
+            let descriptor = VolumeDescriptor(
+                mountURL: sourceRoot,
+                volumeName: "Osmo Nano",
+                isRemovable: true
+            )
+            let starts = LockedArray<TransferStartContext>()
+
+            let events = await engine.processVolume(
+                descriptor,
+                configuration: configuration,
+                progress: { _ in },
+                onTransferStarted: { starts.append($0) }
+            )
+            try check(events.isEmpty, "没有候选素材时产生了传输事件")
+            try check(starts.count == 0, "没有候选素材时触发了开始事件")
         }
 
         await runner.runAsync("来源目录异常会明确失败") {
@@ -432,6 +591,66 @@ struct NanoIngestSelfTest {
                     atPath: staged.first?.destinationPath ?? ""
                 ),
                 "补传后暂存副本未清理"
+            )
+
+            guard let importedRecord = await database.ledgerSnapshot().first,
+                  let importedPath = flushed.first?.destinationPath else {
+                throw TestFailure("补传完成后没有找到导入账本")
+            }
+            let importedURL = URL(fileURLWithPath: importedPath)
+            try Data(
+                repeating: 0x00,
+                count: Int(importedRecord.sourceByteCount)
+            ).write(to: importedURL)
+            _ = try await database.requestRetry(
+                recordIDs: [importedRecord.id]
+            )
+
+            let heldDestination = root.appendingPathComponent(
+                "HeldDestination",
+                isDirectory: true
+            )
+            try FileManager.default.moveItem(
+                at: destination,
+                to: heldDestination
+            )
+            let restaged = await engine.processVolume(
+                descriptor,
+                configuration: configuration,
+                progress: { _ in }
+            )
+            try check(
+                restaged.first?.status == .staged,
+                "重传时 NAS 离线没有重新进入待传区"
+            )
+            let restagedLedger = await database.ledgerSnapshot()
+            try check(
+                restagedLedger.first?.retryRequestedAt != nil,
+                "重传进入待传区后过早清除了重传标记"
+            )
+
+            try FileManager.default.moveItem(
+                at: heldDestination,
+                to: destination
+            )
+            let retryFlushed = await engine.flushStaging(
+                configuration: configuration,
+                progress: { _ in }
+            )
+            try check(
+                retryFlushed.first?.status == .imported,
+                "重传暂存文件没有覆盖最终目标"
+            )
+            let finalData = try Data(contentsOf: importedURL)
+            let originalData = try Data(contentsOf: sourceFile)
+            try check(
+                finalData == originalData,
+                "重传补传后的目标内容不正确"
+            )
+            let finalLedger = await database.ledgerSnapshot()
+            try check(
+                finalLedger.first?.retryRequestedAt == nil,
+                "最终目标覆盖成功后没有清除重传标记"
             )
         }
 
