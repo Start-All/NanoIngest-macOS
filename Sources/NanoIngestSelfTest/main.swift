@@ -113,7 +113,7 @@ struct NanoIngestSelfTest {
                 AppConfiguration.self,
                 from: legacyData
             )
-            try check(migrated.schemaVersion == 3, "配置版本没有升级")
+            try check(migrated.schemaVersion == 4, "配置版本没有升级")
             try check(migrated.telegram.botToken.isEmpty, "旧配置产生了意外 Token")
             try check(
                 migrated.telegram.notifyOnStart,
@@ -157,6 +157,52 @@ struct NanoIngestSelfTest {
             try check(
                 resolved?.path == "/Volumes/Osmo Nano",
                 "没有选择包含该文件夹的最长卷路径"
+            )
+        }
+
+        runner.run("导入配置时丢弃与路径冲突的旧书签") {
+            let configuredPath = "/Volumes/ExampleNAS/Imports"
+            let reference = FolderReference(
+                displayPath: configuredPath,
+                bookmarkData: Data([0x01, 0x02, 0x03]),
+                bookmarkPath: "/Volumes/PreviousNAS/Imports",
+                logicalIdentity: "/Volumes/PreviousNAS/Imports"
+            )
+            let prepared = reference.preparedForImport()
+            try check(
+                prepared.displayPath == configuredPath,
+                "导入后的显式路径被旧书签覆盖"
+            )
+            try check(
+                prepared.bookmarkData == nil && prepared.bookmarkPath == nil,
+                "与显式路径冲突的旧书签没有被移除"
+            )
+            try check(
+                prepared.configurationIdentity == configuredPath,
+                "修改目标后仍沿用了旧位置的去重身份"
+            )
+        }
+
+        runner.run("书签解析到新挂载点时保持去重身份") {
+            let originalPath = "/Volumes/ExampleNAS/Imports"
+            let reference = FolderReference(
+                displayPath: originalPath,
+                bookmarkData: Data([0x04]),
+                bookmarkPath: originalPath
+            )
+            let synchronized = reference.synchronized(
+                to: URL(
+                    fileURLWithPath: "/Volumes/ExampleNAS-1/Imports",
+                    isDirectory: true
+                )
+            )
+            try check(
+                synchronized.displayPath == "/Volumes/ExampleNAS-1/Imports",
+                "界面路径没有同步到书签解析结果"
+            )
+            try check(
+                synchronized.configurationIdentity == originalPath,
+                "挂载点变化导致去重身份变化"
             )
         }
 

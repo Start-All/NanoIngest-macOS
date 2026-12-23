@@ -93,13 +93,13 @@ xattr -cr "$PROJECT_APP"
 plutil -lint "$PROJECT_APP/Contents/Info.plist"
 codesign --verify --deep --strict "$PROJECT_APP"
 
-rm -f "$PROJECT_DIST/NanoIngest-1.3.1.zip"
+rm -f "$PROJECT_DIST/NanoIngest-1.3.2.zip"
 ditto \
     -c \
     -k \
     --norsrc \
     --keepParent \
     "$PROJECT_APP" \
-    "$PROJECT_DIST/NanoIngest-1.3.1.zip"
+    "$PROJECT_DIST/NanoIngest-1.3.2.zip"
 
 echo "$PROJECT_APP"

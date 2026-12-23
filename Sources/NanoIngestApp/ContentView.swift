@@ -442,6 +442,9 @@ private struct SimpleSetupView: View {
                     }
                     .disabled(!profile.destination.isConfigured)
                 }
+                Text("要使用整个 NAS 共享根目录，请进入共享后点击选择面板中的“使用当前打开的文件夹”。")
+                    .font(.caption)
+                    .foregroundStyle(.secondary)
                 Picker("日期文件夹", selection: folderLayoutBinding) {
                     ForEach(SimpleFolderLayout.allCases) { layout in
                         Text(layout.displayName).tag(layout)
@@ -480,6 +483,9 @@ private struct SimpleSetupView: View {
                         model.testStagingFolder()
                     }
                 }
+                Text("外置卷根目录可通过选择面板中的“使用当前打开的文件夹”精确选择。")
+                    .font(.caption)
+                    .foregroundStyle(.secondary)
                 Text("NAS 不在线时先安全保存到这里；NAS 恢复后自动补传。")
                     .font(.caption)
                     .foregroundStyle(.secondary)
@@ -940,6 +946,9 @@ private struct ProfileEditor: View {
                     }
                     .disabled(!profile.destination.isConfigured)
                 }
+                Text("共享根目录可在选择面板中进入后，使用“使用当前打开的文件夹”。")
+                    .font(.caption)
+                    .foregroundStyle(.secondary)
             }
 
             Section("日期与命名") {
@@ -1104,6 +1113,9 @@ private struct StorageView: View {
                         model.testStagingFolder()
                     }
                 }
+                Text("要使用外置卷根目录，请进入该卷后点击选择面板中的“使用当前打开的文件夹”。")
+                    .font(.caption)
+                    .foregroundStyle(.secondary)
                 TextField(
                     "容量上限（GB，0 表示不限）",
                     value: $model.configuration.stagingLimitGB,
