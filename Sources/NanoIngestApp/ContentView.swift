@@ -409,7 +409,7 @@ private struct SimpleSetupView: View {
                     PathDisplay(path: profile.source.authorizationFolder.displayPath)
                 }
                 HStack {
-                    Button("连接并选择 Nano 根目录…") {
+                    Button("连接并选择 Nano…") {
                         model.pairSource(for: profileID)
                     }
                     Button("测试读取") {
@@ -419,7 +419,7 @@ private struct SimpleSetupView: View {
                 }
                 TextField("素材目录", text: sourceFolderBinding)
                 TextField("视频类型", text: extensionsBinding)
-                Text("通常保持为 DCIM/DJI 001 和 mp4, mov 即可。")
+                Text("选择卷内任意文件夹也会自动配对到 Nano 根目录。素材目录通常保持为 DCIM/DJI 001。")
                     .font(.caption)
                     .foregroundStyle(.secondary)
             }
@@ -898,7 +898,7 @@ private struct ProfileEditor: View {
                         model.testSourceAccess(for: profileID)
                     }
                     .disabled(!profile.source.authorizationFolder.isConfigured)
-                    Text("请选择设备卷的根目录")
+                    Text("可选卷内任意文件夹，应用会自动使用卷根目录")
                         .font(.caption)
                         .foregroundStyle(.secondary)
                 }

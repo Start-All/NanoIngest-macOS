@@ -135,6 +135,31 @@ struct NanoIngestSelfTest {
             )
         }
 
+        runner.run("Nano 子文件夹自动定位到卷根目录") {
+            let selected = URL(
+                fileURLWithPath: "/Volumes/Osmo Nano/DCIM/DJI 001",
+                isDirectory: true
+            )
+            let resolved = MountedVolumeResolver.root(
+                containing: selected,
+                mountedVolumeURLs: [
+                    URL(fileURLWithPath: "/", isDirectory: true),
+                    URL(
+                        fileURLWithPath: "/Volumes/Osmo Nano",
+                        isDirectory: true
+                    ),
+                    URL(
+                        fileURLWithPath: "/Volumes/Osmo Nano Backup",
+                        isDirectory: true
+                    )
+                ]
+            )
+            try check(
+                resolved?.path == "/Volumes/Osmo Nano",
+                "没有选择包含该文件夹的最长卷路径"
+            )
+        }
+
         await runner.runAsync("事务直传与重复连接去重") {
             let root = try temporaryDirectory()
             defer { try? FileManager.default.removeItem(at: root) }

@@ -232,22 +232,27 @@ final class AppModel: ObservableObject {
     }
 
     func pairSource(for profileID: UUID) {
-        chooseFolder(title: "选择已挂载设备的根目录") { [weak self] reference in
-            guard let self, let url = try? reference.resolvedURL() else { return }
-            let values = try? url.resourceValues(forKeys: [
+        chooseSourceVolume { [weak self] reference, volumeRoot, selectedURL in
+            guard let self else { return }
+            let values = try? volumeRoot.resourceValues(forKeys: [
                 .volumeNameKey,
                 .volumeUUIDStringKey,
                 .volumeIsRemovableKey
             ])
             self.updateProfile(profileID) { profile in
                 profile.source.authorizationFolder = reference
-                profile.source.volumeName = values?.volumeName ?? url.lastPathComponent
+                profile.source.volumeName =
+                    values?.volumeName ?? volumeRoot.lastPathComponent
                 profile.source.volumeUUID = values?.volumeUUIDString ?? ""
                 if let removable = values?.volumeIsRemovable {
                     profile.source.requireRemovable = removable
                 }
             }
             self.refreshPermissionStatus()
+            self.statusText = "Nano 配对完成"
+            self.detailText = selectedURL.standardizedFileURL == volumeRoot
+                ? "已保存设备卷根目录 \(volumeRoot.path)"
+                : "已从所选子文件夹自动定位到卷根目录 \(volumeRoot.path)"
         }
     }
 
@@ -823,6 +828,62 @@ final class AppModel: ObservableObject {
             completion(try FolderReference.make(from: url))
         } catch {
             presentedError = "无法保存文件夹权限：\(error.localizedDescription)"
+        }
+    }
+
+    private func chooseSourceVolume(
+        completion: (FolderReference, URL, URL) -> Void
+    ) {
+        let panel = NSOpenPanel()
+        panel.title = "选择已挂载的 Nano"
+        panel.message =
+            "可以选择 Nano 卷本身；如果系统无法选中卷根目录，选择卷内任意文件夹即可，NanoIngest 会自动使用该卷的根目录。"
+        panel.prompt = "配对 Nano"
+        panel.canChooseFiles = false
+        panel.canChooseDirectories = true
+        panel.allowsMultipleSelection = false
+        panel.canCreateDirectories = false
+        panel.directoryURL = URL(fileURLWithPath: "/Volumes", isDirectory: true)
+
+        guard panel.runModal() == .OK, let selectedURL = panel.url else {
+            return
+        }
+
+        let systemVolumes = FileManager.default.mountedVolumeURLs(
+            includingResourceValuesForKeys: [
+                .volumeNameKey,
+                .volumeUUIDStringKey,
+                .volumeIsInternalKey,
+                .volumeIsRemovableKey
+            ],
+            options: []
+        ) ?? []
+        let candidateRoots =
+            mountedVolumes.map(\.mountURL) + systemVolumes
+        guard let volumeRoot = MountedVolumeResolver.root(
+            containing: selectedURL,
+            mountedVolumeURLs: candidateRoots
+        ) else {
+            presentedError =
+                "无法确定所选文件夹属于哪个已挂载卷。请确认 Nano 仍已连接并处于文件传输模式。"
+            return
+        }
+
+        let values = try? volumeRoot.resourceValues(forKeys: [
+            .volumeIsInternalKey
+        ])
+        guard volumeRoot.path != "/", values?.volumeIsInternal != true else {
+            presentedError =
+                "请选择已挂载的 Nano 外部卷，不能把 Mac 的内部系统卷设为 Nano 来源。"
+            return
+        }
+
+        do {
+            let reference = try FolderReference.make(from: volumeRoot)
+            completion(reference, volumeRoot, selectedURL)
+        } catch {
+            presentedError =
+                "已找到 Nano 卷根目录 \(volumeRoot.path)，但无法保存访问权限：\(error.localizedDescription)"
         }
     }
 

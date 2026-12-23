@@ -214,6 +214,32 @@ public struct FolderResolution: Hashable {
     }
 }
 
+public enum MountedVolumeResolver {
+    public static func root(
+        containing selectedURL: URL,
+        mountedVolumeURLs: [URL]
+    ) -> URL? {
+        let selected = selectedURL.standardizedFileURL
+        return mountedVolumeURLs
+            .map(\.standardizedFileURL)
+            .filter { volumeURL in
+                contains(selected, in: volumeURL)
+            }
+            .max { first, second in
+                first.path.count < second.path.count
+            }
+    }
+
+    private static func contains(_ itemURL: URL, in volumeURL: URL) -> Bool {
+        let itemPath = itemURL.path
+        let volumePath = volumeURL.path
+        if volumePath == "/" {
+            return itemPath.hasPrefix("/")
+        }
+        return itemPath == volumePath || itemPath.hasPrefix(volumePath + "/")
+    }
+}
+
 public struct SourceMatcher: Codable, Hashable {
     public var volumeName: String
     public var volumeUUID: String
