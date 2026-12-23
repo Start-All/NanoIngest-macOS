@@ -31,6 +31,17 @@ public actor TransferEngine {
         self.database = database
     }
 
+    public func matchingProfileIDs(
+        for volume: VolumeDescriptor,
+        configuration: AppConfiguration
+    ) -> Set<UUID> {
+        Set(
+            configuration.profiles
+                .filter { matchesIdentity(profile: $0, volume: volume) }
+                .map(\.id)
+        )
+    }
+
     public func processVolume(
         _ volume: VolumeDescriptor,
         configuration: AppConfiguration,
@@ -41,10 +52,10 @@ public actor TransferEngine {
         var events: [TransferEvent] = []
         let startNotifier = TransferStartNotifier(handler: onTransferStarted)
 
-        for profile in configuration.profiles where matchesIdentity(
-            profile: profile,
-            volume: volume
-        ) {
+        let matchingProfiles = configuration.profiles.filter {
+            matchesIdentity(profile: $0, volume: volume)
+        }
+        for profile in matchingProfiles {
             let profileEvents = await processProfile(
                 profile,
                 volume: volume,

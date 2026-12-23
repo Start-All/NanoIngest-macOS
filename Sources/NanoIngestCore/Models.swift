@@ -88,6 +88,7 @@ public struct TelegramSettings: Codable, Hashable {
     public var notifyOnStaged: Bool
     public var notifyOnFailure: Bool
     public var notifyOnStagingFlush: Bool
+    public var notifyOnSafeEject: Bool
 
     public init(
         enabled: Bool = false,
@@ -98,7 +99,8 @@ public struct TelegramSettings: Codable, Hashable {
         notifyOnSuccess: Bool = true,
         notifyOnStaged: Bool = true,
         notifyOnFailure: Bool = true,
-        notifyOnStagingFlush: Bool = true
+        notifyOnStagingFlush: Bool = true,
+        notifyOnSafeEject: Bool = true
     ) {
         self.enabled = enabled
         self.botToken = botToken
@@ -109,6 +111,7 @@ public struct TelegramSettings: Codable, Hashable {
         self.notifyOnStaged = notifyOnStaged
         self.notifyOnFailure = notifyOnFailure
         self.notifyOnStagingFlush = notifyOnStagingFlush
+        self.notifyOnSafeEject = notifyOnSafeEject
     }
 
     private enum CodingKeys: String, CodingKey {
@@ -121,6 +124,7 @@ public struct TelegramSettings: Codable, Hashable {
         case notifyOnStaged
         case notifyOnFailure
         case notifyOnStagingFlush
+        case notifyOnSafeEject
     }
 
     public init(from decoder: Decoder) throws {
@@ -160,6 +164,10 @@ public struct TelegramSettings: Codable, Hashable {
         notifyOnStagingFlush = try container.decodeIfPresent(
             Bool.self,
             forKey: .notifyOnStagingFlush
+        ) ?? true
+        notifyOnSafeEject = try container.decodeIfPresent(
+            Bool.self,
+            forKey: .notifyOnSafeEject
         ) ?? true
     }
 }
@@ -278,6 +286,7 @@ public struct IngestProfile: Codable, Identifiable, Hashable {
     public var verification: VerificationMode
     public var conflictPolicy: ConflictPolicy
     public var autoEject: Bool
+    public var autoEjectWhenNoMedia: Bool
     public var deleteSourceAfterVerifiedImport: Bool
 
     public init(
@@ -294,6 +303,7 @@ public struct IngestProfile: Codable, Identifiable, Hashable {
         verification: VerificationMode = .sha256,
         conflictPolicy: ConflictPolicy = .rename,
         autoEject: Bool = false,
+        autoEjectWhenNoMedia: Bool = false,
         deleteSourceAfterVerifiedImport: Bool = false
     ) {
         self.id = id
@@ -309,7 +319,87 @@ public struct IngestProfile: Codable, Identifiable, Hashable {
         self.verification = verification
         self.conflictPolicy = conflictPolicy
         self.autoEject = autoEject
+        self.autoEjectWhenNoMedia = autoEjectWhenNoMedia
         self.deleteSourceAfterVerifiedImport = deleteSourceAfterVerifiedImport
+    }
+
+    private enum CodingKeys: String, CodingKey {
+        case id
+        case name
+        case enabled
+        case source
+        case destination
+        case folderTemplate
+        case filenameTemplate
+        case timeZoneIdentifier
+        case dateStrategy
+        case transferMode
+        case verification
+        case conflictPolicy
+        case autoEject
+        case autoEjectWhenNoMedia
+        case deleteSourceAfterVerifiedImport
+    }
+
+    public init(from decoder: Decoder) throws {
+        let container = try decoder.container(keyedBy: CodingKeys.self)
+        id = try container.decodeIfPresent(UUID.self, forKey: .id) ?? UUID()
+        name = try container.decodeIfPresent(
+            String.self,
+            forKey: .name
+        ) ?? "Osmo Nano"
+        enabled = try container.decodeIfPresent(
+            Bool.self,
+            forKey: .enabled
+        ) ?? true
+        source = try container.decodeIfPresent(
+            SourceMatcher.self,
+            forKey: .source
+        ) ?? SourceMatcher()
+        destination = try container.decodeIfPresent(
+            FolderReference.self,
+            forKey: .destination
+        ) ?? FolderReference()
+        folderTemplate = try container.decodeIfPresent(
+            String.self,
+            forKey: .folderTemplate
+        ) ?? "{yyyy}/{yyyy-MM-dd}"
+        filenameTemplate = try container.decodeIfPresent(
+            String.self,
+            forKey: .filenameTemplate
+        ) ?? "{originalName}"
+        timeZoneIdentifier = try container.decodeIfPresent(
+            String.self,
+            forKey: .timeZoneIdentifier
+        ) ?? TimeZone.current.identifier
+        dateStrategy = try container.decodeIfPresent(
+            FileDateStrategy.self,
+            forKey: .dateStrategy
+        ) ?? .mediaThenCreated
+        transferMode = try container.decodeIfPresent(
+            TransferMode.self,
+            forKey: .transferMode
+        ) ?? .directWithStaging
+        verification = try container.decodeIfPresent(
+            VerificationMode.self,
+            forKey: .verification
+        ) ?? .sha256
+        conflictPolicy = try container.decodeIfPresent(
+            ConflictPolicy.self,
+            forKey: .conflictPolicy
+        ) ?? .rename
+        autoEject = try container.decodeIfPresent(
+            Bool.self,
+            forKey: .autoEject
+        ) ?? false
+        autoEjectWhenNoMedia = try container.decodeIfPresent(
+            Bool.self,
+            forKey: .autoEjectWhenNoMedia
+        ) ?? false
+        deleteSourceAfterVerifiedImport = try container.decodeIfPresent(
+            Bool.self,
+            forKey: .deleteSourceAfterVerifiedImport
+        ) ?? false
     }
 }
 
@@ -327,7 +417,7 @@ public struct AppConfiguration: Codable, Hashable {
     public var telegram: TelegramSettings
 
     public init(
-        schemaVersion: Int = 3,
+        schemaVersion: Int = 4,
         interfaceMode: InterfaceMode = .simple,
         profiles: [IngestProfile] = [IngestProfile()],
         stagingFolder: FolderReference = FolderReference(
@@ -418,7 +508,7 @@ public struct AppConfiguration: Codable, Hashable {
             TelegramSettings.self,
             forKey: .telegram
         ) ?? TelegramSettings()
-        schemaVersion = max(schemaVersion, 3)
+        schemaVersion = max(schemaVersion, 4)
     }
 }
 

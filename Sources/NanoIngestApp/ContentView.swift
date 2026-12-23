@@ -461,6 +461,10 @@ private struct SimpleSetupView: View {
                     "完成后安全弹出 Nano",
                     isOn: profileBinding(\.autoEject)
                 )
+                Toggle(
+                    "没有需要传输的媒体时，10 秒后安全弹出 Nano",
+                    isOn: profileBinding(\.autoEjectWhenNoMedia)
+                )
             }
 
             Section("3. NAS 离线时") {
@@ -987,6 +991,10 @@ private struct ProfileEditor: View {
                     }
                 }
                 Toggle("完成后安全弹出设备", isOn: binding(\.autoEject))
+                Toggle(
+                    "没有需要传输的媒体时，10 秒后安全弹出设备",
+                    isOn: binding(\.autoEjectWhenNoMedia)
+                )
                 Toggle(
                     "确认写入 NAS 后删除设备源文件",
                     isOn: binding(\.deleteSourceAfterVerifiedImport)
@@ -1700,6 +1708,10 @@ private struct TelegramSettingsSection: View {
                 Toggle(
                     "待传区开始或完成补传时通知",
                     isOn: $model.configuration.telegram.notifyOnStagingFlush
+                )
+                Toggle(
+                    "设备安全弹出时通知",
+                    isOn: $model.configuration.telegram.notifyOnSafeEject
                 )
             }
 

@@ -13,6 +13,9 @@ final class AppModel: ObservableObject {
         didSet {
             guard hasFinishedInitialization else { return }
             scheduleConfigurationSave()
+            if oldValue.profiles != configuration.profiles {
+                cancelAllPendingNoMediaEjects()
+            }
             if Self.permissionSettingsChanged(
                 from: oldValue,
                 to: configuration
@@ -59,6 +62,9 @@ final class AppModel: ObservableObject {
     private var pendingPermissionRefresh: DispatchWorkItem?
     private var lastSMBConnectAttempt = Date.distantPast
     private var telegramNotifiedMountPaths = Set<String>()
+    private var pendingNoMediaEjects: [
+        String: (token: UUID, task: Task<Void, Never>)
+    ] = [:]
 
     private lazy var volumeMonitor = VolumeMonitor(
         mountHandler: { [weak self] descriptor in
@@ -538,6 +544,7 @@ final class AppModel: ObservableObject {
 
     private func handleMount(_ descriptor: VolumeDescriptor) {
         guard hasRequiredFullDiskAccess, monitoringStarted else { return }
+        cancelPendingNoMediaEject(for: descriptor.mountURL)
 
         if let index = mountedVolumes.firstIndex(where: {
             $0.mountURL.standardizedFileURL == descriptor.mountURL.standardizedFileURL
@@ -582,6 +589,11 @@ final class AppModel: ObservableObject {
         detailText = "确认是否存在需要传输的新素材"
         let snapshot = configuration
         Task {
+            let exactMatchingProfileIDs = await transferEngine
+                .matchingProfileIDs(
+                    for: descriptor,
+                    configuration: snapshot
+                )
             let events = await transferEngine.processVolume(
                 descriptor,
                 configuration: snapshot,
@@ -607,6 +619,9 @@ final class AppModel: ObservableObject {
                 }
             )
             await MainActor.run {
+                let exactMatchingProfiles = snapshot.profiles.filter {
+                    exactMatchingProfileIDs.contains($0.id)
+                }
                 self.finishJob(
                     events: events + flushed,
                     ingestEvents: events,
@@ -614,7 +629,12 @@ final class AppModel: ObservableObject {
                 )
                 self.autoEjectIfAppropriate(
                     descriptor: descriptor,
-                    matchingProfiles: matchingProfiles,
+                    matchingProfiles: exactMatchingProfiles,
+                    events: events
+                )
+                self.scheduleNoMediaEjectIfAppropriate(
+                    descriptor: descriptor,
+                    matchingProfiles: exactMatchingProfiles,
                     events: events
                 )
             }
@@ -701,6 +721,7 @@ final class AppModel: ObservableObject {
 
     private func handleUnmount(_ url: URL) {
         let standardized = url.standardizedFileURL
+        cancelPendingNoMediaEject(for: standardized)
         mountedVolumes.removeAll {
             $0.mountURL.standardizedFileURL == standardized
         }
@@ -728,6 +749,79 @@ final class AppModel: ObservableObject {
             return
         }
 
+        ejectDevice(
+            descriptor,
+            telegramReason: "传输已完成"
+        )
+    }
+
+    private func scheduleNoMediaEjectIfAppropriate(
+        descriptor: VolumeDescriptor,
+        matchingProfiles: [IngestProfile],
+        events: [TransferEvent]
+    ) {
+        guard events.isEmpty,
+              !matchingProfiles.isEmpty,
+              matchingProfiles.allSatisfy(\.autoEjectWhenNoMedia) else {
+            return
+        }
+
+        let standardized = descriptor.mountURL.standardizedFileURL
+        let mountPath = standardized.path
+        let profileIDs = Set(matchingProfiles.map(\.id))
+        cancelPendingNoMediaEject(for: standardized)
+
+        statusText = "没有需要传输的媒体"
+        detailText = "将在 10 秒后安全弹出 \(descriptor.volumeName)"
+
+        let token = UUID()
+        let task = Task { @MainActor [weak self] in
+            do {
+                try await Task<Never, Never>.sleep(
+                    nanoseconds: 10_000_000_000
+                )
+            } catch {
+                return
+            }
+            guard let self,
+                  self.pendingNoMediaEjects[mountPath]?.token == token else {
+                return
+            }
+
+            let currentConfiguration = self.configuration
+            let currentMatchingProfileIDs = await self.transferEngine
+                .matchingProfileIDs(
+                    for: descriptor,
+                    configuration: currentConfiguration
+                )
+            guard self.pendingNoMediaEjects[mountPath]?.token == token,
+                  self.configuration == currentConfiguration else {
+                return
+            }
+            self.pendingNoMediaEjects.removeValue(forKey: mountPath)
+            let isStillMounted = self.mountedVolumes.contains {
+                $0.mountURL.standardizedFileURL == standardized
+            }
+            let currentProfiles = currentConfiguration.profiles.filter {
+                currentMatchingProfileIDs.contains($0.id)
+            }
+            guard isStillMounted,
+                  currentMatchingProfileIDs == profileIDs,
+                  currentProfiles.allSatisfy(\.autoEjectWhenNoMedia) else {
+                return
+            }
+            self.ejectDevice(
+                descriptor,
+                telegramReason: "没有需要传输的媒体"
+            )
+        }
+        pendingNoMediaEjects[mountPath] = (token, task)
+    }
+
+    private func ejectDevice(
+        _ descriptor: VolumeDescriptor,
+        telegramReason: String
+    ) {
         volumeMonitor.eject(descriptor.mountURL) { [weak self] error in
             Task { @MainActor [weak self] in
                 if let error {
@@ -735,9 +829,23 @@ final class AppModel: ObservableObject {
                 } else {
                     self?.statusText = "设备已安全弹出"
                     self?.detailText = descriptor.volumeName
+                    self?.sendTelegramSafeEjectNotification(
+                        descriptor: descriptor,
+                        reason: telegramReason
+                    )
                 }
             }
         }
+    }
+
+    private func cancelPendingNoMediaEject(for url: URL) {
+        let mountPath = url.standardizedFileURL.path
+        pendingNoMediaEjects.removeValue(forKey: mountPath)?.task.cancel()
+    }
+
+    private func cancelAllPendingNoMediaEjects() {
+        pendingNoMediaEjects.values.forEach { $0.task.cancel() }
+        pendingNoMediaEjects.removeAll()
     }
 
     private func profileLikelyMatches(
@@ -959,6 +1067,7 @@ final class AppModel: ObservableObject {
     }
 
     private func stopMonitoring() {
+        cancelAllPendingNoMediaEjects()
         guard monitoringStarted else {
             bonjourMonitor.stop()
             return
@@ -1198,6 +1307,25 @@ final class AppModel: ObservableObject {
         sendTelegram(
             text: lines.joined(separator: "\n"),
             successStatus: "设备连接通知发送成功"
+        )
+    }
+
+    private func sendTelegramSafeEjectNotification(
+        descriptor: VolumeDescriptor,
+        reason: String
+    ) {
+        let settings = configuration.telegram
+        guard settings.enabled, settings.notifyOnSafeEject else { return }
+
+        let lines = [
+            "⏏️ NanoIngest 设备已安全弹出",
+            "设备：\(descriptor.volumeName)",
+            "原因：\(reason)",
+            "时间：\(telegramTimestamp())"
+        ]
+        sendTelegram(
+            text: lines.joined(separator: "\n"),
+            successStatus: "设备安全弹出通知发送成功"
         )
     }
 

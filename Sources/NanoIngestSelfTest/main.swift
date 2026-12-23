@@ -68,6 +68,9 @@ struct NanoIngestSelfTest {
             ) as! [String: Any]
             object.removeValue(forKey: "interfaceMode")
             object.removeValue(forKey: "telegram")
+            var profiles = object["profiles"] as! [[String: Any]]
+            profiles[0].removeValue(forKey: "autoEjectWhenNoMedia")
+            object["profiles"] = profiles
             object["schemaVersion"] = 1
             let legacyData = try JSONSerialization.data(withJSONObject: object)
             let migrated = try JSONDecoder().decode(
@@ -85,6 +88,10 @@ struct NanoIngestSelfTest {
             try check(
                 migrated.profiles.first?.name == original.profiles.first?.name,
                 "旧导入规则没有保留"
+            )
+            try check(
+                migrated.profiles.first?.autoEjectWhenNoMedia == false,
+                "旧导入规则意外启用了无媒体自动弹出"
             )
         }
 
@@ -106,7 +113,11 @@ struct NanoIngestSelfTest {
             var telegram = object["telegram"] as! [String: Any]
             telegram.removeValue(forKey: "botToken")
             telegram.removeValue(forKey: "notifyOnStart")
+            telegram.removeValue(forKey: "notifyOnSafeEject")
             object["telegram"] = telegram
+            var profiles = object["profiles"] as! [[String: Any]]
+            profiles[0].removeValue(forKey: "autoEjectWhenNoMedia")
+            object["profiles"] = profiles
             object["schemaVersion"] = 2
 
             let legacyData = try JSONSerialization.data(withJSONObject: object)
@@ -114,11 +125,15 @@ struct NanoIngestSelfTest {
                 AppConfiguration.self,
                 from: legacyData
             )
-            try check(migrated.schemaVersion == 3, "配置版本没有升级")
+            try check(migrated.schemaVersion == 4, "配置版本没有升级")
             try check(migrated.telegram.botToken.isEmpty, "旧配置产生了意外 Token")
             try check(
                 migrated.telegram.notifyOnStart,
                 "旧配置迁移后没有默认启用开始通知"
+            )
+            try check(
+                migrated.telegram.notifyOnSafeEject,
+                "旧配置迁移后没有默认启用安全弹出通知"
             )
             try check(
                 migrated.telegram.chatID == "123456"
@@ -444,6 +459,14 @@ struct NanoIngestSelfTest {
                 isRemovable: true
             )
             let starts = LockedArray<TransferStartContext>()
+            let matchingProfileIDs = await engine.matchingProfileIDs(
+                for: descriptor,
+                configuration: configuration
+            )
+            try check(
+                matchingProfileIDs == [profile.id],
+                "有效规则没有进入精确匹配结果"
+            )
 
             let events = await engine.processVolume(
                 descriptor,
@@ -453,6 +476,18 @@ struct NanoIngestSelfTest {
             )
             try check(events.isEmpty, "没有候选素材时产生了传输事件")
             try check(starts.count == 0, "没有候选素材时触发了开始事件")
+
+            var usbOnlyProfile = profile
+            usbOnlyProfile.id = UUID()
+            usbOnlyProfile.source.requireUSB = true
+            let mismatchedIDs = await engine.matchingProfileIDs(
+                for: descriptor,
+                configuration: AppConfiguration(profiles: [usbOnlyProfile])
+            )
+            try check(
+                mismatchedIDs.isEmpty,
+                "未满足完整设备条件的规则进入了精确匹配结果"
+            )
         }
 
         await runner.runAsync("来源目录异常会明确失败") {

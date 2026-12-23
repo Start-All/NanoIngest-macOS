@@ -5,10 +5,21 @@ PROJECT_ROOT="$(cd "$(dirname "$0")/.." && pwd)"
 PROJECT_BUILD="${NANOINGEST_BUILD_DIR:-$PROJECT_ROOT/.build-release}"
 PROJECT_CACHE="${NANOINGEST_MODULE_CACHE_DIR:-$PROJECT_ROOT/.module-cache-release}"
 PROJECT_DIST="$PROJECT_ROOT/dist"
-PROJECT_APP="$PROJECT_DIST/NanoIngest.app"
 PROJECT_ICON_BASE="$PROJECT_BUILD/NanoIngest-1024.png"
 PROJECT_ICONSET="$PROJECT_BUILD/NanoIngest.iconset"
 PROJECT_SIGNING_IDENTITY="${NANOINGEST_SIGNING_IDENTITY:--}"
+PROJECT_VERSION="$(/usr/libexec/PlistBuddy \
+    -c "Print :CFBundleShortVersionString" \
+    "$PROJECT_ROOT/Packaging/Info.plist")"
+PROJECT_ARCHIVE="$PROJECT_DIST/NanoIngest-$PROJECT_VERSION.zip"
+PROJECT_PACKAGE_ROOT="$(mktemp -d "${TMPDIR%/}/NanoIngest-package.XXXXXX")"
+PROJECT_VERIFY_ROOT="$(mktemp -d "${TMPDIR%/}/NanoIngest-verify.XXXXXX")"
+PROJECT_APP="$PROJECT_PACKAGE_ROOT/NanoIngest.app"
+
+cleanup() {
+    rm -rf "$PROJECT_PACKAGE_ROOT" "$PROJECT_VERIFY_ROOT"
+}
+trap cleanup EXIT
 
 if [[ -d /Library/Developer/CommandLineTools/SDKs/MacOSX15.4.sdk ]]; then
     export SDKROOT=/Library/Developer/CommandLineTools/SDKs/MacOSX15.4.sdk
@@ -32,9 +43,6 @@ PROJECT_BIN_PATH="$(xcrun swift build \
     --configuration release \
     --show-bin-path)"
 
-if [[ -d "$PROJECT_APP" ]]; then
-    rm -rf "$PROJECT_APP"
-fi
 mkdir -p "$PROJECT_APP/Contents/MacOS" "$PROJECT_APP/Contents/Resources"
 cp "$PROJECT_BIN_PATH/NanoIngest" "$PROJECT_APP/Contents/MacOS/NanoIngest"
 cp "$PROJECT_ROOT/Packaging/Info.plist" "$PROJECT_APP/Contents/Info.plist"
@@ -88,16 +96,23 @@ fi
 plutil -lint "$PROJECT_APP/Contents/Info.plist"
 codesign --verify --deep --strict "$PROJECT_APP"
 
-rm -f "$PROJECT_DIST/NanoIngest-1.3.5.zip"
+rm -f "$PROJECT_ARCHIVE"
 ditto \
     -c \
     -k \
     --norsrc \
     --keepParent \
     "$PROJECT_APP" \
-    "$PROJECT_DIST/NanoIngest-1.3.5.zip"
+    "$PROJECT_ARCHIVE"
 
 xattr -cr "$PROJECT_APP"
 codesign --verify --deep --strict "$PROJECT_APP"
 
-echo "$PROJECT_APP"
+ditto -x -k "$PROJECT_ARCHIVE" "$PROJECT_VERIFY_ROOT"
+codesign \
+    --verify \
+    --deep \
+    --strict \
+    "$PROJECT_VERIFY_ROOT/NanoIngest.app"
+
+echo "$PROJECT_ARCHIVE"
