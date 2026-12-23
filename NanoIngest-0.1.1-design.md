@@ -1,5 +1,7 @@
 # NanoIngest 0.1.1 正式版设计与实现说明
 
+[English design notes](docs/design.en.md) · [返回首页](README.md)
+
 日期：2026-07-25<br>
 目标版本：NanoIngest 0.1.1<br>
 内部构建号：11

@@ -1,0 +1,59 @@
+# NanoIngest changelog
+
+[中文开发历程](../CHANGELOG.md) · [English guide](english.md) · [Contributing](contributing.en.md)
+
+[0.1.1 · Build 11](https://github.com/Start-All/NanoIngest-macOS/releases/tag/0.1.1) is the latest stable release. The 1.x tags describe earlier experiments. The release version changed to 0.1.1 while the internal build number continued.
+
+## 0.1.2 preview · Build 12
+
+[Preview release](https://github.com/Start-All/NanoIngest-macOS/releases/tag/0.1.2-preview.1) · [Compare Builds 11 and 12](https://github.com/Start-All/NanoIngest-macOS/compare/0.1.1...0.1.2-preview.1)
+
+- English and Simplified Chinese menus, import rules, ledger, errors, notifications and macOS permission prompts. The export dialog warns about tokens, chat IDs, paths and folder bookmarks.
+- Bilingual documentation, a [simulated walkthrough](demo.md#english) and a [security policy](../SECURITY.md). The source and new app bundle include the MIT license.
+- CI checks macOS builds, self-tests, translations, package contents and ZIP metadata. Settings and ledger formats stay the same.
+
+## Development on July 25, 2026
+
+The rows follow implementation order. The test count records successful cases when each sanitized snapshot was checked during reconstruction.
+
+| Version · Build | Change | Tests | Code |
+| --- | --- | ---: | --- |
+| [1.0.0 · 1](https://github.com/Start-All/NanoIngest-macOS/releases/tag/archive-1.0.0-build.1) | Imported clips on mount, organized them by date and added SHA-256 checks, duplicate detection and offline recovery. | 5 | [Source](https://github.com/Start-All/NanoIngest-macOS/tree/archive-1.0.0-build.1) |
+| [1.1.0 · 2](https://github.com/Start-All/NanoIngest-macOS/releases/tag/archive-1.1.0-build.2) | Introduced Simple mode, configuration migration and Telegram. This snapshot kept the bot token in Keychain. | 6 | [Source](https://github.com/Start-All/NanoIngest-macOS/tree/archive-1.1.0-build.2) |
+| [1.2.0 · 3](https://github.com/Start-All/NanoIngest-macOS/releases/tag/archive-1.2.0-build.3) | Added connection notices and moved the token to configuration. Exports started including it. | 7 | [Source](https://github.com/Start-All/NanoIngest-macOS/tree/archive-1.2.0-build.3) |
+| [1.3.0 · 4](https://github.com/Start-All/NanoIngest-macOS/releases/tag/archive-1.3.0-build.4) | Added Full Disk Access guidance and read/write tests. Paused monitoring while permissions were missing. | 9 | [Source](https://github.com/Start-All/NanoIngest-macOS/tree/archive-1.3.0-build.4) |
+| [1.3.1 · 5](https://github.com/Start-All/NanoIngest-macOS/releases/tag/archive-1.3.1-build.5) | Tried deriving the camera volume root from a selected subfolder. **Reverted.** | 10 | [Source](https://github.com/Start-All/NanoIngest-macOS/tree/archive-1.3.1-build.5) |
+| [1.3.2 · 6](https://github.com/Start-All/NanoIngest-macOS/releases/tag/archive-1.3.2-build.6) | Changed NAS and queue folder selection to reconcile paths and bookmarks. **Reverted.** | 12 | [Source](https://github.com/Start-All/NanoIngest-macOS/tree/archive-1.3.2-build.6) |
+| [1.3.0 · 4 (mount fix)](https://github.com/Start-All/NanoIngest-macOS/releases/tag/archive-1.3.0-build.4-mount-fix) | Returned to Build 4, coalesced early mount events, cleared duplicate-event state on restart and rescanned after pairing. | 10 | [Source](https://github.com/Start-All/NanoIngest-macOS/tree/archive-1.3.0-build.4-mount-fix) |
+| [1.3.1 · 7](https://github.com/Start-All/NanoIngest-macOS/releases/tag/archive-1.3.1-build.7) | Fixed CFUUID conversion. Matched the device at its volume root and scoped reads to DCIM. | 11 | [Source](https://github.com/Start-All/NanoIngest-macOS/tree/archive-1.3.1-build.7) |
+| [1.3.1 · 8](https://github.com/Start-All/NanoIngest-macOS/releases/tag/archive-1.3.1-build.8) | Preserved Bonjour state on repeated starts. Sent a start notice only when a real transfer or staging job began. | 12 | [Source](https://github.com/Start-All/NanoIngest-macOS/tree/archive-1.3.1-build.8) |
+| [1.3.5 · 9](https://github.com/Start-All/NanoIngest-macOS/releases/tag/archive-1.3.5-build.9) | Added a ledger with same-path retries, checked SMB mount status first, grouped notifications by capture date and throttled progress updates. | 14 | [Source](https://github.com/Start-All/NanoIngest-macOS/tree/archive-1.3.5-build.9) |
+| [1.3.6 · 10](https://github.com/Start-All/NanoIngest-macOS/releases/tag/archive-1.3.6-build.10) | Added an optional ten-second eject delay for idle media and waited for confirmed ejection before notifying. | 14 | [Source](https://github.com/Start-All/NanoIngest-macOS/tree/archive-1.3.6-build.10) |
+| [0.1.1 · 11](https://github.com/Start-All/NanoIngest-macOS/releases/tag/0.1.1) | Sent Telegram messages in sequence so ejection notices follow transfer notices. The eject operation runs independently. | 14 | [Source](https://github.com/Start-All/NanoIngest-macOS/tree/0.1.1) |
+
+## Why these changes mattered
+
+### Pairing and the return to Build 4
+
+The first design treated the camera volume root and the authorized media folder as a single location. The folder picker changes in Builds 5 and 6 were rolled back. The replacement waited for mount metadata to settle and handled the system UUID type explicitly. By Build 7, selecting DCIM was sufficient to authorize reading while the volume root identified the device for ejection.
+
+[Compare the two Build 4 snapshots](https://github.com/Start-All/NanoIngest-macOS/compare/archive-1.3.0-build.4..archive-1.3.0-build.4-mount-fix) · [Build 7 volume parser](https://github.com/Start-All/NanoIngest-macOS/blob/archive-1.3.1-build.7/Sources/NanoIngestCore/VolumeDescriptionParser.swift)
+
+### Replacing a clip at its original destination
+
+Build 9 made the ledger editable. You can flag a file or directory for a retry. The [ledger](../Sources/NanoIngestCore/ImportDatabase.swift) stores the final relative path, including any collision suffix. The [transfer engine](../Sources/NanoIngestCore/TransferEngine.swift) reuses that path even when the replacement first waits in the local queue.
+
+### Notification order
+
+In Build 10, independent network requests could finish in reverse order. [Build 11](https://github.com/Start-All/NanoIngest-macOS/compare/archive-1.3.6-build.10..0.1.1) waits for the preceding message to succeed or fail before sending the next. Ejection still follows the system callback without waiting for Telegram.
+
+## Reconstruction and privacy
+
+- **July 25, 2026.** The original development sequence ended with the 0.1.1 package. Build 4 has two distinct snapshots. Version 1.3.1 spans Builds 5, 7 and 8. Version-only work in progress is omitted.
+- **August 20, 2026.** First release of 0.1.1 (Build 11).
+- **December 24, 2026.** Eleven development snapshots were reconstructed from local edits and the 0.1.1 sources. Changes were traced backwards and checked forwards. Two initial additions had only partial records. Their missing portions were inferred from later complete sources and checked against the surviving fragments. The early packages were unavailable for byte-for-byte comparison.
+- **December 24, 2026.** A separate Git history was created using substitute network, device and location examples. Commit timestamps reflect the reconstruction. The rebuilt 0.1.1 has a different bundle identifier and stripped build paths. macOS may prompt again for access.
+
+## Verification scope
+
+The historical test counts come from temporary files and simulated inputs on Apple Silicon with Xcode 27.3 and Swift 6.4.4. Cases repeat across builds. No physical camera, live SMB share or Telegram account was used for those tests. The rebuilt 0.1.1 passed archive integrity and local signature checks after extraction. See [release checks](contributing.en.md#release-checks).

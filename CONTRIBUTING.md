@@ -1,6 +1,6 @@
 # 开发与反馈指南
 
-[报告问题](https://github.com/Start-All/NanoIngest-macOS/issues/new/choose) · [English guide](docs/english.md) · [开发历程](CHANGELOG.md)
+[报告问题](https://github.com/Start-All/NanoIngest-macOS/issues/new/choose) · [Contributing in English](docs/contributing.en.md) · [私密安全报告](SECURITY.md) · [开发历程](CHANGELOG.md)
 
 欢迎用中文或英文反馈。维护者 [@Start-All](https://github.com/Start-All) 负责本仓库的版本发布。请注明应用版本和构建号，尤其是 1.3.0 和 1.3.1 有多个不同快照。
 
@@ -30,10 +30,18 @@
 export DEVELOPER_DIR=/Applications/Xcode.app/Contents/Developer
 xcrun swift --version
 xcrun swift run NanoIngestSelfTest
+catalog="$(mktemp -d)"
+xcrun swift build --product NanoIngest \
+  -Xswiftc -emit-localized-strings \
+  -Xswiftc -emit-localized-strings-path -Xswiftc "$catalog"
+xcrun swift scripts/check-localizations.swift "$catalog"
 zsh scripts/build-app.sh
+python3 scripts/check-package.py dist/NanoIngest-0.1.2.zip
 ```
 
-0.1.1 基线有 14 项自测。测试进程失败时会返回非零退出码。打包脚本读取 [Info.plist](Packaging/Info.plist) 中的版本，生成图标，构建应用并在解压后再次验签。签名前脚本会移除调试符号并拦截常见的本地构建路径。默认采用临时签名。已安装 Developer ID Application 证书时，可通过环境变量 `NANOINGEST_SIGNING_IDENTITY` 指定签名身份。是否完成公证需要单独核实。
+当前基线有 14 项自测。测试进程失败时会返回非零退出码。打包脚本读取 [Info.plist](Packaging/Info.plist) 中的版本，生成图标，构建应用并在解压后再次验签。签名前脚本会移除调试符号并拦截常见的本地构建路径。默认采用临时签名。已安装 Developer ID Application 证书时，可通过环境变量 `NANOINGEST_SIGNING_IDENTITY` 指定签名身份。是否完成公证需要单独核实。
+
+[GitHub Actions](.github/workflows/ci.yml) 会对主分支提交和面向主分支的拉取请求运行以上检查。新增界面文字请用 `String(localized:)`，同步更新 [英文](Packaging/en.lproj) 和 [简体中文](Packaging/zh-Hans.lproj) 资源。保留格式参数。查看[模拟演示生成方法](docs/demo.md)可以检查文字排版。编译器导出的 `.stringsdata` 可能带有本地源码路径，请勿上传。
 
 ### 实机复核清单
 
@@ -51,3 +59,4 @@ zsh scripts/build-app.sh
 2. 运行自测和受影响的实机场景。归档前检查源码、文档和附件中是否含有私人配置、凭据或设备信息。
 3. 对最终要上传的 ZIP 运行 `shasum -a 256`。在发布说明中注明适用系统、架构、签名与公证状态，区分实测结果和待验证项。
 4. 发布后核对标签指向、附件摘要和 Latest 标记。历史还原版本使用独立标签和 Pre-release 标记，保留原始正式版的附件。
+5. 早期 1.x 快照的压缩命令会保留本机用户和组编号。请勿直接分发这些历史脚本生成的 ZIP。

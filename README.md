@@ -1,10 +1,30 @@
 # NanoIngest
 
-**把 DJI Osmo Nano 视频按拍摄日期导入 NAS 的 macOS 菜单栏应用。** 相机挂载后自动开始。NAS 离线时，默认先把素材存入 Mac，等网络卷重新挂载后再补传。
+[English](docs/english.md) · [下载正式版](https://github.com/Start-All/NanoIngest-macOS/releases/latest) · [双语预发布版](https://github.com/Start-All/NanoIngest-macOS/releases/tag/0.1.2-preview.1) · [开发历程](CHANGELOG.md) · [反馈问题](https://github.com/Start-All/NanoIngest-macOS/issues/new/choose) · [安全报告](SECURITY.md) · [MIT](LICENSE)
 
-NanoIngest is a native macOS menu bar app for DJI Osmo Nano. It sorts clips by capture date, verifies copies with SHA-256 by default, and keeps a local queue while the NAS is offline.
+[![macOS 构建与测试](https://github.com/Start-All/NanoIngest-macOS/actions/workflows/ci.yml/badge.svg?branch=main)](https://github.com/Start-All/NanoIngest-macOS/actions/workflows/ci.yml)
 
-[下载 0.1.1 · Build 11](https://github.com/Start-All/NanoIngest-macOS/releases/tag/0.1.1) · [English guide](docs/english.md) · [版本与开发历程](CHANGELOG.md) · [设计说明](NanoIngest-0.1.1-design.md) · [反馈问题](https://github.com/Start-All/NanoIngest-macOS/issues/new/choose)
+**把 DJI Osmo Nano 接到 Mac，按拍摄日期把视频导入 NAS。** NanoIngest 常驻菜单栏，配对后会在相机挂载时检查新素材。默认保留原件，用 SHA-256 校验副本，已处理的文件由导入账本去重。
+
+**[Read in English →](docs/english.md)** NanoIngest imports DJI Osmo Nano clips on macOS. If the NAS is offline, it keeps a local copy and resumes when the share mounts again. The bilingual preview includes English and Simplified Chinese.
+
+## NAS 离线时会发生什么
+
+下面的示例有三段视频。第一段已导入，另外两段先留在 Mac。NAS 挂载后应用依次补传，待传数从 2 变为 0。
+
+![模拟演示：两段视频在本地排队，NAS 挂载后依次补传，三段素材最终全部导入](docs/media/offline-zh-Hans.gif)
+
+*画面由双语版的 SwiftUI 界面和虚构数据生成。未连接实体相机或 NAS，进度不代表传输速度。* [静态状态图](docs/media/overview-zh-Hans.png) · [查看快速设置](docs/media/setup-zh-Hans.png) · [生成演示的方法](docs/demo.md)
+
+## 选择版本
+
+| 版本 | 界面 | 适用场景 |
+| --- | --- | --- |
+| [0.1.1 · Build 11](https://github.com/Start-All/NanoIngest-macOS/releases/tag/0.1.1) | 简体中文 | 当前正式版 |
+| [0.1.2 预览 · Build 12](https://github.com/Start-All/NanoIngest-macOS/releases/tag/0.1.2-preview.1) | 简体中文、英文 | 体验双语界面和导出隐私提示 |
+| [1.x 历史快照](CHANGELOG.md) | 简体中文 | 早期开发记录，仅供查阅源码 |
+
+双语版跟随 macOS 首选语言。可在“系统设置 → 通用 → 语言与地区 → 应用程序”中单独指定 NanoIngest 的语言，退出后重新打开。
 
 ## 第一次导入
 
@@ -12,17 +32,24 @@ NanoIngest is a native macOS menu bar app for DJI Osmo Nano. It sorts clips by c
 
 > **使用过早期安装包？** 本仓库的 0.1.1 使用独立的应用标识 `io.github.start-all.NanoIngest`，macOS 可能要求重新授权。两个版本使用相同的本地配置和账本目录。请先退出旧版，确认待传文件已处理，避免同时运行两个版本。
 
-1. 从 [0.1.1 发布页](https://github.com/Start-All/NanoIngest-macOS/releases/tag/0.1.1) 下载 `NanoIngest-0.1.1.zip`，核对 SHA-256，解压并将应用移到“应用程序”。标为 Pre-release 的 1.x 版本是早期源码归档。
+1. 从对应发布页下载应用 ZIP，在下载目录运行 `shasum -a 256 NanoIngest-0.1.1.zip`（预览版替换文件名），与该版本的 SHA-256 核对。解压后将应用移到“应用程序”。
 2. 启动应用，在菜单栏选择“打开 NanoIngest”。按向导前往“系统设置 → 隐私与安全性 → 完全磁盘访问权限”，启用 NanoIngest，返回后点“重新检查”。
 3. 在 Finder 中连接 NAS。在“快速设置”中**先选 NAS 目标和本地待传文件夹**，分别测试写入。首次试用建议选择空的测试目录，并保持删除源文件关闭。
 4. 通过多功能图传模块（Multifunctional Vision Dock）连接相机，在相机上选择“文件传输 → 内置存储”。点“连接并选择 Nano 的 DCIM…”，选中 `DCIM`。默认素材目录为其下的 `DJI_001`，视频类型为 MP4 和 MOV。
 5. 配对后应用会立即检查已挂载的设备。在“导入账本”确认状态，再到 NAS 打开一段素材，检查内容和日期。
 
-例如，按规则时区在 2026 年 7 月 25 日拍摄的文件会保留原名，进入以下目录。
+<details>
+<summary>查看快速设置截图（模拟数据）</summary>
+
+![快速设置中选择相机 DCIM、NAS 目标并预览日期目录](docs/media/setup-zh-Hans.png)
+
+</details>
+
+例如，按规则时区在 2026 年 1 月 1 日拍摄的文件会保留原名，进入以下目录。
 
 ```text
 相机    DCIM/DJI_001/DJI_0001.MP4
-NAS     <目标文件夹>/2026/2026-07-25/DJI_0001.MP4
+NAS     <目标文件夹>/2026/2026-01-01/DJI_0001.MP4
 ```
 
 ## 导入账本
@@ -91,7 +118,7 @@ NAS     <目标文件夹>/2026/2026-07-25/DJI_0001.MP4
 - 配置和账本位于 `~/Library/Application Support/NanoIngest/`。默认待传目录为 `~/Movies/NanoIngestQueue`。请让 Finder 处理 SMB 认证，避免在 SMB 地址中写入密码。
 - 删除源文件默认关闭。开启后，成功直传且未跳过的文件可能被删除，即使选择了“不额外校验”。建议保留默认校验和源文件。补传成功或按规则跳过时，应用会尝试清理本地暂存副本。
 - “重置 NanoIngest”会清空配置和账本、关闭登录项，不会备份或删除媒体，也不会撤销 macOS 系统权限。重置前先处理待传文件，失去账本记录的文件不会自动补传。
-- 反馈问题时请先移除凭据、路径、卷标识和个人信息。不要上传导出的设置、账本或原始素材。
+- 反馈问题时请移除凭据、路径、卷标识和个人信息。不要上传设置、账本或原始素材。发现隐私或安全问题请按[安全报告指南](SECURITY.md)私密反馈。
 
 ## 从源码构建
 
@@ -101,8 +128,13 @@ NAS     <目标文件夹>/2026/2026-07-25/DJI_0001.MP4
 export DEVELOPER_DIR=/Applications/Xcode.app/Contents/Developer
 xcrun swift run NanoIngestSelfTest
 zsh scripts/build-app.sh
+python3 scripts/check-package.py dist/NanoIngest-0.1.2.zip
 ```
 
-0.1.1 的自测应显示 `14 passed, 0 failed`，应用压缩包输出到 `dist/NanoIngest-0.1.1.zip`。脚本会校验应用签名，并在解压后再次验签。若提示找不到 `SwiftUIMacros`，检查上面的路径是否指向完整 Xcode。
+`main` 的自测应显示 `14 passed, 0 failed`，双语应用压缩包输出到 `dist/NanoIngest-0.1.2.zip`。使用打包脚本才能在应用包中包含两种语言资源。脚本会校验应用签名，并在解压后再次验签。若提示找不到 `SwiftUIMacros`，检查上面的路径是否指向完整 Xcode。
 
-维护者为 [@Start-All](https://github.com/Start-All)。[开发与反馈指南](CONTRIBUTING.md) 包含源码入口、验证步骤和发布检查清单。
+## 参与项目
+
+维护者为 [@Start-All](https://github.com/Start-All)。[开发与反馈指南](CONTRIBUTING.md) 包含源码入口、验证步骤和发布检查清单。 [0.1.1 设计说明](NanoIngest-0.1.1-design.md) 介绍去重、断网补传与弹出机制。
+
+源代码采用 [MIT 许可证](LICENSE)。

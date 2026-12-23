@@ -1,0 +1,60 @@
+# Contributing to NanoIngest
+
+[中文指南](../CONTRIBUTING.md) · [Using the app](english.md) · [Changelog](changelog.en.md) · [Report a bug](https://github.com/Start-All/NanoIngest-macOS/issues/new/choose)
+
+English and Chinese reports are welcome. [@Start-All](https://github.com/Start-All) maintains the releases. Give both the version and build number because several early snapshots share a version. Follow the [private reporting process](../SECURITY.md) for vulnerabilities.
+
+## Reproduce a problem safely
+
+Use an empty destination, a disposable clip and a separate queue folder. Keep deletion disabled. Report your macOS version, chip, camera connection, share availability, transfer mode, verification policy and ledger state. If an original may be at risk, preserve the camera, queued copies and ledger before changing anything. Avoid reset and replacement until you have a backup.
+
+Use fictional paths. Exclude real footage, folder bookmarks, network names, device identifiers, chat IDs, tokens, setting exports and app data. An example folder such as `/Volumes/ExampleNAS/Clips` is enough.
+
+## Find the relevant code
+
+| Symptom | Start here | Check |
+| --- | --- | --- |
+| Missing or duplicate mounts | [VolumeMonitor](../Sources/NanoIngestApp/VolumeMonitor.swift), [VolumeDescriptionParser](../Sources/NanoIngestCore/VolumeDescriptionParser.swift) | Late metadata, UUID conversion, unmount and reconnect |
+| Repeated SMB prompts or stalled discovery | [BonjourMonitor](../Sources/NanoIngestApp/BonjourMonitor.swift), [AppModel](../Sources/NanoIngestApp/AppModel.swift) | Mounted shares, permission rechecks, service reappearance |
+| Incorrect date or filename | [MediaDateReader](../Sources/NanoIngestCore/MediaDateReader.swift), [TemplateRenderer](../Sources/NanoIngestCore/TemplateRenderer.swift) | Metadata, time zone boundaries, unsafe components and collisions |
+| Retry, queue or duplicate problems | [TransferEngine](../Sources/NanoIngestCore/TransferEngine.swift), [ImportDatabase](../Sources/NanoIngestCore/ImportDatabase.swift) | Repeated mounts, offline recovery, same-path replacement |
+| Notification order or missing details | [AppModel](../Sources/NanoIngestApp/AppModel.swift), [TelegramClient](../Sources/NanoIngestApp/TelegramClient.swift) | Separate device connection from transfer start. Ejection must not wait for the network. |
+
+Branch from `main`. The archive branch is for historical reference. Add a temporary-file case to [NanoIngestSelfTest](../Sources/NanoIngestSelfTest/main.swift) for changes to the data path. Explain the original behavior, the fix, your checks and any untested hardware scenarios.
+
+## Build and check locally
+
+Use full Xcode. Adjust the path if Xcode is installed elsewhere. These commands match [CI](../.github/workflows/ci.yml).
+
+```sh
+export DEVELOPER_DIR=/Applications/Xcode.app/Contents/Developer
+xcrun swift run NanoIngestSelfTest
+catalog="$(mktemp -d)"
+xcrun swift build --product NanoIngest \
+  -Xswiftc -emit-localized-strings \
+  -Xswiftc -emit-localized-strings-path -Xswiftc "$catalog"
+xcrun swift scripts/check-localizations.swift "$catalog"
+zsh scripts/build-app.sh
+python3 scripts/check-package.py dist/NanoIngest-0.1.2.zip
+```
+
+The baseline has 14 self-tests. A failing test exits with a nonzero status. The packaging script reads [Info.plist](../Packaging/Info.plist), builds the icon, copies both language folders and the license, strips local paths and checks the signature again after unpacking. By default it uses ad hoc signing. A developer with an installed signing identity can set `NANOINGEST_SIGNING_IDENTITY`. Check notarization separately.
+
+For a new message, use `String(localized:)` and add matching entries under [en.lproj](../Packaging/en.lproj) and [zh-Hans.lproj](../Packaging/zh-Hans.lproj). Preserve interpolation arguments. Render [sample screens](demo.md#english) to check text fit. Keep compiler output local because it can include source paths.
+
+## Hardware checks
+
+Record each relevant check as passed, failed or untested.
+
+- [ ] **Online.** Import one known test clip. Compare source and destination with `shasum -a 256`. Check the date folder and ledger.
+- [ ] **Reconnect.** Eject and reconnect. Confirm no duplicate copy appears.
+- [ ] **Offline.** Disconnect the test share and import a new clip. Verify its queued status. Remount the share, then check the destination and local cleanup.
+- [ ] **Replacement.** Request a retry on a disposable copy. Check the actual relative path and the retry flag.
+- [ ] **Ejection and notifications.** Test the ten-second countdown and cancellation. Check notification order only with a dedicated test chat.
+
+## Release checks
+
+1. Verify the release tag, build number and commit. Document user-visible changes, limitations and migration steps.
+2. Run the tests and relevant hardware checks. Review source, logs, screenshots and the final package for private data.
+3. Compute the SHA-256 of the exact ZIP. State the operating system, architecture, signing method and notarization status.
+4. Check the uploaded digest and the Latest marker. Historical reconstructions stay on their own tags as pre-releases. Older build scripts can include local user and group IDs in ZIP headers. Never distribute their output without a fresh privacy review.
