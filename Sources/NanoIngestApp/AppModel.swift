@@ -31,7 +31,6 @@ final class AppModel: ObservableObject {
     @Published private(set) var detailText = "连接并在 Osmo Nano 上选择文件传输"
     @Published private(set) var progress: TransferProgress?
     @Published private(set) var isWorking = false
-    @Published var telegramTokenDraft = ""
     @Published private(set) var telegramStatusText = "尚未测试"
     @Published var presentedError: String?
 
@@ -83,7 +82,6 @@ final class AppModel: ObservableObject {
         configuration = Self.loadConfiguration(from: configurationURL)
         database = ImportDatabase(baseURL: supportURL)
         transferEngine = TransferEngine(database: database)
-        telegramTokenDraft = TelegramTokenStore.load()
         hasFinishedInitialization = true
     }
 
@@ -230,39 +228,14 @@ final class AppModel: ObservableObject {
         }
     }
 
-    func saveTelegramToken() {
-        do {
-            try TelegramTokenStore.save(telegramTokenDraft)
-            telegramTokenDraft = TelegramTokenStore.load()
-            telegramStatusText = telegramTokenDraft.isEmpty
-                ? "Bot Token 已从本机移除"
-                : "Bot Token 已安全保存到 macOS 钥匙串"
-        } catch {
-            presentedError = error.localizedDescription
-        }
-    }
-
     func clearTelegramToken() {
-        do {
-            try TelegramTokenStore.save("")
-            telegramTokenDraft = ""
-            telegramStatusText = "Bot Token 已从本机移除"
-        } catch {
-            presentedError = error.localizedDescription
-        }
+        configuration.telegram.botToken = ""
+        telegramStatusText = "Bot Token 已从应用配置中移除"
     }
 
     func testTelegram() {
-        do {
-            try TelegramTokenStore.save(telegramTokenDraft)
-            telegramTokenDraft = TelegramTokenStore.load()
-        } catch {
-            presentedError = error.localizedDescription
-            return
-        }
-
         telegramStatusText = "正在发送测试消息…"
-        let token = telegramTokenDraft
+        let token = configuration.telegram.botToken
         let chatID = configuration.telegram.chatID
         Task {
             do {
@@ -382,6 +355,10 @@ final class AppModel: ObservableObject {
             connectSMBIfNeeded()
         }
         beginJob()
+        sendTelegramStartNotification(
+            descriptor: descriptor,
+            matchingProfiles: matchingProfiles
+        )
         statusText = "正在处理 \(descriptor.volumeName)"
         detailText = "读取素材并应用导入规则"
         let snapshot = configuration
@@ -654,7 +631,6 @@ final class AppModel: ObservableObject {
         }
         guard shouldSend else { return }
 
-        let token = TelegramTokenStore.load()
         let firstProfile = events.first?.profileName ?? "导入规则"
         var lines = [
             failures.isEmpty ? "✅ NanoIngest 处理完成" : "⚠️ NanoIngest 处理异常",
@@ -668,12 +644,49 @@ final class AppModel: ObservableObject {
         Task {
             do {
                 try await TelegramClient.sendMessage(
-                    token: token,
+                    token: settings.botToken,
                     chatID: settings.chatID,
                     text: lines.joined(separator: "\n")
                 )
                 await MainActor.run {
                     self.telegramStatusText = "最近一次自动通知发送成功"
+                }
+            } catch {
+                await MainActor.run {
+                    self.telegramStatusText = error.localizedDescription
+                }
+            }
+        }
+    }
+
+    private func sendTelegramStartNotification(
+        descriptor: VolumeDescriptor,
+        matchingProfiles: [IngestProfile]
+    ) {
+        let settings = configuration.telegram
+        guard settings.enabled, settings.notifyOnStart else { return }
+
+        let formatter = DateFormatter()
+        formatter.dateStyle = .medium
+        formatter.timeStyle = .medium
+        let profileNames = matchingProfiles.map(\.name).joined(separator: "、")
+        let lines = [
+            "📥 NanoIngest 已识别到 Nano",
+            "设备：\(descriptor.volumeName)",
+            "规则：\(profileNames)",
+            "状态：开始读取并处理素材",
+            "时间：\(formatter.string(from: Date()))"
+        ]
+
+        Task {
+            do {
+                try await TelegramClient.sendMessage(
+                    token: settings.botToken,
+                    chatID: settings.chatID,
+                    text: lines.joined(separator: "\n")
+                )
+                await MainActor.run {
+                    self.telegramStatusText = "开始处理通知发送成功"
                 }
             } catch {
                 await MainActor.run {

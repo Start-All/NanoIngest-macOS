@@ -87,6 +87,47 @@ struct NanoIngestSelfTest {
             )
         }
 
+        runner.run("v2 Telegram 配置迁移") {
+            let encoder = JSONEncoder()
+            let original = AppConfiguration(
+                telegram: TelegramSettings(
+                    enabled: true,
+                    chatID: "123456",
+                    notifyOnSuccess: false,
+                    notifyOnStaged: true,
+                    notifyOnFailure: false
+                )
+            )
+            let encoded = try encoder.encode(original)
+            var object = try JSONSerialization.jsonObject(
+                with: encoded
+            ) as! [String: Any]
+            var telegram = object["telegram"] as! [String: Any]
+            telegram.removeValue(forKey: "botToken")
+            telegram.removeValue(forKey: "notifyOnStart")
+            object["telegram"] = telegram
+            object["schemaVersion"] = 2
+
+            let legacyData = try JSONSerialization.data(withJSONObject: object)
+            let migrated = try JSONDecoder().decode(
+                AppConfiguration.self,
+                from: legacyData
+            )
+            try check(migrated.schemaVersion == 3, "配置版本没有升级")
+            try check(migrated.telegram.botToken.isEmpty, "旧配置产生了意外 Token")
+            try check(
+                migrated.telegram.notifyOnStart,
+                "旧配置迁移后没有默认启用开始通知"
+            )
+            try check(
+                migrated.telegram.chatID == "123456"
+                    && !migrated.telegram.notifyOnSuccess
+                    && migrated.telegram.notifyOnStaged
+                    && !migrated.telegram.notifyOnFailure,
+                "旧 Telegram 通知偏好没有保留"
+            )
+        }
+
         await runner.runAsync("事务直传与重复连接去重") {
             let root = try temporaryDirectory()
             defer { try? FileManager.default.removeItem(at: root) }

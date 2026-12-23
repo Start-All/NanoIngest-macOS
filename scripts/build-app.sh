@@ -76,13 +76,13 @@ codesign \
 plutil -lint "$PROJECT_APP/Contents/Info.plist"
 codesign --verify --deep --strict "$PROJECT_APP"
 
-rm -f "$PROJECT_DIST/NanoIngest-1.1.0.zip"
+rm -f "$PROJECT_DIST/NanoIngest-1.2.0.zip"
 ditto \
     -c \
     -k \
     --norsrc \
     --keepParent \
     "$PROJECT_APP" \
-    "$PROJECT_DIST/NanoIngest-1.1.0.zip"
+    "$PROJECT_DIST/NanoIngest-1.2.0.zip"
 
 echo "$PROJECT_APP"

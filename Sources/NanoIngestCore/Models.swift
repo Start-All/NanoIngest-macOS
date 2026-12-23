@@ -80,23 +80,71 @@ public enum InterfaceMode: String, Codable, CaseIterable, Identifiable {
 
 public struct TelegramSettings: Codable, Hashable {
     public var enabled: Bool
+    public var botToken: String
     public var chatID: String
+    public var notifyOnStart: Bool
     public var notifyOnSuccess: Bool
     public var notifyOnStaged: Bool
     public var notifyOnFailure: Bool
 
     public init(
         enabled: Bool = false,
+        botToken: String = "",
         chatID: String = "",
+        notifyOnStart: Bool = true,
         notifyOnSuccess: Bool = true,
         notifyOnStaged: Bool = true,
         notifyOnFailure: Bool = true
     ) {
         self.enabled = enabled
+        self.botToken = botToken
         self.chatID = chatID
+        self.notifyOnStart = notifyOnStart
         self.notifyOnSuccess = notifyOnSuccess
         self.notifyOnStaged = notifyOnStaged
         self.notifyOnFailure = notifyOnFailure
+    }
+
+    private enum CodingKeys: String, CodingKey {
+        case enabled
+        case botToken
+        case chatID
+        case notifyOnStart
+        case notifyOnSuccess
+        case notifyOnStaged
+        case notifyOnFailure
+    }
+
+    public init(from decoder: Decoder) throws {
+        let container = try decoder.container(keyedBy: CodingKeys.self)
+        enabled = try container.decodeIfPresent(
+            Bool.self,
+            forKey: .enabled
+        ) ?? false
+        botToken = try container.decodeIfPresent(
+            String.self,
+            forKey: .botToken
+        ) ?? ""
+        chatID = try container.decodeIfPresent(
+            String.self,
+            forKey: .chatID
+        ) ?? ""
+        notifyOnStart = try container.decodeIfPresent(
+            Bool.self,
+            forKey: .notifyOnStart
+        ) ?? true
+        notifyOnSuccess = try container.decodeIfPresent(
+            Bool.self,
+            forKey: .notifyOnSuccess
+        ) ?? true
+        notifyOnStaged = try container.decodeIfPresent(
+            Bool.self,
+            forKey: .notifyOnStaged
+        ) ?? true
+        notifyOnFailure = try container.decodeIfPresent(
+            Bool.self,
+            forKey: .notifyOnFailure
+        ) ?? true
     }
 }
 
@@ -240,7 +288,7 @@ public struct AppConfiguration: Codable, Hashable {
     public var telegram: TelegramSettings
 
     public init(
-        schemaVersion: Int = 2,
+        schemaVersion: Int = 3,
         interfaceMode: InterfaceMode = .simple,
         profiles: [IngestProfile] = [IngestProfile()],
         stagingFolder: FolderReference = FolderReference(
@@ -331,7 +379,7 @@ public struct AppConfiguration: Codable, Hashable {
             TelegramSettings.self,
             forKey: .telegram
         ) ?? TelegramSettings()
-        schemaVersion = max(schemaVersion, 2)
+        schemaVersion = max(schemaVersion, 3)
     }
 }
 

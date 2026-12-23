@@ -969,7 +969,7 @@ private struct TelegramSettingsSection: View {
         if model.configuration.telegram.enabled {
             SecureField(
                 "Bot Token",
-                text: $model.telegramTokenDraft
+                text: $model.configuration.telegram.botToken
             )
             TextField(
                 "Chat ID 或 @频道用户名",
@@ -977,14 +977,11 @@ private struct TelegramSettingsSection: View {
             )
 
             HStack {
-                Button("保存 Token") {
-                    model.saveTelegramToken()
-                }
                 Button("发送测试消息") {
                     model.testTelegram()
                 }
                 .disabled(
-                    model.telegramTokenDraft
+                    model.configuration.telegram.botToken
                         .trimmingCharacters(in: .whitespacesAndNewlines)
                         .isEmpty
                     || model.configuration.telegram.chatID
@@ -994,7 +991,7 @@ private struct TelegramSettingsSection: View {
                 Button("移除 Token", role: .destructive) {
                     model.clearTelegramToken()
                 }
-                .disabled(model.telegramTokenDraft.isEmpty)
+                .disabled(model.configuration.telegram.botToken.isEmpty)
             }
 
             Text(model.telegramStatusText)
@@ -1002,6 +999,10 @@ private struct TelegramSettingsSection: View {
                 .foregroundStyle(.secondary)
 
             if showAdvancedOptions {
+                Toggle(
+                    "识别到 Nano 并开始处理时通知",
+                    isOn: $model.configuration.telegram.notifyOnStart
+                )
                 Toggle(
                     "导入成功时通知",
                     isOn: $model.configuration.telegram.notifyOnSuccess
@@ -1016,7 +1017,7 @@ private struct TelegramSettingsSection: View {
                 )
             }
 
-            Text("Token 只保存在 macOS 钥匙串，不会进入设置导出文件。先在 Telegram 中向机器人发送 /start；机器人不能主动联系从未与它互动过的用户。")
+            Text("Token 会随应用配置自动保存，也会包含在设置导出文件中。请妥善保管配置文件。先在 Telegram 中向机器人发送 /start；机器人不能主动联系从未与它互动过的用户。")
                 .font(.caption)
                 .foregroundStyle(.secondary)
         }

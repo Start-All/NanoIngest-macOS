@@ -26,7 +26,6 @@ let package = Package(
                 .linkedFramework("AppKit"),
                 .linkedFramework("DiskArbitration"),
                 .linkedFramework("Network"),
-                .linkedFramework("Security"),
                 .linkedFramework("ServiceManagement"),
                 .linkedFramework("SwiftUI"),
                 .linkedFramework("UserNotifications")

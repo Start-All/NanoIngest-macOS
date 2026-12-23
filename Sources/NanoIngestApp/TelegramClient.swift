@@ -1,65 +1,4 @@
 import Foundation
-import Security
-
-enum TelegramTokenStore {
-    private static let service = "io.github.start-all.NanoIngest.telegram"
-    private static let account = "bot-token"
-
-    static func load() -> String {
-        let query: [String: Any] = [
-            kSecClass as String: kSecClassGenericPassword,
-            kSecAttrService as String: service,
-            kSecAttrAccount as String: account,
-            kSecReturnData as String: true,
-            kSecMatchLimit as String: kSecMatchLimitOne
-        ]
-        var result: CFTypeRef?
-        let status = SecItemCopyMatching(query as CFDictionary, &result)
-        guard status == errSecSuccess,
-              let data = result as? Data,
-              let token = String(data: data, encoding: .utf8) else {
-            return ""
-        }
-        return token
-    }
-
-    static func save(_ token: String) throws {
-        let trimmed = token.trimmingCharacters(in: .whitespacesAndNewlines)
-        let baseQuery: [String: Any] = [
-            kSecClass as String: kSecClassGenericPassword,
-            kSecAttrService as String: service,
-            kSecAttrAccount as String: account
-        ]
-
-        if trimmed.isEmpty {
-            let status = SecItemDelete(baseQuery as CFDictionary)
-            guard status == errSecSuccess || status == errSecItemNotFound else {
-                throw TelegramError.keychain(status)
-            }
-            return
-        }
-
-        let data = Data(trimmed.utf8)
-        let update: [String: Any] = [
-            kSecValueData as String: data,
-            kSecAttrAccessible as String: kSecAttrAccessibleAfterFirstUnlock
-        ]
-        let updateStatus = SecItemUpdate(
-            baseQuery as CFDictionary,
-            update as CFDictionary
-        )
-        if updateStatus == errSecItemNotFound {
-            var addQuery = baseQuery
-            addQuery.merge(update) { _, new in new }
-            let addStatus = SecItemAdd(addQuery as CFDictionary, nil)
-            guard addStatus == errSecSuccess else {
-                throw TelegramError.keychain(addStatus)
-            }
-        } else if updateStatus != errSecSuccess {
-            throw TelegramError.keychain(updateStatus)
-        }
-    }
-}
 
 struct TelegramClient {
     private struct APIResponse: Decodable {
@@ -122,7 +61,6 @@ struct TelegramClient {
 enum TelegramError: LocalizedError {
     case invalidToken
     case missingChatID
-    case keychain(OSStatus)
     case network
     case api(String)
 
@@ -132,8 +70,6 @@ enum TelegramError: LocalizedError {
             return "Bot Token 格式不正确"
         case .missingChatID:
             return "请填写 Telegram Chat ID 或 @频道用户名"
-        case .keychain(let status):
-            return "无法访问 macOS 钥匙串（\(status)）"
         case .network:
             return "无法连接 Telegram，请检查网络后重试"
         case .api(let message):
