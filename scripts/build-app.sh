@@ -8,6 +8,7 @@ PROJECT_DIST="$PROJECT_ROOT/dist"
 PROJECT_APP="$PROJECT_DIST/NanoIngest.app"
 PROJECT_ICON_BASE="$PROJECT_BUILD/NanoIngest-1024.png"
 PROJECT_ICONSET="$PROJECT_BUILD/NanoIngest.iconset"
+PROJECT_SIGNING_IDENTITY="${NANOINGEST_SIGNING_IDENTITY:--}"
 
 if [[ -d /Library/Developer/CommandLineTools/SDKs/MacOSX15.4.sdk ]]; then
     export SDKROOT=/Library/Developer/CommandLineTools/SDKs/MacOSX15.4.sdk
@@ -66,23 +67,34 @@ if LC_ALL=C grep -aqE '/Users/|/var/folders/|/private/tmp/|/home/runner/' "$PROJ
 fi
 
 xattr -cr "$PROJECT_APP"
-codesign \
-    --force \
-    --deep \
-    --sign - \
-    --identifier io.github.start-all.NanoIngest \
-    "$PROJECT_APP"
+if [[ "$PROJECT_SIGNING_IDENTITY" == "-" ]]; then
+    codesign \
+        --force \
+        --deep \
+        --sign - \
+        --identifier io.github.start-all.NanoIngest \
+        "$PROJECT_APP"
+else
+    codesign \
+        --force \
+        --deep \
+        --options runtime \
+        --timestamp \
+        --sign "$PROJECT_SIGNING_IDENTITY" \
+        --identifier io.github.start-all.NanoIngest \
+        "$PROJECT_APP"
+fi
 
 plutil -lint "$PROJECT_APP/Contents/Info.plist"
 codesign --verify --deep --strict "$PROJECT_APP"
 
-rm -f "$PROJECT_DIST/NanoIngest-1.2.0.zip"
+rm -f "$PROJECT_DIST/NanoIngest-1.3.0.zip"
 ditto \
     -c \
     -k \
     --norsrc \
     --keepParent \
     "$PROJECT_APP" \
-    "$PROJECT_DIST/NanoIngest-1.2.0.zip"
+    "$PROJECT_DIST/NanoIngest-1.3.0.zip"
 
 echo "$PROJECT_APP"

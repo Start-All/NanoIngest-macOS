@@ -33,6 +33,8 @@ struct ContentView: View {
             switch selection ?? .overview {
             case .overview:
                 OverviewView()
+            case .permissions:
+                PermissionCenterView()
             case .quickSetup:
                 SimpleSetupView()
             case .profiles:
@@ -65,6 +67,11 @@ struct ContentView: View {
         } message: {
             Text(model.presentedError ?? "")
         }
+        .sheet(isPresented: $model.showingPermissionSetup) {
+            FullDiskAccessSetupView()
+                .environmentObject(model)
+                .frame(minWidth: 640, minHeight: 520)
+        }
     }
 
     private var visibleSections: [SidebarSection] {
@@ -74,15 +81,24 @@ struct ContentView: View {
     private func sections(for mode: InterfaceMode) -> [SidebarSection] {
         switch mode {
         case .simple:
-            return [.overview, .quickSetup, .history]
+            return [.overview, .permissions, .quickSetup, .history]
         case .advanced:
-            return [.overview, .profiles, .storage, .history, .general, .help]
+            return [
+                .overview,
+                .permissions,
+                .profiles,
+                .storage,
+                .history,
+                .general,
+                .help
+            ]
         }
     }
 }
 
 private enum SidebarSection: String, CaseIterable, Identifiable {
     case overview
+    case permissions
     case quickSetup
     case profiles
     case storage
@@ -95,6 +111,7 @@ private enum SidebarSection: String, CaseIterable, Identifiable {
     var title: String {
         switch self {
         case .overview: return "状态"
+        case .permissions: return "权限检查"
         case .quickSetup: return "快速设置"
         case .profiles: return "导入规则"
         case .storage: return "存储与 NAS"
@@ -107,12 +124,247 @@ private enum SidebarSection: String, CaseIterable, Identifiable {
     var icon: String {
         switch self {
         case .overview: return "gauge.with.dots.needle.50percent"
+        case .permissions: return "lock.shield"
         case .quickSetup: return "wand.and.stars"
         case .profiles: return "slider.horizontal.3"
         case .storage: return "externaldrive.connected.to.line.below"
         case .history: return "clock.arrow.circlepath"
         case .general: return "gearshape"
         case .help: return "questionmark.circle"
+        }
+    }
+}
+
+private struct PermissionCenterView: View {
+    @EnvironmentObject private var model: AppModel
+
+    private var firstProfileID: UUID? {
+        model.configuration.profiles.first?.id
+    }
+
+    var body: some View {
+        Form {
+            Section {
+                PageHeader(
+                    title: "权限检查",
+                    subtitle: "NanoIngest 只在系统事件发生时检查；这里不会启动定时轮询。"
+                )
+            }
+
+            Section("必需权限") {
+                PermissionStatusRow(
+                    title: "完全磁盘访问",
+                    systemImage: "externaldrive.badge.checkmark",
+                    check: model.fullDiskAccess
+                )
+                Text("这是应用的强制运行条件。未通过时，设备监听、自动导入和 NAS 补传全部暂停。")
+                    .font(.caption)
+                    .foregroundStyle(.secondary)
+                HStack {
+                    Button("打开完全磁盘访问设置") {
+                        model.openFullDiskAccessSettings()
+                    }
+                    Button("在访达中显示应用") {
+                        model.revealApplication()
+                    }
+                    Button("重新检查") {
+                        model.refreshPermissionStatus()
+                    }
+                    .buttonStyle(.borderedProminent)
+                }
+            }
+
+            Section("文件与文件夹") {
+                PermissionStatusRow(
+                    title: "Nano 来源",
+                    systemImage: "externaldrive",
+                    check: model.sourceAccess
+                )
+                PermissionStatusRow(
+                    title: "NAS 目标",
+                    systemImage: "network",
+                    check: model.destinationAccess
+                )
+                PermissionStatusRow(
+                    title: "本地待传区",
+                    systemImage: "tray.full",
+                    check: model.stagingAccess
+                )
+                HStack {
+                    if let firstProfileID {
+                        Button("测试 Nano 读取") {
+                            model.testSourceAccess(for: firstProfileID)
+                        }
+                        Button("测试 NAS 写入") {
+                            model.testDestination(for: firstProfileID)
+                        }
+                    }
+                    Button("测试待传区写入") {
+                        model.testStagingFolder()
+                    }
+                    Button("打开文件与文件夹设置") {
+                        model.openFilesAndFoldersSettings()
+                    }
+                }
+                .disabled(!model.hasRequiredFullDiskAccess)
+            }
+
+            Section("系统服务") {
+                PermissionStatusRow(
+                    title: "本地网络与 Bonjour",
+                    systemImage: "network.badge.shield.half.filled",
+                    check: model.localNetworkAccess
+                )
+                PermissionStatusRow(
+                    title: "macOS 通知",
+                    systemImage: "bell.badge",
+                    check: model.notificationAccess
+                )
+                HStack {
+                    Button("打开本地网络设置") {
+                        model.openLocalNetworkSettings()
+                    }
+                    Button("请求通知权限") {
+                        model.requestNotificationAccess()
+                    }
+                    Button("打开通知设置") {
+                        model.openNotificationSettings()
+                    }
+                }
+            }
+        }
+        .formStyle(.grouped)
+        .navigationTitle("权限检查")
+    }
+}
+
+private struct FullDiskAccessSetupView: View {
+    @EnvironmentObject private var model: AppModel
+    @Environment(\.dismiss) private var dismiss
+
+    var body: some View {
+        VStack(alignment: .leading, spacing: 22) {
+            HStack(alignment: .top, spacing: 16) {
+                Image(systemName: "lock.shield.fill")
+                    .font(.system(size: 44))
+                    .foregroundStyle(
+                        model.hasRequiredFullDiskAccess ? .green : .orange
+                    )
+                VStack(alignment: .leading, spacing: 6) {
+                    Text("需要完全磁盘访问")
+                        .font(.largeTitle.bold())
+                    Text("这是 NanoIngest 自动读取 Nano、写入 NAS 和在后台补传的必需权限。应用无法替你点击系统授权开关。")
+                        .foregroundStyle(.secondary)
+                }
+            }
+
+            PermissionStatusRow(
+                title: "当前检查结果",
+                systemImage: "checkmark.shield",
+                check: model.fullDiskAccess
+            )
+
+            VStack(alignment: .leading, spacing: 12) {
+                SetupStep(number: 1, text: "点击“打开系统设置”。")
+                SetupStep(number: 2, text: "在“隐私与安全性 → 完全磁盘访问权限”中添加 NanoIngest。")
+                SetupStep(number: 3, text: "打开 NanoIngest 旁边的开关；如系统要求，请验证管理员身份。")
+                SetupStep(number: 4, text: "返回本应用，权限会自动复查；也可以点击“重新检查”。")
+            }
+
+            Text("如果列表中找不到应用，请先点击“在访达中显示应用”，然后使用系统设置中的“+”选择当前 NanoIngest.app。")
+                .font(.caption)
+                .foregroundStyle(.secondary)
+
+            Spacer()
+
+            HStack {
+                Button("在访达中显示应用") {
+                    model.revealApplication()
+                }
+                Button("打开系统设置") {
+                    model.openFullDiskAccessSettings()
+                }
+                .buttonStyle(.borderedProminent)
+                Spacer()
+                Button("重新检查") {
+                    model.refreshPermissionStatus()
+                }
+                if model.hasRequiredFullDiskAccess {
+                    Button("完成") {
+                        dismiss()
+                    }
+                    .keyboardShortcut(.defaultAction)
+                } else {
+                    Button("稍后设置") {
+                        dismiss()
+                    }
+                }
+            }
+        }
+        .padding(30)
+    }
+}
+
+private struct PermissionStatusRow: View {
+    let title: String
+    let systemImage: String
+    let check: PermissionCheck
+
+    var body: some View {
+        HStack(alignment: .top, spacing: 12) {
+            Image(systemName: systemImage)
+                .frame(width: 24)
+                .foregroundStyle(stateColor)
+            VStack(alignment: .leading, spacing: 3) {
+                HStack {
+                    Text(title)
+                        .fontWeight(.medium)
+                    Text(stateTitle)
+                        .font(.caption.weight(.semibold))
+                        .foregroundStyle(stateColor)
+                }
+                Text(check.detail)
+                    .font(.caption)
+                    .foregroundStyle(.secondary)
+                    .fixedSize(horizontal: false, vertical: true)
+            }
+        }
+        .padding(.vertical, 3)
+    }
+
+    private var stateTitle: String {
+        switch check.state {
+        case .checking: return "检查中"
+        case .granted: return "已通过"
+        case .actionRequired: return "需要处理"
+        case .notConfigured: return "未配置"
+        case .unavailable: return "当前不可用"
+        }
+    }
+
+    private var stateColor: Color {
+        switch check.state {
+        case .checking: return .blue
+        case .granted: return .green
+        case .actionRequired: return .red
+        case .notConfigured: return .secondary
+        case .unavailable: return .orange
+        }
+    }
+}
+
+private struct SetupStep: View {
+    let number: Int
+    let text: String
+
+    var body: some View {
+        HStack(alignment: .top, spacing: 10) {
+            Text("\(number)")
+                .font(.caption.bold())
+                .foregroundStyle(.white)
+                .frame(width: 22, height: 22)
+                .background(.blue, in: Circle())
+            Text(text)
         }
     }
 }
@@ -148,11 +400,22 @@ private struct SimpleSetupView: View {
             }
 
             Section("1. Osmo Nano") {
+                PermissionStatusRow(
+                    title: "读取权限",
+                    systemImage: "externaldrive",
+                    check: model.sourceAccess
+                )
                 LabeledContent("设备位置") {
                     PathDisplay(path: profile.source.authorizationFolder.displayPath)
                 }
-                Button("连接并选择 Nano 根目录…") {
-                    model.pairSource(for: profileID)
+                HStack {
+                    Button("连接并选择 Nano 根目录…") {
+                        model.pairSource(for: profileID)
+                    }
+                    Button("测试读取") {
+                        model.testSourceAccess(for: profileID)
+                    }
+                    .disabled(!profile.source.authorizationFolder.isConfigured)
                 }
                 TextField("素材目录", text: sourceFolderBinding)
                 TextField("视频类型", text: extensionsBinding)
@@ -162,6 +425,11 @@ private struct SimpleSetupView: View {
             }
 
             Section("2. NAS 目标") {
+                PermissionStatusRow(
+                    title: "写入权限",
+                    systemImage: "network",
+                    check: model.destinationAccess
+                )
                 LabeledContent("目标文件夹") {
                     PathDisplay(path: profile.destination.displayPath)
                 }
@@ -196,11 +464,21 @@ private struct SimpleSetupView: View {
             }
 
             Section("3. NAS 离线时") {
+                PermissionStatusRow(
+                    title: "待传区写入权限",
+                    systemImage: "tray.full",
+                    check: model.stagingAccess
+                )
                 LabeledContent("本地待传文件夹") {
                     PathDisplay(path: model.configuration.stagingFolder.displayPath)
                 }
-                Button("选择待传文件夹…") {
-                    model.chooseStagingFolder()
+                HStack {
+                    Button("选择待传文件夹…") {
+                        model.chooseStagingFolder()
+                    }
+                    Button("测试写入") {
+                        model.testStagingFolder()
+                    }
                 }
                 Text("NAS 不在线时先安全保存到这里；NAS 恢复后自动补传。")
                     .font(.caption)
@@ -209,8 +487,19 @@ private struct SimpleSetupView: View {
                 DisclosureGroup("NAS 自动连接（可选）") {
                     Toggle(
                         "需要时请求连接 SMB",
-                        isOn: $model.configuration.autoConnectSMB
+                        isOn: Binding(
+                            get: { model.configuration.autoConnectSMB },
+                            set: { model.setAutoConnectSMB($0) }
+                        )
                     )
+                    PermissionStatusRow(
+                        title: "本地网络",
+                        systemImage: "network.badge.shield.half.filled",
+                        check: model.localNetworkAccess
+                    )
+                    Text("开启此项后才会启动 Bonjour，并在需要时由 macOS 请求本地网络权限。")
+                        .font(.caption)
+                        .foregroundStyle(.secondary)
                     TextField(
                         "例如 smb://nas.example/Media",
                         text: $model.configuration.smbURL
@@ -223,6 +512,11 @@ private struct SimpleSetupView: View {
             }
 
             Section("4. 通知") {
+                PermissionStatusRow(
+                    title: "macOS 通知权限",
+                    systemImage: "bell.badge",
+                    check: model.notificationAccess
+                )
                 Toggle(
                     "发送 macOS 通知",
                     isOn: Binding(
@@ -349,6 +643,28 @@ private struct OverviewView: View {
                     title: "状态",
                     subtitle: "事件驱动运行；空闲时不会扫描磁盘或 NAS。"
                 )
+
+                if !model.hasRequiredFullDiskAccess {
+                    GroupBox {
+                        HStack(spacing: 14) {
+                            Image(systemName: "lock.trianglebadge.exclamationmark.fill")
+                                .font(.system(size: 30))
+                                .foregroundStyle(.red)
+                            VStack(alignment: .leading, spacing: 4) {
+                                Text("自动导入已暂停")
+                                    .font(.headline)
+                                Text(model.fullDiskAccess.detail)
+                                    .foregroundStyle(.secondary)
+                            }
+                            Spacer()
+                            Button("设置权限") {
+                                model.showingPermissionSetup = true
+                            }
+                            .buttonStyle(.borderedProminent)
+                        }
+                        .padding(4)
+                    }
+                }
 
                 GroupBox {
                     HStack(spacing: 16) {
@@ -578,6 +894,10 @@ private struct ProfileEditor: View {
                     Button("从已挂载设备配对…") {
                         model.pairSource(for: profileID)
                     }
+                    Button("测试读取") {
+                        model.testSourceAccess(for: profileID)
+                    }
+                    .disabled(!profile.source.authorizationFolder.isConfigured)
                     Text("请选择设备卷的根目录")
                         .font(.caption)
                         .foregroundStyle(.secondary)
@@ -768,11 +1088,21 @@ private struct StorageView: View {
             }
 
             Section("本地待传区") {
+                PermissionStatusRow(
+                    title: "写入权限",
+                    systemImage: "tray.full",
+                    check: model.stagingAccess
+                )
                 LabeledContent("文件夹") {
                     PathDisplay(path: model.configuration.stagingFolder.displayPath)
                 }
-                Button("选择待传文件夹…") {
-                    model.chooseStagingFolder()
+                HStack {
+                    Button("选择待传文件夹…") {
+                        model.chooseStagingFolder()
+                    }
+                    Button("测试写入") {
+                        model.testStagingFolder()
+                    }
                 }
                 TextField(
                     "容量上限（GB，0 表示不限）",
@@ -787,7 +1117,15 @@ private struct StorageView: View {
             Section("SMB 自动连接") {
                 Toggle(
                     "需要时请求 macOS 连接 SMB",
-                    isOn: $model.configuration.autoConnectSMB
+                    isOn: Binding(
+                        get: { model.configuration.autoConnectSMB },
+                        set: { model.setAutoConnectSMB($0) }
+                    )
+                )
+                PermissionStatusRow(
+                    title: "本地网络与 Bonjour",
+                    systemImage: "network.badge.shield.half.filled",
+                    check: model.localNetworkAccess
                 )
                 TextField(
                     "SMB 地址，例如 smb://nas.example/Media",
@@ -900,6 +1238,11 @@ private struct GeneralSettingsView: View {
             }
 
             Section("后台运行") {
+                PermissionStatusRow(
+                    title: "macOS 通知",
+                    systemImage: "bell.badge",
+                    check: model.notificationAccess
+                )
                 Toggle(
                     "登录时启动 NanoIngest",
                     isOn: Binding(

@@ -52,6 +52,12 @@ final class AppDelegate: NSObject, NSApplicationDelegate {
         }
     }
 
+    func applicationDidBecomeActive(_ notification: Notification) {
+        if ProcessInfo.processInfo.environment["NANOINGEST_SAFE_MODE"] != "1" {
+            AppModel.shared.applicationBecameActive()
+        }
+    }
+
     func applicationShouldTerminateAfterLastWindowClosed(
         _ sender: NSApplication
     ) -> Bool {
@@ -79,9 +85,15 @@ private struct MenuBarContent: View {
         SettingsLink {
             Text("打开 NanoIngest")
         }
+        if !model.hasRequiredFullDiskAccess {
+            Button("打开完全磁盘访问设置") {
+                model.openFullDiskAccessSettings()
+            }
+        }
         Button("立即检查已挂载设备") {
             model.scanNow()
         }
+        .disabled(!model.hasRequiredFullDiskAccess)
         Divider()
         Button("退出") {
             model.quit()

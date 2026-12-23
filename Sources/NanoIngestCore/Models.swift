@@ -161,7 +161,7 @@ public struct FolderReference: Codable, Hashable {
         !displayPath.trimmingCharacters(in: .whitespacesAndNewlines).isEmpty || bookmarkData != nil
     }
 
-    public func resolvedURL() throws -> URL {
+    public func resolve() throws -> FolderResolution {
         if let bookmarkData {
             var isStale = false
             let url = try URL(
@@ -170,14 +170,27 @@ public struct FolderReference: Codable, Hashable {
                 relativeTo: nil,
                 bookmarkDataIsStale: &isStale
             )
-            return url.standardizedFileURL
+            return FolderResolution(
+                url: url.standardizedFileURL,
+                isStale: isStale
+            )
         }
 
         let expanded = NSString(string: displayPath).expandingTildeInPath
         guard !expanded.isEmpty else {
             throw NanoIngestError.missingConfiguration("尚未选择文件夹")
         }
-        return URL(fileURLWithPath: expanded, isDirectory: true).standardizedFileURL
+        return FolderResolution(
+            url: URL(
+                fileURLWithPath: expanded,
+                isDirectory: true
+            ).standardizedFileURL,
+            isStale: false
+        )
+    }
+
+    public func resolvedURL() throws -> URL {
+        try resolve().url
     }
 
     public static func make(from url: URL) throws -> FolderReference {
@@ -188,6 +201,16 @@ public struct FolderReference: Codable, Hashable {
             relativeTo: nil
         )
         return FolderReference(displayPath: standardized.path, bookmarkData: bookmark)
+    }
+}
+
+public struct FolderResolution: Hashable {
+    public var url: URL
+    public var isStale: Bool
+
+    public init(url: URL, isStale: Bool) {
+        self.url = url
+        self.isStale = isStale
     }
 }
 
@@ -298,7 +321,7 @@ public struct AppConfiguration: Codable, Hashable {
         autoConnectSMB: Bool = false,
         smbURL: String = "",
         bonjourServiceName: String = "",
-        notificationsEnabled: Bool = true,
+        notificationsEnabled: Bool = false,
         launchAtLogin: Bool = false,
         telegram: TelegramSettings = TelegramSettings()
     ) {

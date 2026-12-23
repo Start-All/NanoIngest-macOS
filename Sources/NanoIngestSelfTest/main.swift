@@ -128,6 +128,13 @@ struct NanoIngestSelfTest {
             )
         }
 
+        runner.run("新安装不会抢先请求通知") {
+            try check(
+                !AppConfiguration().notificationsEnabled,
+                "新安装不应在用户操作前启用系统通知"
+            )
+        }
+
         await runner.runAsync("事务直传与重复连接去重") {
             let root = try temporaryDirectory()
             defer { try? FileManager.default.removeItem(at: root) }
@@ -198,6 +205,55 @@ struct NanoIngestSelfTest {
                 progress: { _ in }
             )
             try check(second.isEmpty, "重复连接时没有正确去重")
+        }
+
+        await runner.runAsync("来源目录异常会明确失败") {
+            let root = try temporaryDirectory()
+            defer { try? FileManager.default.removeItem(at: root) }
+            let sourceRoot = root.appendingPathComponent("Nano", isDirectory: true)
+            let destination = root.appendingPathComponent(
+                "Destination",
+                isDirectory: true
+            )
+            let staging = root.appendingPathComponent("Staging", isDirectory: true)
+            try FileManager.default.createDirectory(
+                at: sourceRoot,
+                withIntermediateDirectories: true
+            )
+            try FileManager.default.createDirectory(
+                at: destination,
+                withIntermediateDirectories: true
+            )
+
+            let database = ImportDatabase(
+                baseURL: root.appendingPathComponent("Database")
+            )
+            let engine = TransferEngine(database: database)
+            var profile = IngestProfile()
+            profile.source.volumeName = "Osmo Nano"
+            profile.source.relativeFolders = ["DCIM/不存在"]
+            profile.destination = FolderReference(displayPath: destination.path)
+            let configuration = AppConfiguration(
+                profiles: [profile],
+                stagingFolder: FolderReference(displayPath: staging.path)
+            )
+            let descriptor = VolumeDescriptor(
+                mountURL: sourceRoot,
+                volumeName: "Osmo Nano",
+                isRemovable: true
+            )
+
+            let events = await engine.processVolume(
+                descriptor,
+                configuration: configuration,
+                progress: { _ in }
+            )
+            try check(events.count == 1, "来源异常没有生成单独事件")
+            try check(events.first?.status == .failed, "来源异常未标记失败")
+            try check(
+                events.first?.message.contains("没有找到配置的素材目录") == true,
+                "来源异常信息不明确"
+            )
         }
 
         await runner.runAsync("NAS 离线暂存与恢复补传") {

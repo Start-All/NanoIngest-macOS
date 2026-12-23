@@ -2,14 +2,26 @@ import Foundation
 import Network
 
 final class BonjourMonitor {
+    enum State: Sendable {
+        case idle
+        case ready
+        case waiting(String)
+        case failed(String)
+    }
+
     private let queue = DispatchQueue(label: "com.nanoingest.bonjour")
     private var browser: NWBrowser?
     private var desiredServiceName = ""
     private var visibleServices = Set<String>()
     private let serviceAppeared: (String) -> Void
+    private let stateChanged: (State) -> Void
 
-    init(serviceAppeared: @escaping (String) -> Void) {
+    init(
+        serviceAppeared: @escaping (String) -> Void,
+        stateChanged: @escaping (State) -> Void
+    ) {
         self.serviceAppeared = serviceAppeared
+        self.stateChanged = stateChanged
     }
 
     func start(serviceName: String) {
@@ -41,7 +53,23 @@ final class BonjourMonitor {
                 self.serviceAppeared(match)
             }
         }
-        browser.stateUpdateHandler = { _ in }
+        browser.stateUpdateHandler = { [weak self] state in
+            guard let self else { return }
+            switch state {
+            case .setup:
+                self.stateChanged(.idle)
+            case .ready:
+                self.stateChanged(.ready)
+            case .waiting(let error):
+                self.stateChanged(.waiting(error.localizedDescription))
+            case .failed(let error):
+                self.stateChanged(.failed(error.localizedDescription))
+            case .cancelled:
+                self.stateChanged(.idle)
+            @unknown default:
+                self.stateChanged(.failed("未知的网络浏览状态"))
+            }
+        }
         browser.start(queue: queue)
         self.browser = browser
     }
@@ -57,5 +85,6 @@ final class BonjourMonitor {
         browser?.cancel()
         browser = nil
         visibleServices.removeAll()
+        stateChanged(.idle)
     }
 }

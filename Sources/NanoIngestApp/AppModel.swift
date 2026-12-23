@@ -13,15 +13,15 @@ final class AppModel: ObservableObject {
         didSet {
             guard hasFinishedInitialization else { return }
             scheduleConfigurationSave()
-            if hasStarted, configuration.autoConnectSMB {
-                bonjourMonitor.start(
-                    serviceName: configuration.bonjourServiceName
-                )
-                bonjourMonitor.update(
-                    serviceName: configuration.bonjourServiceName
-                )
-            } else if hasStarted {
-                bonjourMonitor.stop()
+            if Self.permissionSettingsChanged(
+                from: oldValue,
+                to: configuration
+            ) {
+                schedulePermissionRefresh()
+            }
+            if oldValue.autoConnectSMB != configuration.autoConnectSMB
+                || oldValue.bonjourServiceName != configuration.bonjourServiceName {
+                updateMonitoringForConfiguration()
             }
         }
     }
@@ -32,7 +32,20 @@ final class AppModel: ObservableObject {
     @Published private(set) var progress: TransferProgress?
     @Published private(set) var isWorking = false
     @Published private(set) var telegramStatusText = "尚未测试"
+    @Published private(set) var fullDiskAccess = PermissionCheck.checking()
+    @Published private(set) var sourceAccess = PermissionCheck.checking()
+    @Published private(set) var destinationAccess = PermissionCheck.checking()
+    @Published private(set) var stagingAccess = PermissionCheck.checking()
+    @Published private(set) var localNetworkAccess = PermissionCheck.notConfigured(
+        "未启用 NAS 自动发现"
+    )
+    @Published private(set) var notificationAccess = PermissionCheck.checking()
+    @Published var showingPermissionSetup = false
     @Published var presentedError: String?
+
+    var hasRequiredFullDiskAccess: Bool {
+        fullDiskAccess.state == .granted
+    }
 
     private let supportURL: URL
     private let configurationURL: URL
@@ -40,8 +53,10 @@ final class AppModel: ObservableObject {
     private let transferEngine: TransferEngine
     private var hasFinishedInitialization = false
     private var hasStarted = false
+    private var monitoringStarted = false
     private var activeJobs = 0
     private var pendingSave: DispatchWorkItem?
+    private var pendingPermissionRefresh: DispatchWorkItem?
     private var lastSMBConnectAttempt = Date.distantPast
 
     private lazy var volumeMonitor = VolumeMonitor(
@@ -58,11 +73,18 @@ final class AppModel: ObservableObject {
             }
         }
     )
-    private lazy var bonjourMonitor = BonjourMonitor { [weak self] serviceName in
-        Task { @MainActor [weak self] in
-            self?.bonjourServiceAppeared(serviceName)
+    private lazy var bonjourMonitor = BonjourMonitor(
+        serviceAppeared: { [weak self] serviceName in
+            Task { @MainActor [weak self] in
+                self?.bonjourServiceAppeared(serviceName)
+            }
+        },
+        stateChanged: { [weak self] state in
+            Task { @MainActor [weak self] in
+                self?.bonjourStateChanged(state)
+            }
         }
-    }
+    )
 
     private init() {
         if let override = ProcessInfo.processInfo.environment[
@@ -92,22 +114,79 @@ final class AppModel: ObservableObject {
         if configuration.launchAtLogin != loginItemEnabled {
             configuration.launchAtLogin = loginItemEnabled
         }
-        volumeMonitor.start()
-        if configuration.autoConnectSMB {
-            bonjourMonitor.start(
-                serviceName: configuration.bonjourServiceName
-            )
-        }
-        volumeMonitor.scanMountedVolumes()
         Task {
             history = await database.historySnapshot()
         }
-        if configuration.notificationsEnabled {
-            requestNotificationPermission()
+        refreshPermissionStatus(showGuideIfNeeded: true)
+    }
+
+    func applicationBecameActive() {
+        guard hasStarted else { return }
+        refreshPermissionStatus()
+    }
+
+    func refreshPermissionStatus(showGuideIfNeeded: Bool = false) {
+        fullDiskAccess = .checking("正在验证受保护目录读取能力…")
+        let fullDiskResult = PermissionSupport.checkFullDiskAccess()
+        fullDiskAccess = fullDiskResult
+
+        if fullDiskResult.state == .granted {
+            refreshStaleFolderBookmarks()
+            refreshFilePermissionStatus()
+            startMonitoringIfNeeded()
+            if !isWorking {
+                statusText = "等待设备"
+                detailText = "完全磁盘访问已就绪，等待 Nano 挂载事件"
+            }
+        } else {
+            stopMonitoring()
+            sourceAccess = .actionRequired("请先授予完全磁盘访问")
+            destinationAccess = .actionRequired("请先授予完全磁盘访问")
+            stagingAccess = .actionRequired("请先授予完全磁盘访问")
+            statusText = "需要完全磁盘访问"
+            detailText = "自动导入已暂停；授权后返回应用并重新检查"
+            if showGuideIfNeeded {
+                showingPermissionSetup = true
+            }
         }
+        refreshNotificationPermission()
+    }
+
+    func openFullDiskAccessSettings() {
+        openSystemSettingsPane(
+            "x-apple.systempreferences:com.apple.preference.security?Privacy_AllFiles"
+        )
+    }
+
+    func openFilesAndFoldersSettings() {
+        openSystemSettingsPane(
+            "x-apple.systempreferences:com.apple.preference.security?Privacy_FilesAndFolders"
+        )
+    }
+
+    func openLocalNetworkSettings() {
+        openSystemSettingsPane(
+            "x-apple.systempreferences:com.apple.preference.security?Privacy_LocalNetwork"
+        )
+    }
+
+    func openNotificationSettings() {
+        openSystemSettingsPane(
+            "x-apple.systempreferences:com.apple.Notifications-Settings.extension"
+        )
+    }
+
+    func revealApplication() {
+        NSWorkspace.shared.activateFileViewerSelecting([Bundle.main.bundleURL])
     }
 
     func scanNow() {
+        guard hasRequiredFullDiskAccess, monitoringStarted else {
+            showingPermissionSetup = true
+            statusText = "需要完全磁盘访问"
+            detailText = "授权通过前不会扫描或处理任何设备"
+            return
+        }
         statusText = "检查已挂载设备"
         detailText = "这是一次手动触发的扫描，不会启动定时轮询"
         volumeMonitor.scanMountedVolumes(force: true)
@@ -138,13 +217,17 @@ final class AppModel: ObservableObject {
 
     func chooseDestination(for profileID: UUID) {
         chooseFolder(title: "选择传输目标文件夹") { [weak self] reference in
-            self?.updateProfile(profileID) { $0.destination = reference }
+            guard let self else { return }
+            self.updateProfile(profileID) { $0.destination = reference }
+            self.testDestination(for: profileID)
         }
     }
 
     func chooseStagingFolder() {
         chooseFolder(title: "选择本地待传文件夹") { [weak self] reference in
-            self?.configuration.stagingFolder = reference
+            guard let self else { return }
+            self.configuration.stagingFolder = reference
+            self.testStagingFolder()
         }
     }
 
@@ -164,34 +247,60 @@ final class AppModel: ObservableObject {
                     profile.source.requireRemovable = removable
                 }
             }
+            self.refreshPermissionStatus()
+        }
+    }
+
+    func testSourceAccess(for profileID: UUID) {
+        guard requireFullDiskAccess() else { return }
+        guard let profile = configuration.profiles.first(where: {
+            $0.id == profileID
+        }) else {
+            return
+        }
+        sourceAccess = PermissionSupport.checkSource(
+            profile.source.authorizationFolder,
+            relativeFolders: profile.source.relativeFolders
+        )
+        if sourceAccess.state == .granted {
+            statusText = "Nano 读取测试成功"
+            detailText = sourceAccess.detail
+        } else {
+            presentedError = sourceAccess.detail
         }
     }
 
     func testDestination(for profileID: UUID) {
+        guard requireFullDiskAccess() else { return }
         guard let profile = configuration.profiles.first(where: { $0.id == profileID }) else {
             return
         }
         do {
-            let url = try profile.destination.resolvedURL()
-            let scoped = url.startAccessingSecurityScopedResource()
-            defer {
-                if scoped { url.stopAccessingSecurityScopedResource() }
-            }
-            var isDirectory: ObjCBool = false
-            guard FileManager.default.fileExists(
-                atPath: url.path,
-                isDirectory: &isDirectory
-            ), isDirectory.boolValue else {
-                throw NanoIngestError.destinationUnavailable(url.path)
-            }
-            let testURL = url.appendingPathComponent(
-                ".nanoingest-write-test-\(UUID().uuidString)"
+            let url = try PermissionSupport.testWritableFolder(
+                profile.destination,
+                createIfMissing: false
             )
-            try Data("NanoIngest write test".utf8).write(to: testURL, options: .atomic)
-            try FileManager.default.removeItem(at: testURL)
+            destinationAccess = .granted("NAS 目标已通过实际写入和删除测试")
             statusText = "目标测试成功"
             detailText = "NanoIngest 可以写入 \(url.path)"
         } catch {
+            destinationAccess = .actionRequired(error.localizedDescription)
+            presentedError = error.localizedDescription
+        }
+    }
+
+    func testStagingFolder() {
+        guard requireFullDiskAccess() else { return }
+        do {
+            let url = try PermissionSupport.testWritableFolder(
+                configuration.stagingFolder,
+                createIfMissing: true
+            )
+            stagingAccess = .granted("本地待传目录已通过实际写入和删除测试")
+            statusText = "待传目录测试成功"
+            detailText = "NanoIngest 可以写入 \(url.path)"
+        } catch {
+            stagingAccess = .actionRequired(error.localizedDescription)
             presentedError = error.localizedDescription
         }
     }
@@ -224,8 +333,29 @@ final class AppModel: ObservableObject {
     func setNotificationsEnabled(_ enabled: Bool) {
         configuration.notificationsEnabled = enabled
         if enabled {
+            notificationAccess = .checking("正在请求 macOS 通知权限…")
             requestNotificationPermission()
+        } else {
+            refreshNotificationPermission()
         }
+    }
+
+    func requestNotificationAccess() {
+        configuration.notificationsEnabled = true
+        notificationAccess = .checking("正在请求 macOS 通知权限…")
+        requestNotificationPermission()
+    }
+
+    func setAutoConnectSMB(_ enabled: Bool) {
+        configuration.autoConnectSMB = enabled
+        if enabled {
+            localNetworkAccess = .checking(
+                "正在启动 Bonjour；macOS 可能显示本地网络权限请求"
+            )
+        } else {
+            localNetworkAccess = .notConfigured("未启用 NAS 自动发现")
+        }
+        updateMonitoringForConfiguration()
     }
 
     func clearTelegramToken() {
@@ -327,6 +457,8 @@ final class AppModel: ObservableObject {
     }
 
     private func handleMount(_ descriptor: VolumeDescriptor) {
+        guard hasRequiredFullDiskAccess, monitoringStarted else { return }
+
         if let index = mountedVolumes.firstIndex(where: {
             $0.mountURL.standardizedFileURL == descriptor.mountURL.standardizedFileURL
         }) {
@@ -384,6 +516,7 @@ final class AppModel: ObservableObject {
     }
 
     private func flushStaging() {
+        guard hasRequiredFullDiskAccess, monitoringStarted else { return }
         beginJob()
         let snapshot = configuration
         Task {
@@ -494,12 +627,32 @@ final class AppModel: ObservableObject {
     }
 
     private func bonjourServiceAppeared(_ serviceName: String) {
+        localNetworkAccess = .granted("Bonjour 已发现本地网络中的 SMB 服务")
         statusText = "检测到 \(serviceName)"
         detailText = "SMB 服务已出现，正在处理待传任务"
         if configuration.autoConnectSMB {
             connectSMBIfNeeded()
         }
         flushStaging()
+    }
+
+    private func bonjourStateChanged(_ state: BonjourMonitor.State) {
+        switch state {
+        case .idle:
+            localNetworkAccess = configuration.autoConnectSMB
+                ? .checking("等待启动 Bonjour")
+                : .notConfigured("未启用 NAS 自动发现")
+        case .ready:
+            localNetworkAccess = .granted("本地网络权限可用，Bonjour 正在监听")
+        case .waiting(let message):
+            localNetworkAccess = .actionRequired(
+                "Bonjour 正在等待：\(message)。请检查本地网络权限"
+            )
+        case .failed(let message):
+            localNetworkAccess = .actionRequired(
+                "Bonjour 无法启动：\(message)"
+            )
+        }
     }
 
     private func connectSMBIfNeeded() {
@@ -523,6 +676,122 @@ final class AppModel: ObservableObject {
             return nil
         }
         return url
+    }
+
+    private func refreshFilePermissionStatus() {
+        let enabledProfiles = configuration.profiles.filter(\.enabled)
+        sourceAccess = PermissionSupport.aggregate(
+            enabledProfiles.map {
+                PermissionSupport.checkSource(
+                    $0.source.authorizationFolder,
+                    relativeFolders: $0.source.relativeFolders
+                )
+            },
+            empty: .notConfigured("没有启用的导入规则")
+        )
+        destinationAccess = PermissionSupport.aggregate(
+            enabledProfiles.map {
+                PermissionSupport.checkDestination($0.destination)
+            },
+            empty: .notConfigured("没有启用的导入规则")
+        )
+        stagingAccess = PermissionSupport.checkStaging(
+            configuration.stagingFolder
+        )
+    }
+
+    private func refreshStaleFolderBookmarks() {
+        var updated = configuration
+        for index in updated.profiles.indices {
+            updated.profiles[index].source.authorizationFolder =
+                refreshedFolderReference(
+                    updated.profiles[index].source.authorizationFolder
+                )
+            updated.profiles[index].destination = refreshedFolderReference(
+                updated.profiles[index].destination
+            )
+        }
+        updated.stagingFolder = refreshedFolderReference(
+            updated.stagingFolder
+        )
+        if updated != configuration {
+            configuration = updated
+        }
+    }
+
+    private func refreshedFolderReference(
+        _ reference: FolderReference
+    ) -> FolderReference {
+        guard reference.bookmarkData != nil,
+              let resolution = try? reference.resolve(),
+              resolution.isStale else {
+            return reference
+        }
+        let scoped = resolution.url.startAccessingSecurityScopedResource()
+        defer {
+            if scoped {
+                resolution.url.stopAccessingSecurityScopedResource()
+            }
+        }
+        return (try? FolderReference.make(from: resolution.url)) ?? reference
+    }
+
+    private func startMonitoringIfNeeded() {
+        guard hasStarted, hasRequiredFullDiskAccess else { return }
+        if !monitoringStarted {
+            monitoringStarted = true
+            volumeMonitor.start()
+            volumeMonitor.scanMountedVolumes()
+        }
+        updateMonitoringForConfiguration()
+    }
+
+    private func stopMonitoring() {
+        guard monitoringStarted else {
+            bonjourMonitor.stop()
+            return
+        }
+        volumeMonitor.stop()
+        bonjourMonitor.stop()
+        monitoringStarted = false
+        mountedVolumes = []
+    }
+
+    private func updateMonitoringForConfiguration() {
+        guard hasStarted, monitoringStarted, hasRequiredFullDiskAccess else {
+            bonjourMonitor.stop()
+            if !configuration.autoConnectSMB {
+                localNetworkAccess = .notConfigured("未启用 NAS 自动发现")
+            }
+            return
+        }
+        if configuration.autoConnectSMB {
+            localNetworkAccess = .checking("正在启动 Bonjour…")
+            bonjourMonitor.start(
+                serviceName: configuration.bonjourServiceName
+            )
+            bonjourMonitor.update(
+                serviceName: configuration.bonjourServiceName
+            )
+        } else {
+            bonjourMonitor.stop()
+            localNetworkAccess = .notConfigured("未启用 NAS 自动发现")
+        }
+    }
+
+    private func openSystemSettingsPane(_ rawURL: String) {
+        guard let url = URL(string: rawURL) else { return }
+        NSWorkspace.shared.open(url)
+    }
+
+    private func requireFullDiskAccess() -> Bool {
+        guard hasRequiredFullDiskAccess else {
+            showingPermissionSetup = true
+            statusText = "需要完全磁盘访问"
+            detailText = "完成系统授权并重新检查后才能执行此操作"
+            return false
+        }
+        return true
     }
 
     private func updateProfile(
@@ -583,6 +852,20 @@ final class AppModel: ObservableObject {
         )
     }
 
+    private func schedulePermissionRefresh() {
+        pendingPermissionRefresh?.cancel()
+        let workItem = DispatchWorkItem { [weak self] in
+            Task { @MainActor [weak self] in
+                self?.refreshPermissionStatus()
+            }
+        }
+        pendingPermissionRefresh = workItem
+        DispatchQueue.main.asyncAfter(
+            deadline: .now() + 0.6,
+            execute: workItem
+        )
+    }
+
     private static func loadConfiguration(from url: URL) -> AppConfiguration {
         guard let data = try? Data(contentsOf: url),
               let configuration = try? JSONDecoder().decode(
@@ -594,10 +877,68 @@ final class AppModel: ObservableObject {
         return configuration
     }
 
+    private static func permissionSettingsChanged(
+        from old: AppConfiguration,
+        to new: AppConfiguration
+    ) -> Bool {
+        if old.stagingFolder != new.stagingFolder
+            || old.notificationsEnabled != new.notificationsEnabled
+            || old.autoConnectSMB != new.autoConnectSMB
+            || old.profiles.count != new.profiles.count {
+            return true
+        }
+        return zip(old.profiles, new.profiles).contains { oldProfile, newProfile in
+            oldProfile.enabled != newProfile.enabled
+                || oldProfile.source.authorizationFolder
+                    != newProfile.source.authorizationFolder
+                || oldProfile.source.relativeFolders
+                    != newProfile.source.relativeFolders
+                || oldProfile.destination != newProfile.destination
+        }
+    }
+
     private func requestNotificationPermission() {
         UNUserNotificationCenter.current().requestAuthorization(
             options: [.alert, .sound]
-        ) { _, _ in }
+        ) { [weak self] granted, error in
+            Task { @MainActor [weak self] in
+                if let error {
+                    self?.notificationAccess = .actionRequired(
+                        error.localizedDescription
+                    )
+                    self?.presentedError = error.localizedDescription
+                } else if granted {
+                    self?.notificationAccess = .granted(
+                        "macOS 通知已允许"
+                    )
+                } else {
+                    self?.notificationAccess = .actionRequired(
+                        "macOS 通知已被拒绝；可在系统设置中重新允许"
+                    )
+                }
+            }
+        }
+    }
+
+    private func refreshNotificationPermission() {
+        Task {
+            let settings = await UNUserNotificationCenter.current()
+                .notificationSettings()
+            switch settings.authorizationStatus {
+            case .authorized, .provisional, .ephemeral:
+                notificationAccess = .granted("macOS 通知已允许")
+            case .denied:
+                notificationAccess = .actionRequired(
+                    "macOS 通知已被拒绝；请在系统设置中重新允许"
+                )
+            case .notDetermined:
+                notificationAccess = configuration.notificationsEnabled
+                    ? .actionRequired("尚未请求通知权限；请关闭后重新开启通知开关")
+                    : .notConfigured("未启用 macOS 通知")
+            @unknown default:
+                notificationAccess = .actionRequired("无法识别当前通知权限状态")
+            }
+        }
     }
 
     private func sendNotification(title: String, body: String) {

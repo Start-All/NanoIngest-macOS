@@ -19,7 +19,10 @@ public actor TransferEngine {
         guard !volume.isNetwork else { return [] }
         var events: [TransferEvent] = []
 
-        for profile in configuration.profiles where matches(profile: profile, volume: volume) {
+        for profile in configuration.profiles where matchesIdentity(
+            profile: profile,
+            volume: volume
+        ) {
             let profileEvents = await processProfile(
                 profile,
                 volume: volume,
@@ -38,7 +41,30 @@ public actor TransferEngine {
         var events: [TransferEvent] = []
 
         for profile in configuration.profiles where profile.enabled {
-            guard let destinationRoot = availableExistingFolder(profile.destination) else {
+            let stagedRecords = await database.stagedRecords(profileID: profile.id)
+            guard !stagedRecords.isEmpty else { continue }
+
+            let destinationRoot: URL
+            do {
+                guard let available = try availableExistingFolder(
+                    profile.destination
+                ) else {
+                    continue
+                }
+                destinationRoot = available
+            } catch {
+                for record in stagedRecords {
+                    let event = makeEvent(
+                        profile: profile,
+                        sourcePath: configuration.stagingFolder.displayPath,
+                        destinationPath: profile.destination.displayPath,
+                        byteCount: record.sourceByteCount,
+                        status: .failed,
+                        message: "NAS 目标权限或路径错误：\(error.localizedDescription)"
+                    )
+                    await persist(event)
+                    events.append(event)
+                }
                 continue
             }
             let destinationScoped = destinationRoot.startAccessingSecurityScopedResource()
@@ -48,7 +74,27 @@ public actor TransferEngine {
                 }
             }
 
-            guard let stagingRoot = availableExistingFolder(configuration.stagingFolder) else {
+            let stagingRoot: URL
+            do {
+                guard let available = try availableExistingFolder(
+                    configuration.stagingFolder
+                ) else {
+                    continue
+                }
+                stagingRoot = available
+            } catch {
+                for record in stagedRecords {
+                    let event = makeEvent(
+                        profile: profile,
+                        sourcePath: configuration.stagingFolder.displayPath,
+                        destinationPath: profile.destination.displayPath,
+                        byteCount: record.sourceByteCount,
+                        status: .failed,
+                        message: "本地待传区权限或路径错误：\(error.localizedDescription)"
+                    )
+                    await persist(event)
+                    events.append(event)
+                }
                 continue
             }
             let stagingScoped = stagingRoot.startAccessingSecurityScopedResource()
@@ -58,7 +104,6 @@ public actor TransferEngine {
                 }
             }
 
-            let stagedRecords = await database.stagedRecords(profileID: profile.id)
             for record in stagedRecords {
                 let stagedURL = stagingRoot.appendingPathComponent(record.stagedRelativePath)
                 guard fileManager.fileExists(atPath: stagedURL.path) else {
@@ -149,10 +194,23 @@ public actor TransferEngine {
 
         var authorizationURL: URL?
         var authorizationScoped = false
-        if profile.source.authorizationFolder.isConfigured,
-           let resolved = try? profile.source.authorizationFolder.resolvedURL() {
-            authorizationURL = resolved
-            authorizationScoped = resolved.startAccessingSecurityScopedResource()
+        if profile.source.authorizationFolder.isConfigured {
+            do {
+                let resolved = try profile.source.authorizationFolder.resolvedURL()
+                authorizationURL = resolved
+                authorizationScoped = resolved.startAccessingSecurityScopedResource()
+            } catch {
+                let event = makeEvent(
+                    profile: profile,
+                    sourcePath: sourceRoot.path,
+                    destinationPath: profile.destination.displayPath,
+                    byteCount: 0,
+                    status: .failed,
+                    message: "Nano 文件夹授权失效：\(error.localizedDescription)"
+                )
+                await persist(event)
+                return [event]
+            }
         }
         defer {
             if authorizationScoped {
@@ -160,10 +218,45 @@ public actor TransferEngine {
             }
         }
 
-        let candidates = discoverFiles(sourceRoot: sourceRoot, matcher: profile.source)
+        let candidates: [CandidateFile]
+        do {
+            try validateSourceRoot(sourceRoot, matcher: profile.source)
+            candidates = try discoverFiles(
+                sourceRoot: sourceRoot,
+                matcher: profile.source
+            )
+        } catch {
+            let event = makeEvent(
+                profile: profile,
+                sourcePath: sourceRoot.path,
+                destinationPath: profile.destination.displayPath,
+                byteCount: 0,
+                status: .failed,
+                message: error.localizedDescription
+            )
+            await persist(event)
+            return [event]
+        }
         guard !candidates.isEmpty else { return [] }
 
-        let destinationRoot = availableExistingFolder(profile.destination)
+        let destinationRoot: URL?
+        do {
+            destinationRoot = try availableExistingFolder(profile.destination)
+        } catch {
+            for candidate in candidates {
+                let event = makeEvent(
+                    profile: profile,
+                    sourcePath: candidate.url.path,
+                    destinationPath: profile.destination.displayPath,
+                    byteCount: candidate.byteCount,
+                    status: .failed,
+                    message: "NAS 目标权限或路径错误：\(error.localizedDescription)"
+                )
+                await persist(event)
+                events.append(event)
+            }
+            return events
+        }
         let destinationScoped = destinationRoot?.startAccessingSecurityScopedResource() ?? false
         defer {
             if destinationScoped {
@@ -360,7 +453,10 @@ public actor TransferEngine {
         return event
     }
 
-    private func matches(profile: IngestProfile, volume: VolumeDescriptor) -> Bool {
+    private func matchesIdentity(
+        profile: IngestProfile,
+        volume: VolumeDescriptor
+    ) -> Bool {
         guard profile.enabled else { return false }
         let matcher = profile.source
 
@@ -388,16 +484,7 @@ public actor TransferEngine {
             return false
         }
 
-        return matcher.relativeFolders.contains { relative in
-            let folder = safeRelativeURL(relative, under: volume.mountURL)
-            var isDirectory: ObjCBool = false
-            return folder != nil
-                && fileManager.fileExists(
-                    atPath: folder!.path,
-                    isDirectory: &isDirectory
-                )
-                && isDirectory.boolValue
-        }
+        return true
     }
 
     private struct CandidateFile {
@@ -410,7 +497,7 @@ public actor TransferEngine {
     private func discoverFiles(
         sourceRoot: URL,
         matcher: SourceMatcher
-    ) -> [CandidateFile] {
+    ) throws -> [CandidateFile] {
         let allowedExtensions = Set(
             matcher.fileExtensions.map {
                 $0.trimmingCharacters(in: CharacterSet(charactersIn: ". "))
@@ -426,13 +513,22 @@ public actor TransferEngine {
         ]
 
         for relativeFolder in matcher.relativeFolders {
-            guard let folder = safeRelativeURL(relativeFolder, under: sourceRoot),
-                  let enumerator = fileManager.enumerator(
-                    at: folder,
-                    includingPropertiesForKeys: resourceKeys,
-                    options: [.skipsHiddenFiles, .skipsPackageDescendants]
-                  ) else {
+            guard let folder = safeRelativeURL(relativeFolder, under: sourceRoot) else {
                 continue
+            }
+            var enumerationError: Error?
+            guard let enumerator = fileManager.enumerator(
+                at: folder,
+                includingPropertiesForKeys: resourceKeys,
+                options: [.skipsHiddenFiles, .skipsPackageDescendants],
+                errorHandler: { _, error in
+                    enumerationError = error
+                    return false
+                }
+            ) else {
+                throw NanoIngestError.unsupportedSource(
+                    "无法读取素材目录 \(folder.path)"
+                )
             }
 
             for case let url as URL in enumerator {
@@ -452,8 +548,46 @@ public actor TransferEngine {
                     modifiedAt: values.contentModificationDate ?? .distantPast
                 ))
             }
+            if let enumerationError {
+                throw enumerationError
+            }
         }
         return candidates.sorted { $0.relativePath < $1.relativePath }
+    }
+
+    private func validateSourceRoot(
+        _ sourceRoot: URL,
+        matcher: SourceMatcher
+    ) throws {
+        do {
+            _ = try fileManager.contentsOfDirectory(
+                at: sourceRoot,
+                includingPropertiesForKeys: nil,
+                options: [.skipsHiddenFiles]
+            )
+        } catch {
+            throw NanoIngestError.unsupportedSource(
+                "Nano 已挂载，但读取被拒绝：\(error.localizedDescription)"
+            )
+        }
+
+        let hasMediaFolder = matcher.relativeFolders.contains { relative in
+            guard let folder = safeRelativeURL(relative, under: sourceRoot) else {
+                return false
+            }
+            do {
+                return try folder.resourceValues(
+                    forKeys: [.isDirectoryKey]
+                ).isDirectory == true
+            } catch {
+                return false
+            }
+        }
+        guard hasMediaFolder else {
+            throw NanoIngestError.unsupportedSource(
+                "没有找到配置的素材目录：\(matcher.relativeFolders.joined(separator: "、"))"
+            )
+        }
     }
 
     private struct CopyOutcome {
@@ -619,16 +753,37 @@ public actor TransferEngine {
         )
     }
 
-    private func availableExistingFolder(_ reference: FolderReference) -> URL? {
-        guard reference.isConfigured,
-              let url = try? reference.resolvedURL() else {
-            return nil
+    private func availableExistingFolder(
+        _ reference: FolderReference
+    ) throws -> URL? {
+        guard reference.isConfigured else {
+            throw NanoIngestError.missingConfiguration("尚未选择目标文件夹")
+        }
+        let url = try reference.resolvedURL()
+        let scoped = url.startAccessingSecurityScopedResource()
+        defer {
+            if scoped {
+                url.stopAccessingSecurityScopedResource()
+            }
         }
         var isDirectory: ObjCBool = false
-        guard fileManager.fileExists(atPath: url.path, isDirectory: &isDirectory),
-              isDirectory.boolValue,
-              fileManager.isWritableFile(atPath: url.path) else {
+        guard fileManager.fileExists(atPath: url.path, isDirectory: &isDirectory) else {
             return nil
+        }
+        guard isDirectory.boolValue else {
+            throw NanoIngestError.destinationUnavailable(
+                "\(url.path) 不是文件夹"
+            )
+        }
+        let values = try url.resourceValues(
+            forKeys: [.isDirectoryKey, .isWritableKey]
+        )
+        guard values.isDirectory == true,
+              values.isWritable == true,
+              fileManager.isWritableFile(atPath: url.path) else {
+            throw NanoIngestError.destinationUnavailable(
+                "\(url.path) 存在，但 NanoIngest 没有写入权限"
+            )
         }
         return url
     }
