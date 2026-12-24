@@ -33,6 +33,7 @@ struct ReceiptStatus: View {
 
 struct ImportInspector: View {
     @EnvironmentObject private var model: AppModel
+    @EnvironmentObject private var state: LibraryState
     let file: ImportLedgerRecord?
     let count: Int
 
@@ -45,7 +46,9 @@ struct ImportInspector: View {
                             .font(.system(size: 40))
                             .symbolRenderingMode(.hierarchical)
                             .foregroundStyle(.secondary)
-                        Text(file.name).font(.headline).multilineTextAlignment(.center)
+                        Text(file.name)
+                            .font(state.screen == .history ? .system(size: 15, weight: .semibold) : .headline)
+                            .multilineTextAlignment(.center)
                         ReceiptStatus(file: file)
                         Button("在访达中显示") { model.reveal(file) }
                     }
@@ -93,7 +96,9 @@ struct ImportInspector: View {
 
     private func field(_ title: String, _ value: String) -> some View {
         VStack(alignment: .leading, spacing: 3) {
-            Text(title).font(.caption).foregroundStyle(.secondary)
+            Text(title)
+                .font(state.screen == .history ? .system(size: 12) : .caption)
+                .foregroundStyle(.secondary)
             Text(value).fixedSize(horizontal: false, vertical: true)
         }
         .frame(maxWidth: .infinity, alignment: .leading)

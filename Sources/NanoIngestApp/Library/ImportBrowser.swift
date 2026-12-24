@@ -7,8 +7,11 @@ struct ImportBrowser: View {
     @EnvironmentObject private var model: AppModel
     @EnvironmentObject private var state: LibraryState
     @Environment(\.interfaceMotion) private var motion
+    @Environment(\.font) private var windowFont
     @StateObject private var results = BrowserResults()
     @State private var columns = TableColumnCustomization<LedgerProjection.Row>()
+
+    private var isLedger: Bool { state.screen == .history }
 
     private var input: BrowserInput {
         BrowserInput(generation: model.library.generation, query: state.query,
@@ -24,16 +27,11 @@ struct ImportBrowser: View {
     var body: some View {
         VStack(spacing: 0) {
             if state.screen == .queue { QueueHeading() }
-            Group {
-                if state.screen == .history {
-                    // Use the native table metrics independently of the window's text size.
-                    table.environment(\.font, nil)
-                } else {
-                    table.environment(\.defaultMinListRowHeight, 28)
-                }
-            }
-            .alternatingRowBackgrounds(results.snapshot.rows.isEmpty ? .disabled : .enabled)
-            .overlay { placeholder }
+            table
+                .font(isLedger ? .system(size: 14) : windowFont)
+                .environment(\.defaultMinListRowHeight, 28)
+                .alternatingRowBackgrounds(results.snapshot.rows.isEmpty ? .disabled : .enabled)
+                .overlay { placeholder }
             footer
         }
         .inspector(isPresented: $state.inspector) {
@@ -59,7 +57,8 @@ struct ImportBrowser: View {
                     } else {
                         Image(systemName: "folder.fill").foregroundStyle(.blue)
                     }
-                    Text(row.name).lineLimit(1).truncationMode(.middle)
+                    Text(row.name)
+                        .lineLimit(1).allowsTightening(isLedger).truncationMode(.middle)
                 }
                 .help(row.record?.destinationRelativePath ?? row.name)
             }
@@ -145,7 +144,7 @@ struct ImportBrowser: View {
     @ToolbarContentBuilder
     private var tools: some ToolbarContent {
         ToolbarItem(placement: .principal) {
-            if state.screen == .history {
+            if isLedger {
                 Picker("筛选状态", selection: $state.query.filter) {
                     ForEach(HistoryFilter.allCases, id: \.self) { filter in
                         Text(filter.title).tag(filter)
@@ -246,10 +245,10 @@ struct ImportBrowser: View {
             }
         }
         .foregroundStyle(.secondary)
-        .font(.system(size: 13))
+        .font(.system(size: isLedger ? 14 : 13))
         .controlSize(.small)
         .padding(.horizontal, 16)
-        .frame(height: 34)
+        .frame(height: isLedger ? 36 : 34)
         .overlay(alignment: .top) { Divider() }
     }
 }
