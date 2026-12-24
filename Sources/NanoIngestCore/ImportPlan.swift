@@ -45,6 +45,7 @@ struct ImportPlan {
     }
 
     static func queued(_ record: ImportLedgerRecord, in root: MediaFolder, profile: IngestProfile) throws -> Self {
+        guard profile.accepts(record) else { throw QueueRouteError.destination }
         let input = try root.file(record.stagedRelativePath)
         let stamp = try input.stamp()
         guard stamp.size == record.sourceByteCount else {

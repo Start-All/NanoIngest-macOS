@@ -2,6 +2,44 @@ import XCTest
 @testable import NanoIngestCore
 
 final class QueueIntegrityTests: XCTestCase {
+    func testPendingDeliveryCannotBeRedirectedByRestoringADifferentDestination() async throws {
+        let f = try ImportFixture(online: false)
+        try f.clip()
+        let staged = await f.importFiles()
+        let copy = URL(fileURLWithPath: try XCTUnwrap(staged.first?.destinationPath))
+        let original = f.configuration
+        let other = f.root.appendingPathComponent("OtherShare")
+        try FileManager.default.createDirectory(at: other, withIntermediateDirectories: true)
+        f.profile.destination = FolderReference(displayPath: other.path)
+        let queued = await f.database.ledgerSnapshot()
+        XCTAssertThrowsError(try f.configuration.validateQueue(queued, previousFolder: original.stagingFolder))
+        let unexpected = await f.resume()
+        XCTAssertEqual(unexpected.map(\.status), [.failed])
+        XCTAssertTrue(try FileManager.default.contentsOfDirectory(atPath: other.path).isEmpty)
+        XCTAssertTrue(FileManager.default.fileExists(atPath: copy.path))
+        f.configuration = original
+        try FileManager.default.createDirectory(at: f.share, withIntermediateDirectories: true)
+        let restored = await f.resume()
+        XCTAssertEqual(restored.map(\.status), [.imported])
+        XCTAssertEqual(try Data(contentsOf: f.share.appendingPathComponent("clip.MP4")), Data("clip".utf8))
+    }
+
+    func testQueueAllowsBookmarkRenewalAndUnrelatedEditsButRequiresTheSameFolders() throws {
+        let f = try ImportFixture()
+        let record = f.record("clip.MP4", status: .staged)
+        let previous = f.configuration.stagingFolder
+        let other = IngestProfile()
+        f.configuration.profiles.append(other)
+        f.configuration.stagingFolder.bookmarkData = Data([1])
+        f.profile.destination.bookmarkData = Data([2])
+        XCTAssertNoThrow(try f.configuration.validateQueue([record], previousFolder: previous))
+        f.configuration.stagingFolder.displayPath = f.root.appendingPathComponent("OtherQueue").path
+        XCTAssertThrowsError(try f.configuration.validateQueue([record], previousFolder: previous))
+        XCTAssertNoThrow(try f.configuration.validateQueue([f.record("done.MP4")], previousFolder: previous))
+        f.configuration.profiles = [other]
+        XCTAssertThrowsError(try f.configuration.validateQueue([record], previousFolder: nil))
+    }
+
     func testQueueRetainsTamperedFileAndNeverOverwritesDestination() async throws {
         let f = try ImportFixture(online: false)
         f.profile.conflictPolicy = .replace
