@@ -1,52 +1,74 @@
 # NanoIngest
 
-[简体中文](../README.md) · [Download 0.2.0-preview.3](https://github.com/Start-All/NanoIngest-macOS/releases/tag/0.2.0-preview.3) · [Latest stable](https://github.com/Start-All/NanoIngest-macOS/releases/latest) · [Changelog](changelog.en.md) · [Report a problem](https://github.com/Start-All/NanoIngest-macOS/issues/new/choose) · [MIT](../LICENSE)
+[简体中文](../README.md) · [Quick start](#try-one-clip) · [Stable 0.1.1](https://github.com/Start-All/NanoIngest-macOS/releases/tag/0.1.1) · [0.2 Preview 3](https://github.com/Start-All/NanoIngest-macOS/releases/tag/0.2.0-preview.3) · [Changelog](changelog.en.md) · [Report an issue](https://github.com/Start-All/NanoIngest-macOS/issues/new/choose) · [MIT](../LICENSE)
 
-[![macOS build and tests](https://github.com/Start-All/NanoIngest-macOS/actions/workflows/ci.yml/badge.svg?branch=preview%2F0.2.0)](https://github.com/Start-All/NanoIngest-macOS/actions/workflows/ci.yml?query=branch%3Apreview%2F0.2.0)
+**Connect your DJI Osmo Nano and let your Mac organize new clips by capture date.** NanoIngest runs in the macOS menu bar. It copies clips to a NAS, an external drive or a local folder and uses an import ledger to avoid duplicates. By default it keeps the originals on the camera and reads each new copy back to verify its SHA-256 digest.
 
-**Connect your DJI Osmo Nano and let your Mac organize new clips by capture date.** Choose a NAS, external drive or local folder. By default, NanoIngest keeps camera originals and reads each new copy back to verify its SHA-256 digest. If the destination is offline, clips can wait on your Mac until it mounts again.
+If your NAS is offline, the default rule queues copies on your Mac. NanoIngest delivers those copies when the share mounts again, even if the camera is disconnected.
 
-![Overview during a simulated import showing file progress, write speed, devices, verification and pending transfers](media/transfer-en.png)
+![NanoIngest 0.2 preview during a simulated import from a camera to a NAS, with progress, speed, verification and queued files](media/transfer-en.png)
 
-[Everyday overview](media/overview-en.png) · [First setup](media/setup-en.png) · [Import Ledger](media/ledger-en.png) · [Offline transfer demo](demo.md#english)
-
-[Watch the Build 14 demo in Dark Mode](https://github.com/Start-All/NanoIngest-macOS/releases/download/0.2.0-preview.2/NanoIngest-Motion-en.mp4) · [中文浅色演示](https://github.com/Start-All/NanoIngest-macOS/releases/download/0.2.0-preview.2/NanoIngest-Motion-zh-Hans.mp4)
-
-The source and destination move below the progress ring during a transfer, then return to their original positions. Blue tracks writing and green tracks read-back. Check the Import Ledger for the verification result. To update progress directly and stop the sidebar highlight from sliding, turn on **System Settings → Accessibility → Display → Reduce motion**.
-
-The screenshots show Build 15. **Workspace** lists Overview, Transfer Queue and Import Ledger. Overview reads **Auto Import** during a transfer. **Manage** opens Import Rules and Storage & Network. At the bottom, **Settings** opens General preferences and the question mark opens Help & Access. Both videos show the earlier Build 14 sidebar.
+*Build 15 · Sample data* · [Overview](media/overview-en.png) · [First setup](media/setup-en.png) · [Import Ledger](media/ledger-en.png) · [Offline transfer demo](#overview-and-transfer-queue)
 
 ## Choose a build
 
-The current preview download is **0.2.0-preview.3 · Build 15** with English and Simplified Chinese interfaces. The download requires **Apple Silicon and macOS 14 or later**. It has an ad hoc signature and no Apple notarization. macOS may block it. You can [build from source](#build-and-test). The release page lists the SHA-256 digest of the ZIP.
+| Release | Interface and permissions | Download and guide |
+| --- | --- | --- |
+| **Stable 0.1.1** · Build 11 | Quick Setup in Simplified Chinese. Automatic imports require Full Disk Access. | [Download ZIP](https://github.com/Start-All/NanoIngest-macOS/releases/download/0.1.1/NanoIngest-0.1.1.zip) · [Stable guide](https://github.com/Start-All/NanoIngest-macOS/blob/0.1.1/docs/english.md) |
+| **0.2.0-preview.3** · Build 15 | English and Simplified Chinese. Grant access to the folders you choose. Track transfers, verification and the queue in one window. | [Download ZIP](https://github.com/Start-All/NanoIngest-macOS/releases/download/0.2.0-preview.3/NanoIngest-0.2.0.zip) · [Release notes](https://github.com/Start-All/NanoIngest-macOS/releases/tag/0.2.0-preview.3) |
 
-**Build 15** requires SHA-256 read-back for replacements, queue deliveries and direct imports before automatic removal of the originals. If a bookmark points elsewhere, select the folder again. Editing a Telegram token or chat ID turns off automatic sending. Confirm the recipient before enabling it again. [See all changes](changelog.en.md).
+Both downloads require **Apple Silicon and macOS 14 or later**. Both builds use ad hoc signing and have no Apple notarization. macOS may block them. You can also [build from source](#build-and-test).
 
-| Build | Use |
-| --- | --- |
-| [0.2.0 preview · Build 15](https://github.com/Start-All/NanoIngest-macOS/releases/tag/0.2.0-preview.3) | Use the updated sidebar, Import Ledger and Transfer Queue to check each copy. |
-| [0.1.1 stable · Build 11](https://github.com/Start-All/NanoIngest-macOS/releases/tag/0.1.1) | Use the original Chinese interface. See the [design notes](design.en.md). |
-| [0.1.2 preview · Build 12](https://github.com/Start-All/NanoIngest-macOS/releases/tag/0.1.2-preview.1) | Explore the previous bilingual interface. The [earlier 1.x snapshots](changelog.en.md) are for source review. |
+The steps and screenshots below cover **Build 15**. For the earlier bilingual preview, see the [0.1.2 guide](https://github.com/Start-All/NanoIngest-macOS/blob/0.1.2-preview.1/docs/english.md).
 
-> **Quit the previous copy before switching builds.** These versions share local settings and an import ledger. Finish pending transfers, back up `~/Library/Application Support/NanoIngest/` and keep the queue folder intact. Existing rules still apply, including deletion, replacement and notification options. Start with disposable clips and an empty destination.
+> **Before upgrading**, finish pending transfers, quit the old app and back up `~/Library/Application Support/NanoIngest/` and the queue folder. The builds share settings and an import ledger. Run only one copy at a time. Existing deletion, replacement and notification rules still apply.
+
+## What changed in Build 15
+
+- NanoIngest requires **SHA-256 read-back** when replacing a file or delivering a queued copy. The same check runs before automatic removal of an original after direct import. Duplicating a rule or pairing a different source turns off deletion for that rule.
+- **Camera disconnects and cleanup errors** stay visible even if a later delivery succeeds in the same run. If a saved permission points elsewhere, select the folder again.
+- **Import Ledger** sorts records created in the same second correctly. Batch actions recheck the list and selection. Page and transfer titles switch instantly. The Settings highlight spans the row, and the question mark still opens Help & Access independently.
+- NanoIngest distinguishes same-named SMB shares on different servers. Editing the **Telegram** token or chat ID turns off automatic sending. Check the recipient before enabling it again.
+
+[Full changelog](changelog.en.md) · [Compare Builds 14 and 15](https://github.com/Start-All/NanoIngest-macOS/compare/0.2.0-preview.2...0.2.0-preview.3)
 
 ## Try one clip
 
-1. Download `NanoIngest-0.2.0.zip` from the Build 15 release page. In the download folder, run `shasum -a 256 NanoIngest-0.2.0.zip` and compare the result with the release page. Unzip and move the app to Applications.
-2. Mount your share in Finder if you use a NAS. Open NanoIngest and click **Choose Destination** in **Overview**. Reopen the window from the menu bar at any time. Check **Settings → General** for version `0.2.0-preview.3 (15)`.
-3. Connect the camera and select **File Transfer → Internal Storage** on the device. When it appears in Finder, click **Choose Camera Folder** and select `DCIM`. The default rule looks for MP4 and MOV files under `DJI_001`.
-4. With both folders selected and **Auto Import** on, NanoIngest checks connected cameras. To review the rule first, turn off **Auto Import** before pairing, then click **Check Now** when ready. Grant access to selected locations when macOS prompts. Use **Help & Access** to test reads and writes.
-5. Select the clip in **Import Ledger** and open **File Info** to check the destination and verification method. Inspect the copy in Finder before deciding what to do with the original.
+1. Download `NanoIngest-0.2.0.zip` and verify it using the command below. Unzip the app, move it to Applications and check **Settings → General** for `0.2.0-preview.3 (15)`.
+2. Mount your share in Finder if you use a NAS. In **Overview**, click **Choose Destination**. Start with an empty folder and leave deletion off. To review the rule before importing, turn off **Auto Import** before pairing.
+3. Connect the camera and choose **File Transfer → Internal Storage**. When it appears in Finder, click **Choose Camera Folder** and select `DCIM`. The default rule looks for MP4 and MOV files under `DJI_001`.
+4. Grant access to the selected folders when macOS prompts. With **Auto Import** on, NanoIngest checks connected cameras after pairing. Otherwise, click **Check Now**. Test reads and writes under **Help & Access**.
+5. Select a clip in **Import Ledger** and open **File Info** to check its destination and verification method. Open the copy in Finder before deciding what to do with the original.
 
-For example, a clip recorded on January 17, 2026 in the rule’s time zone goes from `DCIM/DJI_001/DJI_0001.MP4` to `<destination>/2026/2026-01-17/DJI_0001.MP4` by default.
+<details>
+<summary>Verify the Build 15 ZIP with SHA-256</summary>
+
+Run this command in the folder containing the ZIP under its original name. Expect `NanoIngest-0.2.0.zip: OK`. If verification fails, stop and download the file again from the [release page](https://github.com/Start-All/NanoIngest-macOS/releases/tag/0.2.0-preview.3).
+
+```sh
+echo '0755153e0c8d0cb5a9380f127e2e6a389404259e290ac44a75978d3a9b746712  NanoIngest-0.2.0.zip' | shasum -a 256 -c -
+```
+
+</details>
+
+For example, a clip recorded on January 17, 2026 in the rule’s time zone keeps its filename.
+
+```text
+Camera         DCIM/DJI_001/DJI_0001.MP4
+Destination    <destination>/2026/2026-01-17/DJI_0001.MP4
+```
 
 ## Overview and Transfer Queue
 
-Overview normally shows the source, destination, recent files and queue usage. When a transfer starts, the same page shows live progress. **The ring tracks one phase of the current file.** Blue shows writing. Green shows read-back verification. A file can still be under verification after writing reaches 100%. Overview returns to its regular layout when the transfer ends. If you are on another page, you stay there.
+Overview normally shows the source, destination, recent files and queue usage. During a transfer its title changes to **Auto Import**. **The ring tracks one phase of the current file.** Blue shows writing and green shows read-back. Verification may still be running after writing reaches 100%. Overview returns to its regular layout when the transfer ends. If you are on another page, you stay there.
 
-![Two simulated clips transfer from the Mac and pass read-back checks as the queue drops to zero](media/offline-en.gif)
+![Two queued copies transfer from the Mac and pass read-back verification with the camera disconnected](media/offline-en.gif)
 
-The camera is already disconnected. Two copies totaling 2.35 GB are waiting on the Mac. They resume in order when the destination returns. All paths, permissions, files and speeds are [simulated](demo.md#english). The animation compresses time.
+In this example two files totaling 2.35 GB resume from the Mac when the destination returns. The [demo uses sample data](demo.md#english) and compresses transfer time. The [earlier videos](https://github.com/Start-All/NanoIngest-macOS/releases/tag/0.2.0-preview.2) show the Build 14 layout.
+
+**Workspace** contains Overview, Transfer Queue and Import Ledger. **Manage** contains Import Rules and Storage & Network. Open **NanoIngest → Activity Log** in the menu bar to see events since launch. Closing the log returns you to the same page.
+
+## Read the Import Ledger
 
 | Ledger state | What to check |
 | --- | --- |
@@ -106,7 +128,11 @@ Create a bot with `/newbot` in `@BotFather`. Keep its token private. Send `/star
 
 ## Build and test
 
-Use a full installation of Xcode 26 or later on a Mac. Run these commands from the repository root for this version. The tests use temporary files and require no camera or NAS.
+Run the following commands from the root of the `preview/0.2.0` checkout. For the exact release source, use the [Build 15 tag](https://github.com/Start-All/NanoIngest-macOS/tree/0.2.0-preview.3).
+
+[![0.2 preview build and tests](https://github.com/Start-All/NanoIngest-macOS/actions/workflows/ci.yml/badge.svg?branch=preview%2F0.2.0)](https://github.com/Start-All/NanoIngest-macOS/actions/workflows/ci.yml?query=branch%3Apreview%2F0.2.0)
+
+Use a Mac with a full installation of Xcode 26 or later. The tests use temporary directories and sample data. No camera or NAS is required.
 
 ```sh
 export DEVELOPER_DIR=/Applications/Xcode.app/Contents/Developer
@@ -116,6 +142,6 @@ zsh scripts/build-app.sh
 python3 scripts/check-package.py dist/NanoIngest-0.2.0.zip
 ```
 
-The build includes both language resources and a layered icon. The packaging script verifies the signature before and after extraction. A local ZIP may have a different digest from the published asset.
+[Build 15 on macOS CI](https://github.com/Start-All/NanoIngest-macOS/actions/runs/51502672706) passed 148 unit tests, 14 self-tests, localization checks and package checks. These tests did not cover physical cameras, live SMB shares, Telegram delivery or a Mac running macOS 14. Locally built ZIPs may have different digests from the published asset.
 
 Maintained by [@Start-All](https://github.com/Start-All). See [Contributing](contributing.en.md) and [How imports and recovery work](architecture.md#english). Released under the [MIT license](../LICENSE).
