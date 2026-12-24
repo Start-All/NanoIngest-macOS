@@ -1,6 +1,6 @@
 # Contributing to NanoIngest
 
-[中文指南](../CONTRIBUTING.md) · [Using the app](english.md) · [Changelog](changelog.en.md) · [Report a bug](https://github.com/Start-All/NanoIngest-macOS/issues/new/choose)
+[中文指南](../CONTRIBUTING.md) · [Using the app](english.md) · [Changelog](changelog.en.md) · [Import and recovery](architecture.md#english) · [Report a bug](https://github.com/Start-All/NanoIngest-macOS/issues/new/choose)
 
 English and Chinese reports are welcome. [@Start-All](https://github.com/Start-All) maintains the releases. Give both the version and build number because several early snapshots share a version. Follow the [private reporting process](../SECURITY.md) for vulnerabilities.
 
@@ -14,21 +14,24 @@ Use fictional paths. Exclude real footage, folder bookmarks, network names, devi
 
 | Symptom | Start here | Check |
 | --- | --- | --- |
-| Missing or duplicate mounts | [VolumeMonitor](../Sources/NanoIngestApp/VolumeMonitor.swift), [VolumeDescriptionParser](../Sources/NanoIngestCore/VolumeDescriptionParser.swift) | Late metadata, UUID conversion, unmount and reconnect |
-| Repeated SMB prompts or stalled discovery | [BonjourMonitor](../Sources/NanoIngestApp/BonjourMonitor.swift), [AppModel](../Sources/NanoIngestApp/AppModel.swift) | Mounted shares, permission rechecks, service reappearance |
+| Missing or duplicate mounts | [ImportCoordinator](../Sources/NanoIngestApp/ImportCoordinator.swift), [VolumeMonitor](../Sources/NanoIngestApp/VolumeMonitor.swift), [VolumeDescriptionParser](../Sources/NanoIngestCore/VolumeDescriptionParser.swift) | Late metadata, UUID conversion, unmount and reconnect |
+| Repeated SMB prompts or stalled discovery | [BonjourMonitor](../Sources/NanoIngestApp/BonjourMonitor.swift), [NetworkActions](../Sources/NanoIngestApp/NetworkActions.swift) | Mounted shares, permission rechecks, service reappearance |
 | Incorrect date or filename | [MediaDateReader](../Sources/NanoIngestCore/MediaDateReader.swift), [TemplateRenderer](../Sources/NanoIngestCore/TemplateRenderer.swift) | Metadata, time zone boundaries, unsafe components and collisions |
 | Retry, queue or duplicate problems | [TransferEngine](../Sources/NanoIngestCore/TransferEngine.swift), [ImportDatabase](../Sources/NanoIngestCore/ImportDatabase.swift) | Repeated mounts, offline recovery, same-path replacement |
-| Notification order or missing details | [AppModel](../Sources/NanoIngestApp/AppModel.swift), [TelegramClient](../Sources/NanoIngestApp/TelegramClient.swift) | Separate device connection from transfer start. Ejection must not wait for the network. |
+| Notification order or missing details | [TelegramComposer](../Sources/NanoIngestApp/TelegramComposer.swift), [TelegramOutbox](../Sources/NanoIngestApp/TelegramOutbox.swift) | Separate device connection from transfer start. Ejection must not wait for the network. |
+| Wrong workspace or counters | [ImportMonitor](../Sources/NanoIngestApp/Monitor/ImportMonitor.swift), [TransferStatistics](../Sources/NanoIngestApp/TransferStatistics.swift), [LedgerProjection](../Sources/NanoIngestApp/LedgerProjection.swift) | Empty scans, write and read-back transitions, rollback, selection under a filter |
 
-Branch from `main`. The archive branch is for historical reference. Add a temporary-file case to [NanoIngestSelfTest](../Sources/NanoIngestSelfTest/main.swift) for changes to the data path. Explain the original behavior, the fix, your checks and any untested hardware scenarios.
+Branch from `preview/0.2.0` for preview changes and `main` for other maintenance. The archive branch is for historical reference. Add a temporary-file case to the [core](../Tests/NanoIngestCoreTests) or [app](../Tests/NanoIngestAppTests) suite and keep the existing [NanoIngestSelfTest](../Sources/NanoIngestSelfTest/main.swift) cases. Explain the original behavior, the fix, your checks and any untested hardware scenarios.
 
 ## Build and check locally
 
-Use full Xcode. Adjust the path if Xcode is installed elsewhere. These commands match [CI](../.github/workflows/ci.yml).
+Use the full Xcode 26 toolchain or later. Adjust the path if Xcode is installed elsewhere. [CI](../.github/workflows/ci.yml) runs these checks for pushes to `main` and `preview/**` and pull requests targeting `main`.
 
 ```sh
 export DEVELOPER_DIR=/Applications/Xcode.app/Contents/Developer
 python3 scripts/check-privacy.py
+xcrun swift scripts/check-demo.swift
+xcrun swift test
 xcrun swift run NanoIngestSelfTest
 catalog="$(mktemp -d)"
 xcrun swift build --product NanoIngest \
@@ -36,10 +39,10 @@ xcrun swift build --product NanoIngest \
   -Xswiftc -emit-localized-strings-path -Xswiftc "$catalog"
 xcrun swift scripts/check-localizations.swift "$catalog"
 zsh scripts/build-app.sh
-python3 scripts/check-package.py dist/NanoIngest-0.1.2.zip
+python3 scripts/check-package.py dist/NanoIngest-0.2.0.zip
 ```
 
-The baseline has 14 self-tests. A failing test exits with a nonzero status. The packaging script reads [Info.plist](../Packaging/Info.plist), builds the icon, copies both language folders and the license, strips local paths and checks the signature again after unpacking. By default it uses ad hoc signing. A developer with an installed signing identity can set `NANOINGEST_SIGNING_IDENTITY`. Check notarization separately.
+Build 13 includes XCTest coverage and the original 14 self-tests. A failing test exits with a nonzero status. The packaging script reads [Info.plist](../Packaging/Info.plist), builds the icon, copies both language folders and the license, strips local paths and checks the signature again after unpacking. By default it uses ad hoc signing. A developer with an installed signing identity can set `NANOINGEST_SIGNING_IDENTITY`. Check notarization separately.
 
 For a new message, use `String(localized:)` and add matching entries under [en.lproj](../Packaging/en.lproj) and [zh-Hans.lproj](../Packaging/zh-Hans.lproj). Preserve interpolation arguments. Render [sample screens](demo.md#english) to check text fit. Keep compiler output local because it can include source paths.
 
@@ -53,6 +56,7 @@ Look for unexpected SMB hosts, private addresses, local paths, identifiers, cred
 
 Record each relevant check as passed, failed or untested.
 
+- [ ] **Overview.** An empty scan keeps the current layout. Check progress, read-back and return to the idle layout. Remain on the ledger during another transfer and verify that the selected page stays put.
 - [ ] **Online.** Import one known test clip. Compare source and destination with `shasum -a 256`. Check the date folder and ledger.
 - [ ] **Reconnect.** Eject and reconnect. Confirm no duplicate copy appears.
 - [ ] **Offline.** Disconnect the test share and import a new clip. Verify its queued status. Remount the share, then check the destination and local cleanup.
