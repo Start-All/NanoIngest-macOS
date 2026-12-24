@@ -89,15 +89,9 @@ private struct GeneralSettings: View {
                 }
                 .frame(maxWidth: .infinity, alignment: .leading)
             }.padding(.vertical, 5)
-            Toggle(isOn: $interfaceStyle.usesNativeStyle) {
-                VStack(alignment: .leading, spacing: 3) {
-                    Text("使用 macOS 原生样式")
-                    Text("关闭后使用「雾蓝」样式。")
-                        .font(.callout).foregroundStyle(.secondary)
-                }
-            }
-            .toggleStyle(.switch)
-            .accessibilityIdentifier("interfaceStyle")
+            Toggle("使用 macOS 原生样式", isOn: $interfaceStyle.usesNativeStyle)
+                .toggleStyle(.switch)
+                .accessibilityIdentifier("interfaceStyle")
             Toggle("登录时启动", isOn: Binding(get: { model.configuration.launchAtLogin }, set: { model.setLaunchAtLogin($0) }))
                 .disabled(model.configurationIssue != nil)
         }
