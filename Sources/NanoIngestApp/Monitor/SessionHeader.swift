@@ -3,7 +3,6 @@ import Charts
 import NanoIngestCore
 
 struct SessionHeader: View {
-    @Environment(\.compactOverview) private var short
     @Environment(\.overviewColumns) private var columns
     @Environment(\.interfaceMotion) private var motion
     let sample: TransferProgress
@@ -18,8 +17,8 @@ struct SessionHeader: View {
     var body: some View {
         let stacked = columns == .single
         GeometryReader { box in
-            let compact = box.size.width < 805
-            let diameter: CGFloat = stacked ? 90 : compact ? 104 : short ? 116 : 142
+            let compact = columns != .splitAll
+            let diameter: CGFloat = stacked ? 86 : compact ? 102 : 128
             let layout = stacked ? AnyLayout(VStackLayout(alignment: .leading, spacing: 12))
                                  : AnyLayout(HStackLayout(spacing: compact ? 13 : 17))
             layout {
@@ -29,17 +28,17 @@ struct SessionHeader: View {
                         VStack(alignment: .leading, spacing: compact ? 9 : 10) {
                             Text(headline)
                                 .immediateTitle()
-                                .font(.system(size: compact ? 24 : 31, weight: .bold))
+                                .font(compact ? .title.bold() : .largeTitle.bold())
                                 .lineLimit(1).minimumScaleFactor(0.72).allowsTightening(true)
-                                .frame(height: compact ? 30 : 38, alignment: .leading)
+                                .frame(minHeight: compact ? 26 : 32, alignment: .leading)
                                 .help(headline)
                                 .accessibilityAddTraits(.isHeader)
                             Text(sample.filename)
-                                .font(.system(size: compact ? 15 : 18)).lineLimit(1)
+                                .font(.workspaceBody).lineLimit(1)
                                 .minimumScaleFactor(0.88).truncationMode(.middle).help(sample.filename)
                             let done = FileSize.text(bytes)
                             Text("\(done) / \(FileSize.text(sample.totalBytes))")
-                                .font(.system(size: compact ? 15 : 18))
+                                .font(.workspaceBody)
                                 .foregroundStyle(.secondary).monospacedDigit()
                                 .lineLimit(1).minimumScaleFactor(0.8)
                         }
@@ -56,7 +55,7 @@ struct SessionHeader: View {
                     .frame(width: stacked ? box.size.width : box.size.width * (compact ? 0.385 : 0.478))
             }
         }
-        .frame(height: stacked ? 176 : short ? 128 : 158)
+        .frame(height: stacked ? 172 : columns == .splitRoute ? 120 : 146)
         .padding(.leading, stacked ? 0 : 10)
     }
 }
@@ -91,7 +90,6 @@ private struct FileGauge: View {
 }
 
 private struct RatePlot: View {
-    @Environment(\.compactOverview) private var short
     @Environment(\.overviewColumns) private var columns
     @Environment(\.interfaceMotion) private var motion
     let rate: TransferRate
@@ -110,10 +108,10 @@ private struct RatePlot: View {
         layout {
             VStack(alignment: .leading, spacing: 5) {
                 Text(checking ? String(localized: "校验速度") : String(localized: "写入速度"))
-                    .font(.system(size: 15)).foregroundStyle(.secondary)
+                    .font(.body).foregroundStyle(.secondary)
                 let speed = measuring ? rate.current : nil
                 Text(speed.map(Self.formatted) ?? "—")
-                    .font(.system(size: stacked ? 23 : 28, weight: .bold))
+                    .font(columns == .splitAll ? .largeTitle.bold() : .title.bold())
                     .monospacedDigit().lineLimit(1).minimumScaleFactor(0.8)
             }
             .frame(width: stacked ? 148 : nil, alignment: .leading)
@@ -137,7 +135,7 @@ private struct RatePlot: View {
                         .foregroundStyle(Color.secondary.opacity(0.24))
                 }
             }
-            .frame(height: short || stacked ? 62 : 90)
+            .frame(height: columns == .splitAll ? 84 : 60)
             .animation(motion.progress, value: points.last?.uptime)
             .accessibilityHidden(true)
         }

@@ -4,11 +4,10 @@ import NanoIngestCore
 struct SessionSummary: View {
     @EnvironmentObject private var model: AppModel
     @EnvironmentObject private var state: LibraryState
-    @Environment(\.compactOverview) private var compact
     let stats: TransferStatistics
 
     var body: some View {
-        VStack(alignment: .leading, spacing: compact ? 9 : 13) {
+        VStack(alignment: .leading, spacing: 9) {
             SectionHeading(title: title, link: String(localized: "查看记录")) { state.show(.all) }
             SummaryBlock {
                 SummaryLabel(symbol: stats.resuming ? "arrow.up" : "arrow.down", title: filedLabel, value: filedValue)
@@ -70,17 +69,15 @@ struct SessionSummary: View {
 }
 
 struct AttentionList: View {
-    @Environment(\.overviewColumns) private var columns
     @Environment(\.interfaceMotion) private var motion
     @EnvironmentObject private var model: AppModel
     @EnvironmentObject private var state: LibraryState
-    @Environment(\.compactOverview) private var compact
 
     private var count: Int { model.library.queued.count }
     private var failures: Bool { model.activity == .issue || model.statistics.cleanupFailures > 0 }
 
     var body: some View {
-        VStack(alignment: .leading, spacing: compact ? 9 : 13) {
+        VStack(alignment: .leading, spacing: 9) {
             SectionHeading(title: String(localized: "待处理"))
             SummaryBlock {
                 if let issue = model.blockingIssue {
@@ -102,11 +99,7 @@ struct AttentionList: View {
                     let amount = FileSize.text(model.library.queuedBytes)
                     action("tray", FileCount.queued(count),
                            String(localized: "已暂存在此 Mac · \(amount)")) {
-                        Button { state.navigate(.queue) } label: {
-                            Text("查看队列").font(columns == .single ? .body : .system(size: 15))
-                                .padding(.horizontal, columns == .single ? 0 : 6)
-                                .padding(.vertical, columns == .single ? 0 : 3)
-                        }
+                        Button("查看队列") { state.navigate(.queue) }
                     }
                 }
                 if model.library.cameraRetryCount > 0 {
@@ -128,17 +121,17 @@ struct AttentionList: View {
 
     private func action<Actions: View>(_ icon: String, _ heading: String, _ text: String,
                                        @ViewBuilder buttons: () -> Actions) -> some View {
-        HStack(spacing: compact ? 12 : 16) {
+        HStack(spacing: 12) {
             Image(systemName: icon)
-                .font(.system(size: compact ? 24 : 27, weight: .medium)).foregroundStyle(.orange).frame(width: 32)
+                .font(.title2.weight(.semibold)).foregroundStyle(.orange).frame(width: 24)
                 .accessibilityHidden(true)
             VStack(alignment: .leading, spacing: 4) {
-                Text(heading).font(.system(size: compact ? 16 : 19, weight: .semibold))
-                Text(text).font(.system(size: compact ? 14 : 16)).foregroundStyle(.secondary).lineLimit(2).help(text)
+                Text(heading).font(.workspaceBody.weight(.medium))
+                Text(text).font(.body).foregroundStyle(.secondary).lineLimit(2).help(text)
             }
             Spacer(minLength: 0)
-            buttons().fixedSize().controlSize(columns == .single ? .regular : .large)
+            buttons().fixedSize()
         }
-        .padding(.vertical, compact ? 9 : 10)
+        .padding(.vertical, 10)
     }
 }

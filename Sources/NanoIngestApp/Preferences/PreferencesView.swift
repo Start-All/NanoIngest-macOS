@@ -131,7 +131,9 @@ private struct DataSettings: View {
                 Text(model.ledgerRecords.count == 1 ? String(localized: "1 条记录")
                      : String(localized: "\(model.ledgerRecords.count) 条记录")).monospacedDigit()
             }
-            QueueUsage()
+            LabeledContent("本地待传区") {
+                QueueAmount().monospacedDigit()
+            }
             Button("打开应用数据文件夹", action: model.revealSupportFolder)
         }
         Section {

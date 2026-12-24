@@ -15,15 +15,16 @@ struct StorageSettings: View {
                        folder: model.configuration.stagingFolder, hint: String(localized: "选择本地待传文件夹"),
                        choose: model.chooseStagingFolder)
                 .disabled(!model.canChangeFolders)
-            HStack {
-                QueueUsage()
-                Spacer()
-                Button("查看队列") { state.navigate(.queue) }
-            }
-            let limit = model.configuration.stagingLimitGB
-            if limit > 0 {
-                ProgressView(value: min(Double(model.library.queuedBytes) / (Double(limit) * 1_000_000_000), 1))
-                    .accessibilityLabel("本地待传区")
+            VStack(spacing: 8) {
+                LabeledContent("本地待传区") {
+                    QueueAmount().monospacedDigit()
+                    Button("查看队列") { state.navigate(.queue) }
+                }
+                let limit = model.configuration.stagingLimitGB
+                if limit > 0 {
+                    ProgressView(value: min(Double(model.library.queuedBytes) / (Double(limit) * 1_000_000_000), 1))
+                        .accessibilityLabel("本地待传区")
+                }
             }
             TextField("暂存上限（GB，0 表示不限）",
                       value: Binding(get: { model.configuration.stagingLimitGB }, set: { model.configuration.stagingLimitGB = max(0, $0) }),

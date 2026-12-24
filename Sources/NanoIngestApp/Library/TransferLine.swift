@@ -17,7 +17,7 @@ struct TransferLine: View {
                 .contentTransition(.identity)
                 .symbolRenderingMode(.hierarchical)
                 .foregroundStyle(checking ? Color.green : Color.accentColor)
-                .font(.system(size: 32))
+                .font(.largeTitle)
                 .frame(width: 40, height: 40)
                 .accessibilityHidden(true)
             TransferReadout(sample: progress) { fraction, bytes in
@@ -39,7 +39,7 @@ struct TransferLine: View {
                         Spacer(minLength: 0)
                         Text("\(FileSize.text(bytes)) / \(total)").monospacedDigit().fixedSize()
                     }
-                    .font(.caption).foregroundStyle(.secondary)
+                    .font(.callout).foregroundStyle(.secondary)
                 }
             }
             .animation(motion.progress(to: progress.fraction), value: progress.fraction)

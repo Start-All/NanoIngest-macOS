@@ -2,7 +2,6 @@ import SwiftUI
 import NanoIngestCore
 
 struct OverviewHeading: View {
-    @Environment(\.compactOverview) private var compact
     @Environment(\.overviewColumns) private var columns
     @EnvironmentObject private var model: AppModel
     @Environment(\.interfaceMotion) private var motion
@@ -12,13 +11,13 @@ struct OverviewHeading: View {
         VStack(alignment: .leading, spacing: 7) {
             HStack(spacing: 10) {
                 Text(title)
-                    .font(.system(size: columns == .single ? 22 : compact ? 26 : 30, weight: .bold))
+                    .font(columns == .single ? .title.bold() : .largeTitle.bold())
                     .lineLimit(1).minimumScaleFactor(0.8).truncationMode(.middle).help(title)
                     .accessibilityAddTraits(.isHeader)
                     .immediateTitle()
                 if model.showsVerifiedCompletion {
                     Image(systemName: "checkmark.circle.fill")
-                        .font(.system(size: compact ? 23 : 27, weight: .medium))
+                        .font(.title.weight(.medium))
                         .foregroundStyle(.green)
                         .accessibilityHidden(true)
                         .transition(completionTransition.animation(motion.selection))
@@ -26,16 +25,15 @@ struct OverviewHeading: View {
                 Spacer(minLength: 0)
                 actions.fixedSize()
             }
-            .frame(height: compact ? 32 : 37, alignment: .leading)
-            Text(detail).font(.system(size: compact ? 14 : 16))
+            .frame(minHeight: 32, alignment: .leading)
+            Text(detail).font(.workspaceBody)
                 .foregroundStyle(.secondary)
                 .lineLimit(2, reservesSpace: true)
                 .fixedSize(horizontal: false, vertical: true).help(detail)
                 .immediateTitle()
         }
-        // Reserve the two-line explanation and bottom gap even when a
-        // short connection message replaces a long scan or permission hint.
-        .frame(height: compact ? 83 : 94, alignment: .topLeading)
+        // The two reserved lines keep the next panel still during connection checks.
+        .padding(.bottom, 10)
     }
 
     private var completionTransition: AnyTransition {
@@ -48,7 +46,7 @@ struct OverviewHeading: View {
 
     @ViewBuilder private var actions: some View {
         if model.waitingForEject != nil {
-            Button("取消弹出", action: model.cancelEject).controlSize(.large)
+            Button("取消弹出", action: model.cancelEject)
         } else if model.blockingIssue != nil {
             PreferencesButton(pane: .data, title: String(localized: "管理数据…"), symbol: "externaldrive")
         } else if model.isWorking || model.scanFeedback == .checking {
@@ -72,7 +70,7 @@ struct OverviewHeading: View {
         } else if !model.library.queued.isEmpty {
             Button(model.pendingAction, action: model.retryStagingNow).disabled(!model.canResume)
         } else if let date = model.statistics.finishedAt {
-            Text(date, format: .dateTime.month(.abbreviated).day().hour().minute()).font(.system(size: 14)).foregroundStyle(.secondary)
+            Text(date, format: .dateTime.month(.abbreviated).day().hour().minute()).foregroundStyle(.secondary)
         }
     }
 

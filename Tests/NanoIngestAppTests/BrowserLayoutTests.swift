@@ -26,4 +26,12 @@ final class BrowserLayoutTests: XCTestCase {
         XCTAssertEqual(BrowserPresentation(width: 960 - 215), .compact)
         XCTAssertEqual(BrowserPresentation(width: 1120 - 215), .regular)
     }
+
+    func testInspectorDoesNotOscillateWhileTheDividerSettles() {
+        XCTAssertEqual(BrowserPresentation(width: 860), .regular)
+        XCTAssertEqual(BrowserPresentation(width: 859, previous: .regular), .compact)
+        XCTAssertEqual(BrowserPresentation(width: 861, previous: .compact), .compact)
+        XCTAssertEqual(BrowserPresentation(width: 884, previous: .compact), .regular)
+        XCTAssertEqual(BrowserPresentation(width: 883, previous: .regular), .regular)
+    }
 }

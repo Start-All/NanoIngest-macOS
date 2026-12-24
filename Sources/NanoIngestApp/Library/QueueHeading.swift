@@ -52,17 +52,18 @@ struct QueueHeading: View {
     }
 
     private var summary: some View {
-        HStack(spacing: 16) {
+        HStack(spacing: 14) {
             Image(systemName: model.library.queued.isEmpty ? "tray.fill" : "tray.full.fill")
                 .contentTransition(motion.reduced ? .identity : .symbolEffect(.replace))
                 .animation(motion.feedback, value: model.library.queued.isEmpty)
-                .font(.system(size: 31)).symbolRenderingMode(.hierarchical)
+                .font(.largeTitle).symbolRenderingMode(.hierarchical)
+                .frame(width: 40, height: 40)
                 .foregroundStyle(.tint).accessibilityHidden(true)
             VStack(alignment: .leading, spacing: 4) {
                 QueueUsage()
                 if transfer == nil {
                     Text(detail)
-                        .font(.system(size: 14)).foregroundStyle(.secondary)
+                        .font(.body).foregroundStyle(.secondary)
                         .lineLimit(4)
                 }
             }
@@ -77,14 +78,21 @@ struct QueueHeading: View {
     }
 }
 
-struct QueueUsage: View {
+struct QueueAmount: View {
     @EnvironmentObject private var model: AppModel
+
     var body: some View {
         let used = FileSize.text(model.library.queuedBytes)
         let limit = model.configuration.stagingLimitGB
-        let title = Text("本地待传区").font(.system(size: 17, weight: .semibold))
-        let amount = Text(limit > 0 ? "\(used) / \(limit) GB" : used)
-            .foregroundStyle(.secondary).countChange(model.library.queuedBytes)
+        Text(limit > 0 ? "\(used) / \(limit) GB" : used)
+            .countChange(model.library.queuedBytes)
+    }
+}
+
+struct QueueUsage: View {
+    var body: some View {
+        let title = Text("本地待传区").font(.title3.weight(.semibold))
+        let amount = QueueAmount().font(.body).foregroundStyle(.secondary)
         ViewThatFits(in: .horizontal) {
             HStack { title; amount }
             VStack(alignment: .leading, spacing: 4) { title; amount }

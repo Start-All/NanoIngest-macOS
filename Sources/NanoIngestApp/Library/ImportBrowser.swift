@@ -16,7 +16,7 @@ struct BrowserColumns: Hashable {
 
     func nameLimit(in width: CGFloat) -> CGFloat {
         // Reserve each metadata column's reading width plus table spacing.
-        var reserved: CGFloat = 173
+        var reserved: CGFloat = 186
         if size == .visible { reserved += 100 }
         if updated == .visible { reserved += 177 }
         if location == .visible { reserved += 120 }
@@ -27,11 +27,15 @@ struct BrowserColumns: Hashable {
 enum BrowserPresentation: Equatable {
     case compact, regular
 
-    init?(width: CGFloat) {
+    init?(width: CGFloat, previous: BrowserPresentation? = nil) {
         // Split views propose small temporary sizes before layout. Wait until
         // there is room for the name and status before presenting anything.
         guard width >= 360 else { return nil }
-        self = width < 860 ? .compact : .regular
+        // Wait for a little extra room before restoring the inspector. A
+        // split-view divider settling near 860 pt should not swap the toolbar
+        // and file info sheet back and forth.
+        let threshold: CGFloat = previous == .compact ? 884 : 860
+        self = width < threshold ? .compact : .regular
     }
 }
 
@@ -41,7 +45,6 @@ struct ImportBrowser: View {
     @EnvironmentObject private var model: AppModel
     @EnvironmentObject private var state: LibraryState
     @Environment(\.interfaceMotion) private var motion
-    @Environment(\.font) private var windowFont
     @StateObject private var results = BrowserResults()
     @State private var columns = TableColumnCustomization<LedgerProjection.Row>()
     @State private var presentation: BrowserPresentation?
@@ -78,7 +81,7 @@ struct ImportBrowser: View {
                     // Only rebuild at a change of columns, never on each pixel.
                     .id(layout)
                     .frame(width: space.size.width, height: space.size.height)
-                    .font(isLedger ? .system(size: 14) : windowFont)
+                    .font(.workspaceBody)
                     .environment(\.defaultMinListRowHeight, 28)
                     .alternatingRowBackgrounds(results.snapshot.rows.isEmpty ? .disabled : .enabled)
                     .overlay { placeholder }
@@ -89,24 +92,18 @@ struct ImportBrowser: View {
             ImportInspector(file: selectedFile, count: selection.all.count)
                 .inspectorColumnWidth(min: 244, ideal: 282, max: 440)
         }
-        .onGeometryChange(for: BrowserPresentation?.self) { BrowserPresentation(width: $0.size.width) }
-            action: { if let value = $0 { presentation = value } }
+        .onGeometryChange(for: BrowserPresentation?.self) {
+            BrowserPresentation(width: $0.size.width, previous: presentation)
+        } action: { if let value = $0 { presentation = value } }
         .onChange(of: state.sheet?.id) {
             if compact && state.sheet != nil { state.inspector = false }
         }
         .sheet(isPresented: inspectorPresentation(.compact)) {
             VStack(spacing: 0) {
-                HStack {
-                    Text("文件信息").font(.headline)
-                    Spacer()
-                    Button("完成") { state.inspector = false }
-                        .keyboardShortcut(.defaultAction)
-                }
-                .padding()
-                Divider()
+                SheetHeader(title: String(localized: "文件信息")) { state.inspector = false }
                 ImportInspector(file: selectedFile, count: selection.all.count)
             }
-            .frame(width: 420, height: 360)
+            .frame(minWidth: 380, idealWidth: 420, minHeight: 320, idealHeight: 420)
         }
         .toolbar { tools }
         .searchable(text: $state.query.text, placement: .toolbar, prompt: Text("搜索"))
@@ -124,10 +121,10 @@ struct ImportBrowser: View {
                     if row.record != nil {
                         Image(systemName: "film").foregroundStyle(.secondary)
                     } else {
-                        Image(systemName: "folder.fill").foregroundStyle(.blue)
+                        Image(systemName: "folder.fill").foregroundStyle(Color.accentColor)
                     }
                     Text(row.name)
-                        .lineLimit(1).allowsTightening(isLedger).truncationMode(.middle)
+                        .lineLimit(1).allowsTightening(true).truncationMode(.middle)
                 }
                 .help(row.record?.destinationRelativePath ?? row.name)
             }
@@ -140,7 +137,7 @@ struct ImportBrowser: View {
                     Text(FileCount.text(folder.records.count)).foregroundStyle(.secondary)
                 }
             }
-            .width(min: 105, ideal: 118, max: 145)
+            .width(min: 118, ideal: 124, max: 145)
             .customizationID("status")
             TableColumn("位置", value: \.location) { row in
                 Text(row.location).lineLimit(1).truncationMode(.middle)
@@ -254,6 +251,7 @@ struct ImportBrowser: View {
                 Button("运行日志", systemImage: "waveform.path.ecg") { state.sheet = .activity }
                 PreferencesButton()
             }
+            .menuIndicator(.hidden)
             .help("更多操作")
             Toggle("文件信息", systemImage: "sidebar.right", isOn: $state.inspector.animation(motion.selection))
                 .help("文件信息")
@@ -341,10 +339,10 @@ struct ImportBrowser: View {
             }
         }
         .foregroundStyle(.secondary)
-        .font(.system(size: isLedger ? 14 : 13))
+        .font(.body)
         .controlSize(.small)
         .padding(.horizontal, 16)
-        .frame(height: isLedger ? 36 : 34)
+        .frame(height: 36)
         .overlay(alignment: .top) { Divider() }
     }
 }

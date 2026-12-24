@@ -40,6 +40,21 @@ final class InterfaceMotionTests: XCTestCase {
         XCTAssertEqual(OverviewColumns(width: 1080), .splitAll)
     }
 
+    func testVerticalResizingPreservesColumnsAndTightensSpacingGradually() {
+        for width: CGFloat in [399, 680, 745, 900] {
+            let expected = OverviewLayout(size: CGSize(width: width, height: 744))
+            var previous = OverviewLayout(size: CGSize(width: width, height: 470))
+            for height in 471...900 {
+                let layout = OverviewLayout(size: CGSize(width: width, height: CGFloat(height)))
+                XCTAssertEqual(layout.columns, expected.columns)
+                XCTAssertEqual(layout.inset, expected.inset)
+                XCTAssertGreaterThanOrEqual(layout.spacing, previous.spacing)
+                XCTAssertLessThanOrEqual(layout.spacing - previous.spacing, 1)
+                previous = layout
+            }
+        }
+    }
+
     @MainActor
     func testConnectionAndLongScanTitlesKeepTheOverviewHeightStable() {
         var profile = IngestProfile(destination: FolderReference(displayPath: "/Volumes/ExampleNAS/Clips"))
@@ -47,7 +62,7 @@ final class InterfaceMotionTests: XCTestCase {
         let camera = VolumeDescriptor(mountURL: URL(fileURLWithPath: "/Volumes/CameraDemo"),
                                       volumeName: profile.source.volumeName, deviceVendor: "DJI",
                                       deviceModel: "Osmo Nano", deviceProtocol: "USB", isRemovable: true)
-        for width: CGFloat in [440, 615, 850] {
+        for width: CGFloat in [371, 440, 560, 615, 850] {
             let model = AppModel(preview: AppConfiguration(profiles: [profile]))
             let state = LibraryState()
             let content = VStack(spacing: 0) {
@@ -56,7 +71,6 @@ final class InterfaceMotionTests: XCTestCase {
             }
             .environmentObject(model)
             .environmentObject(state)
-            .environment(\.compactOverview, width < 800)
             .environment(\.overviewColumns, OverviewColumns(width: width))
             .frame(width: width)
             let host = NSHostingView(rootView: content)

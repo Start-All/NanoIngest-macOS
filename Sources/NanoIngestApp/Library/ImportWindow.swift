@@ -1,6 +1,11 @@
 import SwiftUI
 import NanoIngestCore
 
+extension Font {
+    // Keep filenames and transfer details at the same reading size as the ledger.
+    static let workspaceBody = Font.system(size: 14)
+}
+
 enum ImportWindowLayout {
     static let minimum = CGSize(width: 680, height: 470)
     static let preferred = CGSize(width: 1120, height: 744)
@@ -121,6 +126,7 @@ struct ImportWindow: View {
             }
         }
         .lineLimit(1)
+        .padding(.leading, sidebar.visibility == .detailOnly ? 0 : 16)
         .immediateTitle()
     }
 
@@ -209,6 +215,22 @@ private struct SidebarFooter: View {
     }
 }
 
+struct SheetHeader: View {
+    let title: String
+    let done: () -> Void
+
+    var body: some View {
+        HStack {
+            Text(title).font(.title2.weight(.semibold)).accessibilityAddTraits(.isHeader)
+            Spacer()
+            Button("完成", action: done).keyboardShortcut(.defaultAction)
+        }
+        .padding(.horizontal, 20)
+        .padding(.vertical, 14)
+        Divider()
+    }
+}
+
 private struct DetailSheet<Content: View>: View {
     @Environment(\.dismiss) private var dismiss
     let title: String
@@ -216,13 +238,7 @@ private struct DetailSheet<Content: View>: View {
 
     var body: some View {
         VStack(spacing: 0) {
-            HStack {
-                Text(title).font(.title2.bold())
-                Spacer()
-                Button("完成") { dismiss() }.keyboardShortcut(.defaultAction)
-            }
-            .padding(18)
-            Divider()
+            SheetHeader(title: title) { dismiss() }
             content()
         }
         .frame(minWidth: 480, idealWidth: 612, minHeight: 348, idealHeight: 460)

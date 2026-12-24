@@ -7,7 +7,6 @@ struct DevicePath: View {
     @EnvironmentObject private var model: AppModel
     @EnvironmentObject private var state: LibraryState
     let profile: IngestProfile
-    @Environment(\.compactOverview) private var compact
     @Environment(\.overviewColumns) private var columns
     let live: Bool
     private var fromMac: Bool { live && model.activity == .resuming }
@@ -16,12 +15,12 @@ struct DevicePath: View {
 
     var body: some View {
         let layout = stacked ? AnyLayout(VStackLayout(alignment: .leading, spacing: live ? 6 : 11))
-                             : AnyLayout(HStackLayout(spacing: compact ? 10 : live ? 16 : 14))
+                             : AnyLayout(HStackLayout(spacing: 10))
         layout {
             if fromMac {
                 local
             } else if profile.source.authorizationFolder.isConfigured || live {
-                CameraEndpoint(profile: profile, leading: live)
+                CameraEndpoint(profile: profile)
             } else {
                 choice("camera", title: String(localized: "选择相机文件夹"), detail: String(localized: "选择相机上的 DCIM")) {
                     model.pairSource(for: profile.id)
@@ -31,20 +30,20 @@ struct DevicePath: View {
                 let direction = stacked ? AnyLayout(HStackLayout(spacing: 9)) : AnyLayout(VStackLayout(spacing: 3))
                 direction {
                     Image(systemName: stacked ? "arrow.down" : "arrow.right")
-                        .font(.system(size: stacked ? 15 : compact ? 20 : 23, weight: .semibold))
+                        .font(stacked ? .body.weight(.semibold) : .title2.weight(.semibold))
                         .frame(width: stacked ? 40 : nil)
                         .accessibilityHidden(true)
                     Text(fromMac ? String(localized: "补传") : toMac ? String(localized: "暂存") : String(localized: "直传"))
-                        .font(.system(size: compact ? 14 : 16))
+                        .font(.body)
                 }
                 .foregroundStyle(.secondary)
-                .frame(minWidth: compact ? 40 : 50)
+                .frame(minWidth: 48)
                 .fixedSize()
                 .accessibilityElement(children: .combine)
             } else if stacked {
                 Divider()
             } else {
-                Divider().frame(height: 78)
+                Divider().frame(height: 60).frame(width: 48)
             }
             if toMac {
                 local
@@ -56,9 +55,9 @@ struct DevicePath: View {
                 }
             }
         }
-        .frame(minHeight: live ? nil : (compact ? 103 : 146))
-        .padding(.horizontal, compact ? 14 : live ? 29 : 18)
-        .padding(.vertical, stacked ? 14 : live ? (compact ? 11 : 18) : 0)
+        .frame(minHeight: live || stacked ? nil : 118)
+        .padding(.horizontal, 16)
+        .padding(.vertical, stacked ? 14 : live ? 15 : 0)
     }
 
     private var local: some View {
@@ -73,18 +72,18 @@ struct DevicePath: View {
         let layout = stacked ? AnyLayout(HStackLayout(spacing: 9)) : AnyLayout(VStackLayout(spacing: 9))
         return layout {
             Image(systemName: icon)
-                .font(.system(size: stacked ? 28 : 35, weight: .medium)).foregroundStyle(.blue)
+                .font(.system(size: stacked ? 26 : 32, weight: .medium)).foregroundStyle(Color.accentColor)
                 .frame(width: stacked ? 40 : nil, height: 42).accessibilityHidden(true)
             VStack(alignment: stacked ? .leading : .center, spacing: stacked ? 4 : 9) {
                 Button(action: action) { Text(title) }.controlSize(.large)
                     .buttonStyle(.borderedProminent)
                     .disabled(!model.canChangeFolders)
-                Text(detail).font(.system(size: compact ? 13 : 15)).foregroundStyle(.secondary)
+                Text(detail).font(.body).foregroundStyle(.secondary)
                     .fixedSize(horizontal: false, vertical: true)
             }
         }
         .frame(maxWidth: .infinity, alignment: stacked ? .leading : .center)
-        .padding(.vertical, stacked ? 0 : compact ? 8 : 16)
+        .padding(.vertical, stacked ? 0 : 12)
     }
 }
 
@@ -92,7 +91,6 @@ struct CameraEndpoint: View {
     @EnvironmentObject private var model: AppModel
     @EnvironmentObject private var state: LibraryState
     let profile: IngestProfile
-    var leading = false
 
     var body: some View {
         let camera = model.attached(to: profile)
@@ -101,7 +99,7 @@ struct CameraEndpoint: View {
         let folder = profile.source.relativeFolders.first ?? ""
         let path = [first, folder == "." ? "" : folder].filter { !$0.isEmpty }.joined(separator: " / ")
         let permission = model.ruleAccess[profile.id]?.source.state ?? .checking
-        Endpoint(icon: "camera", name: name, hint: path, camera: true, leading: leading, disabled: !profile.enabled,
+        Endpoint(icon: "camera", name: name, hint: path, camera: true, disabled: !profile.enabled,
                  status: camera == nil ? .unavailable : permission,
                  help: String(localized: "查看设备")) { state.sheet = .camera(profile.id) }
     }
@@ -139,14 +137,12 @@ struct DestinationEndpoint: View {
 }
 
 private struct Endpoint: View {
-    @Environment(\.compactOverview) private var compact
     @Environment(\.overviewColumns) private var columns
     @Environment(\.interfaceMotion) private var motion
     let icon: String
     let name: String
     let hint: String
     var camera = false
-    var leading = false
     var disabled = false
     let status: PermissionState
     let help: String
@@ -154,28 +150,28 @@ private struct Endpoint: View {
 
     var body: some View {
         Button(action: action) {
-            HStack(spacing: compact ? 9 : 17) {
+            HStack(spacing: 10) {
                 Image(systemName: icon)
-                    .font(.system(size: compact ? 28 : camera ? 32 : 38, weight: .medium))
-                    .frame(width: compact ? 40 : 46).foregroundStyle(.blue).accessibilityHidden(true)
-                VStack(alignment: .leading, spacing: compact ? 4 : 5) {
-                    HStack(spacing: compact ? 5 : 8) {
-                        Text(name).font(.system(size: compact ? 16 : 19, weight: .semibold))
+                    .font(.system(size: camera ? 26 : 30, weight: .medium))
+                    .frame(width: 40).foregroundStyle(Color.accentColor).accessibilityHidden(true)
+                VStack(alignment: .leading, spacing: 4) {
+                    HStack(spacing: 6) {
+                        Text(name).font(.title3.weight(.semibold))
                             .lineLimit(1).minimumScaleFactor(0.8).truncationMode(.middle)
                             .help(name)
                         if columns == .single { Spacer(minLength: 0) }
-                        Circle().fill(availability.1).frame(width: 9, height: 9)
+                        Circle().fill(availability.1).frame(width: 8, height: 8)
                             .animation(motion.feedback, value: status)
-                        Text(availability.0).font(.system(size: compact ? 13 : 16)).foregroundStyle(.secondary).fixedSize()
+                        Text(availability.0).font(.body).foregroundStyle(.secondary).fixedSize()
                     }
-                    Text(hint).font(.system(size: compact ? 14 : 17)).foregroundStyle(.secondary)
+                    Text(hint).font(.body).foregroundStyle(.secondary)
                         .lineLimit(1).truncationMode(.middle).help(hint)
                 }
             }
             // Anchor the icon and both text baselines independently of the
             // localized status width, including the intermediate permission check.
-            .frame(maxWidth: columns == .single ? .infinity : compact ? 250 : 294, alignment: .leading)
-            .frame(maxWidth: .infinity, alignment: leading ? .leading : .center)
+            .frame(maxWidth: columns == .single ? .infinity : 268, alignment: .leading)
+            .frame(maxWidth: .infinity)
             .contentShape(Rectangle())
         }
         .buttonStyle(.plain).help(help)

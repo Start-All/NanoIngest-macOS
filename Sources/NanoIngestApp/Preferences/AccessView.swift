@@ -13,7 +13,7 @@ struct AccessView: View {
                     Text("在相机上选择“文件传输”及“内置存储”，然后在访达中确认可以看到 DCIM。使用 NAS 时，请先在访达中连接共享文件夹。")
                         .fixedSize(horizontal: false, vertical: true)
                 } header: {
-                    Text("连接相机和存储设备").font(.title2.bold())
+                    Text("连接相机和存储设备").font(.title2.weight(.semibold))
                 }
                 Section("文件与文件夹") {
                     if model.configuration.profiles.count > 1 {
@@ -55,10 +55,11 @@ struct AccessView: View {
                 Spacer()
                 Button("完成") { dismiss() }.keyboardShortcut(.defaultAction)
             }
-            .padding(16)
+            .padding(.horizontal, 20)
+            .padding(.vertical, 12)
         }
-        .frame(minWidth: 440, idealWidth: 548, maxWidth: 680,
-               minHeight: 360, idealHeight: 534, maxHeight: 760)
+        .frame(minWidth: 380, idealWidth: 548, maxWidth: 680,
+               minHeight: 360, idealHeight: 636, maxHeight: 760)
         .onAppear {
             selection = model.primaryProfile?.id
             model.refreshPermissionStatus()
