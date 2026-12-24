@@ -133,13 +133,14 @@ struct ImportWindow: View {
                 }
                 Text(title).accessibilityAddTraits(.isHeader)
             }
-            .font(.title2.weight(.semibold))
+            .font(browserPresentation == .compact ? .title2.weight(.semibold) : .system(size: 22, weight: .bold))
             .layoutPriority(1)
             if let subtitle {
-                Text(subtitle).font(.callout).foregroundStyle(.secondary)
+                Text(subtitle).font(.callout).foregroundStyle(.secondary).fixedSize()
             }
         }
         .lineLimit(1)
+        .fixedSize(horizontal: subtitle != nil, vertical: false)
         .padding(.leading, sidebar.visibility == .detailOnly ? 0 : 16)
         .immediateTitle()
     }
@@ -154,7 +155,53 @@ struct ImportWindow: View {
     }
 }
 
+// Respect the system's sidebar size preference while keeping the symbol,
+// label and pinned Settings row on the same baseline and scale.
+private struct SidebarMetrics {
+    let label: CGFloat
+    var symbol: CGFloat { label + 3 }
+    var contentHeight: CGFloat { label * 2 + 1 }
+    var heading: Font { .system(size: label - 2, weight: .semibold) }
+
+    init(_ size: SidebarRowSize) {
+        switch size {
+        case .small: label = 14
+        case .large: label = 19
+        default: label = 17
+        }
+    }
+}
+
+private struct SidebarLabel: View {
+    @Environment(\.sidebarRowSize) private var rowSize
+    @Environment(\.backgroundProminence) private var prominence
+    let title: String
+    let symbol: String
+    let selected: Bool
+
+    var body: some View {
+        let metrics = SidebarMetrics(rowSize)
+        HStack(spacing: 10) {
+            Image(systemName: symbol)
+                .font(.system(size: metrics.symbol))
+                .imageScale(.medium)
+                .frame(width: metrics.symbol + 4)
+                .foregroundStyle(prominence == .increased ? Color.primary :
+                    selected ? .accentColor : .primary.opacity(0.75))
+                .accessibilityHidden(true)
+            Text(title)
+                .font(.system(size: metrics.label))
+                .lineLimit(1).allowsTightening(true).minimumScaleFactor(0.8)
+        }
+        .padding(.leading, 5)
+        .frame(minHeight: metrics.contentHeight)
+        .immediateTitle()
+    }
+}
+
 struct WorkspaceSidebar: View {
+    @Environment(\.colorScheme) private var scheme
+    @Environment(\.sidebarRowSize) private var rowSize
     @EnvironmentObject private var state: LibraryState
     @EnvironmentObject private var model: AppModel
 
@@ -166,23 +213,35 @@ struct WorkspaceSidebar: View {
 
     var body: some View {
         List(selection: selection) {
-            Section("工作区") {
+            Section {
                 ForEach(Workspace.workItems, id: \.self) { item($0) }
+            } header: {
+                heading("工作区")
             }
-            Section("管理") {
+            Section {
                 ForEach(Workspace.managementItems, id: \.self) { item($0) }
+            } header: {
+                heading("管理")
             }
         }
         .listStyle(.sidebar)
+        .scrollContentBackground(.hidden)
         .safeAreaInset(edge: .bottom, spacing: 0) { SidebarFooter() }
+        .background { Color.blue.opacity(scheme == .dark ? 0.055 : 0.083).ignoresSafeArea() }
+    }
+
+    private func heading(_ title: LocalizedStringKey) -> some View {
+        Text(title).font(SidebarMetrics(rowSize).heading)
+            .foregroundStyle(.secondary)
+            .padding(.leading, 7)
+            .padding(.vertical, 7)
     }
 
     private func item(_ screen: Workspace) -> some View {
         let transferring = screen == .monitor && model.showsTransfer
-        return Label(screen.displayTitle(transferring: transferring),
-                     systemImage: transferring ? "arrow.down.circle.fill" : screen.symbol)
-            .lineLimit(1)
-            .immediateTitle()
+        let selected = !state.settingsSelected && state.screen == screen
+        return SidebarLabel(title: screen.displayTitle(transferring: transferring),
+                            symbol: transferring ? "arrow.down.circle.fill" : screen.symbol, selected: selected)
             .badge(screen == .queue ? model.library.queued.count : 0)
             .tag(screen)
     }
@@ -193,13 +252,7 @@ private struct SidebarFooter: View {
     @Environment(\.sidebarRowSize) private var rowSize
 
     // Allow for the native list's vertical insets around the single pinned row.
-    private var height: CGFloat {
-        switch rowSize {
-        case .small: return 50
-        case .large: return 60
-        default: return 54
-        }
-    }
+    private var height: CGFloat { SidebarMetrics(rowSize).contentHeight + 30 }
 
     var body: some View {
         List(selection: Binding<PreferencePane?>(
@@ -207,12 +260,13 @@ private struct SidebarFooter: View {
             set: { if $0 != nil { state.preferences(.general) } }
         )) {
             HStack {
-                Label("设置", systemImage: "gearshape")
+                SidebarLabel(title: String(localized: "设置"), symbol: "gearshape", selected: state.settingsSelected)
                 Spacer(minLength: 4)
                 Button {
                     state.sheet = .access
                 } label: {
                     Image(systemName: "questionmark.circle")
+                        .font(.system(size: SidebarMetrics(rowSize).symbol))
                         .frame(minWidth: 24, minHeight: 24)
                         .contentShape(Rectangle())
                 }
@@ -224,6 +278,7 @@ private struct SidebarFooter: View {
             .tag(PreferencePane.general)
         }
         .listStyle(.sidebar)
+        .scrollContentBackground(.hidden)
         .scrollDisabled(true)
         .frame(height: height)
     }

@@ -40,6 +40,18 @@ final class InterfaceMotionTests: XCTestCase {
         XCTAssertEqual(OverviewColumns(width: 1080), .splitAll)
     }
 
+    func testOverviewKeepsBothCardsWhenOnlyCompactTypeFits() {
+        let medium = OverviewLayout(size: CGSize(width: 760, height: 692))
+        let regular = OverviewLayout(size: CGSize(width: 904, height: 692))
+        XCTAssertEqual(medium.columns, .splitAll)
+        XCTAssertEqual(regular.columns, .splitAll)
+        XCTAssertTrue(medium.compact)
+        XCTAssertFalse(regular.compact)
+        XCTAssertLessThan(medium.cardInset, regular.cardInset)
+        XCTAssertEqual(regular.spacing, 24)
+        XCTAssertEqual(regular.verticalInset, 30)
+    }
+
     func testVerticalResizingPreservesColumnsAndTightensSpacingGradually() {
         for width: CGFloat in [399, 680, 745, 900] {
             let expected = OverviewLayout(size: CGSize(width: width, height: 744))
@@ -48,6 +60,9 @@ final class InterfaceMotionTests: XCTestCase {
                 let layout = OverviewLayout(size: CGSize(width: width, height: CGFloat(height)))
                 XCTAssertEqual(layout.columns, expected.columns)
                 XCTAssertEqual(layout.inset, expected.inset)
+                XCTAssertEqual(layout.compact, expected.compact)
+                XCTAssertGreaterThanOrEqual(layout.verticalInset, previous.verticalInset)
+                XCTAssertLessThanOrEqual(layout.verticalInset - previous.verticalInset, 1)
                 XCTAssertGreaterThanOrEqual(layout.spacing, previous.spacing)
                 XCTAssertLessThanOrEqual(layout.spacing - previous.spacing, 1)
                 previous = layout
@@ -62,17 +77,18 @@ final class InterfaceMotionTests: XCTestCase {
         let camera = VolumeDescriptor(mountURL: URL(fileURLWithPath: "/Volumes/CameraDemo"),
                                       volumeName: profile.source.volumeName, deviceVendor: "DJI",
                                       deviceModel: "Osmo Nano", deviceProtocol: "USB", isRemovable: true)
-        for width: CGFloat in [371, 440, 560, 615, 850] {
+        for width: CGFloat in [371, 440, 560, 600, 615, 720, 819, 820, 850, 905] {
             let model = AppModel(preview: AppConfiguration(profiles: [profile]))
             let state = LibraryState()
+            let layout = OverviewLayout(size: CGSize(width: width, height: 692))
             let content = VStack(spacing: 0) {
                 OverviewHeading()
                 SetupCard(profile: profile, live: false)
             }
             .environmentObject(model)
             .environmentObject(state)
-            .environment(\.overviewColumns, OverviewColumns(width: width))
-            .frame(width: width)
+            .environment(\.overviewLayout, layout)
+            .frame(width: width - 2 * layout.inset - (layout.compact ? 0 : 10))
             let host = NSHostingView(rootView: content)
             let original = host.fittingSize
             XCTAssertGreaterThan(original.height, 0)

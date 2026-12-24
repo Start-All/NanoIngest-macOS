@@ -29,6 +29,7 @@ struct RenderImports {
             .environment(\.colorScheme, dark ? .dark : .light)
             .frame(width: rect.width, height: rect.height)
             .background(Color(nsColor: .windowBackgroundColor))
+            .transaction { $0.disablesAnimations = true }
         let content = NSHostingView(rootView: pane)
         let holder = SampleWindow(contentRect: CGRect(origin: .zero, size: rect.size), styleMask: .borderless,
                                   backing: .buffered, defer: false)
@@ -52,8 +53,13 @@ struct RenderImports {
             }
             view.subviews.forEach(prepare)
         }
-        prepare(content)
         content.layoutSubtreeIfNeeded()
+        prepare(content)
+        // Changing the selection style can invalidate the outline's hosted
+        // cells. Let AppKit finish replacing them before caching the pane.
+        RunLoop.current.run(until: Date(timeIntervalSinceNow: 0.08))
+        content.layoutSubtreeIfNeeded()
+        content.displayIfNeeded()
         guard let layer = content.bitmapImageRepForCachingDisplay(in: content.bounds),
               let graphics = NSGraphicsContext(bitmapImageRep: bitmap) else { return }
         content.cacheDisplay(in: content.bounds, to: layer)

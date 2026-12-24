@@ -2,18 +2,18 @@ import SwiftUI
 import NanoIngestCore
 
 struct OverviewLibrary: View {
-    @Environment(\.overviewColumns) private var columns
+    @Environment(\.overviewLayout) private var metrics
     @EnvironmentObject private var model: AppModel
     @EnvironmentObject private var state: LibraryState
     @Environment(\.interfaceMotion) private var motion
 
     var body: some View {
-        let stacked = columns != .splitAll
+        let stacked = metrics.columns != .splitAll
         let layout = stacked ? AnyLayout(VStackLayout(spacing: 16))
-                             : AnyLayout(HStackLayout(alignment: .top, spacing: 16))
+                             : AnyLayout(HStackLayout(alignment: .top, spacing: metrics.compact ? 16 : 18))
         layout {
             VStack(alignment: .leading, spacing: 10) {
-                SectionHeading(title: String(localized: "最近文件"), link: String(localized: "查看全部")) {
+                SectionHeading(title: String(localized: "最近文件"), link: String(localized: "查看全部"), inCard: true) {
                     state.show(.all)
                 }
                 if model.library.recent.isEmpty {
@@ -35,12 +35,12 @@ struct OverviewLibrary: View {
                 }
             }
             .animation(motion.feedback, value: model.library.recent.first?.id)
-            .padding(16)
-            .frame(maxWidth: .infinity, minHeight: stacked ? 146 : 212, maxHeight: .infinity, alignment: .topLeading)
+            .padding(.horizontal, metrics.cardInset).padding(.vertical, metrics.compact ? 16 : 18)
+            .frame(maxWidth: .infinity, minHeight: stacked ? 146 : metrics.compact ? 212 : 244, maxHeight: .infinity, alignment: .topLeading)
             .overviewPanel()
             QueueOverview()
-                .frame(minWidth: 180, idealWidth: stacked ? nil : 250,
-                       maxWidth: stacked ? .infinity : 280,
+                .frame(minWidth: 180, idealWidth: stacked ? nil : metrics.compact ? 220 : 280,
+                       maxWidth: stacked ? .infinity : metrics.compact ? 228 : 310,
                        maxHeight: .infinity, alignment: .topLeading)
                 .overviewPanel()
         }
@@ -49,6 +49,7 @@ struct OverviewLibrary: View {
 }
 
 private struct RecentReceipt: View {
+    @Environment(\.overviewLayout) private var metrics
     @EnvironmentObject private var state: LibraryState
     @EnvironmentObject private var model: AppModel
     let file: ImportLedgerRecord
@@ -59,7 +60,8 @@ private struct RecentReceipt: View {
             GeometryReader { row in
                 HStack(spacing: 8) {
                     Image(systemName: "doc").foregroundStyle(.secondary).accessibilityHidden(true)
-                    Text(file.name).lineLimit(1).truncationMode(.middle).help(file.name)
+                    Text(file.name).font(.system(size: metrics.compact ? 14 : 15))
+                        .lineLimit(1).truncationMode(.middle).help(file.name)
                     Spacer(minLength: 0)
                     if row.size.width >= 400 {
                         Text(FileSize.text(file.sourceByteCount)).foregroundStyle(.secondary)
@@ -73,7 +75,7 @@ private struct RecentReceipt: View {
                 .frame(maxWidth: .infinity, maxHeight: .infinity, alignment: .leading)
                 .contentShape(Rectangle())
             }
-            .frame(height: 36)
+            .frame(height: metrics.compact ? 40 : 44)
         }
         .buttonStyle(.plain)
         .contextMenu {
@@ -84,6 +86,7 @@ private struct RecentReceipt: View {
 }
 
 private struct QueueOverview: View {
+    @Environment(\.overviewLayout) private var metrics
     @EnvironmentObject private var model: AppModel
     @EnvironmentObject private var state: LibraryState
     @Environment(\.interfaceMotion) private var motion
@@ -96,7 +99,7 @@ private struct QueueOverview: View {
                 state.navigate(.queue)
             } label: {
                 HStack {
-                    Text("待传队列").font(.title2.weight(.semibold)).accessibilityAddTraits(.isHeader)
+                    Text("待传队列").font(metrics.cardTitle).accessibilityAddTraits(.isHeader)
                     Spacer()
                     Image(systemName: "arrow.up.right").font(.headline).foregroundStyle(.secondary)
                 }
@@ -105,14 +108,14 @@ private struct QueueOverview: View {
             .buttonStyle(.plain)
             HStack(alignment: .firstTextBaseline, spacing: 6) {
                 Text(FileSize.text(model.library.queuedBytes))
-                    .font(.title.weight(.semibold))
+                    .font(.system(size: metrics.compact ? 25 : 28, weight: .semibold, design: .rounded))
                     .countChange(model.library.queuedBytes)
                 if limit > 0 {
-                    Text("/ \(limit) GB").font(.body).foregroundStyle(.secondary)
+                    Text("/ \(limit) GB").font(metrics.caption).foregroundStyle(.secondary)
                 }
             }
             .monospacedDigit().lineLimit(1).minimumScaleFactor(0.8)
-            .padding(.top, 4)
+            .padding(.top, metrics.compact ? 4 : 10)
             if limit > 0 {
                 ProgressView(value: min(1, Double(model.library.queuedBytes) / (Double(limit) * 1_000_000_000)))
                     .accessibilityLabel("本地待传区")
@@ -120,14 +123,15 @@ private struct QueueOverview: View {
             }
             if count == 0 {
                 Text("队列为空。目标离线时，可以先把文件暂存在此 Mac 上。")
-                    .foregroundStyle(.secondary).fixedSize(horizontal: false, vertical: true)
+                    .font(metrics.caption).foregroundStyle(.secondary).fixedSize(horizontal: false, vertical: true)
             } else {
-                Text(FileCount.queued(count)).font(.workspaceBody.weight(.medium)).countChange(count)
+                Text(FileCount.queued(count))
+                    .font(.system(size: metrics.compact ? 15 : 17, weight: .semibold)).countChange(count)
                 Button("查看队列") { state.navigate(.queue) }
             }
             Spacer(minLength: 0)
         }
         .animation(motion.feedback, value: count == 0)
-        .padding(16)
+        .padding(.horizontal, metrics.cardInset).padding(.vertical, metrics.compact ? 16 : 18)
     }
 }

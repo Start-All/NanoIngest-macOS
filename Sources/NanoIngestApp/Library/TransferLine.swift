@@ -17,7 +17,7 @@ struct TransferLine: View {
                 .contentTransition(.identity)
                 .symbolRenderingMode(.hierarchical)
                 .foregroundStyle(checking ? Color.green : Color.accentColor)
-                .font(.largeTitle)
+                .font(.system(size: 32))
                 .frame(width: 40, height: 40)
                 .accessibilityHidden(true)
             TransferReadout(sample: progress) { fraction, bytes in

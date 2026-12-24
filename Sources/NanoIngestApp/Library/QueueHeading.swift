@@ -56,17 +56,18 @@ struct QueueHeading: View {
             Image(systemName: model.library.queued.isEmpty ? "tray.fill" : "tray.full.fill")
                 .contentTransition(motion.reduced ? .identity : .symbolEffect(.replace))
                 .animation(motion.feedback, value: model.library.queued.isEmpty)
-                .font(.largeTitle).symbolRenderingMode(.hierarchical)
+                .font(.system(size: 31)).symbolRenderingMode(.hierarchical)
                 .frame(width: 40, height: 40)
                 .foregroundStyle(.tint).accessibilityHidden(true)
             VStack(alignment: .leading, spacing: 4) {
                 QueueUsage()
                 if transfer == nil {
                     Text(detail)
-                        .font(.body).foregroundStyle(.secondary)
+                        .foregroundStyle(.secondary)
                         .lineLimit(4)
                 }
             }
+            .font(compact ? .body : .workspaceBody)
         }
     }
 
@@ -91,8 +92,8 @@ struct QueueAmount: View {
 
 struct QueueUsage: View {
     var body: some View {
-        let title = Text("本地待传区").font(.title3.weight(.semibold))
-        let amount = QueueAmount().font(.body).foregroundStyle(.secondary)
+        let title = Text("本地待传区").font(.title2.weight(.semibold))
+        let amount = QueueAmount().foregroundStyle(.secondary)
         ViewThatFits(in: .horizontal) {
             HStack { title; amount }
             VStack(alignment: .leading, spacing: 4) { title; amount }

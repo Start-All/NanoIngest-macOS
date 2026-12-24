@@ -10,11 +10,11 @@ struct ImportMonitor: View {
         GeometryReader { space in
             let layout = OverviewLayout(size: space.size)
             ScrollView {
-                OverviewContent(live: model.showsTransfer, spacing: layout.spacing)
-                    .environment(\.overviewColumns, layout.columns)
+                OverviewContent(live: model.showsTransfer)
+                    .environment(\.overviewLayout, layout)
                     .frame(maxWidth: 1080)
                     .padding(.horizontal, layout.inset)
-                    .padding(.vertical, layout.spacing)
+                    .padding(.vertical, layout.verticalInset)
                     .frame(maxWidth: .infinity)
             }
         }
@@ -56,23 +56,36 @@ struct ImportMonitor: View {
 
 /// A shorter window tightens whitespace without changing type, file columns
 /// or the horizontal alignment of the source and destination.
-struct OverviewLayout {
+struct OverviewLayout: EnvironmentKey, Equatable {
+    static let defaultValue = OverviewLayout(size: ImportWindowLayout.preferred)
     let columns: OverviewColumns
+    let compact: Bool
     let spacing: CGFloat
+    let verticalInset: CGFloat
 
     init(size: CGSize) {
         columns = OverviewColumns(width: size.width)
-        spacing = min(20, max(12, 12 + (size.height - 490) / 24))
+        // Keep the two-column layout usable before there is room for the
+        // larger type, wider queue panel and full-size transfer readout.
+        compact = size.width < 820
+        let room = min(1, max(0, (size.height - 480) / 205))
+        spacing = 12 + (compact ? 4 : 12) * room
+        verticalInset = 12 + (compact ? 4 : 18) * room
     }
 
     var inset: CGFloat { columns == .single ? 14 : 20 }
+    var cardInset: CGFloat { compact ? 16 : 20 }
+    var cardTitle: Font { .system(size: compact ? 18 : 21, weight: .semibold) }
+    var caption: Font { .system(size: compact ? 13 : 15) }
+    var detail: Font { .system(size: compact ? 14 : 16) }
+    var summaryText: Font { .system(size: compact ? 15 : 18) }
+    var summaryIconWidth: CGFloat { compact ? 26 : 32 }
 }
 
 /// Use the actual detail pane, not the screen or the current device names.
 /// A short but wide window can still display both columns.
-enum OverviewColumns: EnvironmentKey {
+enum OverviewColumns {
     case single, splitRoute, splitAll
-    static let defaultValue: Self = .splitAll
 
     init(width: CGFloat) {
         // Leave space for two endpoints with their permission labels, then
@@ -84,9 +97,9 @@ enum OverviewColumns: EnvironmentKey {
 }
 
 extension EnvironmentValues {
-    var overviewColumns: OverviewColumns {
-        get { self[OverviewColumns.self] }
-        set { self[OverviewColumns.self] = newValue }
+    var overviewLayout: OverviewLayout {
+        get { self[OverviewLayout.self] }
+        set { self[OverviewLayout.self] = newValue }
     }
 }
 
@@ -94,8 +107,9 @@ extension EnvironmentValues {
 /// layouts together on the first sample so the route never covers the gauge.
 private struct OverviewContent: View {
     @EnvironmentObject private var model: AppModel
+    @Environment(\.overviewLayout) private var layout
     let live: Bool
-    let spacing: CGFloat
+    private var spacing: CGFloat { layout.spacing }
 
     var body: some View {
         VStack(alignment: .leading, spacing: 0) {
@@ -123,27 +137,34 @@ private struct OverviewContent: View {
                     .transition(.identity)
             }
         }
+        .padding(.horizontal, live || layout.compact ? 0 : 5)
     }
 }
 
 extension View {
-    func overviewPanel() -> some View {
-        background(Color(nsColor: .quaternaryLabelColor).opacity(0.34),
-                   in: RoundedRectangle(cornerRadius: 12, style: .continuous))
+    func overviewPanel(live: Bool = false) -> some View {
+        let border = RoundedRectangle(cornerRadius: live ? 12 : 13, style: .continuous)
+        let fill = live ? Color(nsColor: .quaternaryLabelColor).opacity(0.34)
+                        : Color(nsColor: .controlBackgroundColor)
+        return background(fill)
+            .clipShape(border)
+            .overlay(border.strokeBorder(Color(nsColor: .separatorColor).opacity(live ? 0 : 0.86), lineWidth: 0.8))
     }
 }
 
 struct SummaryBlock<Content: View>: View {
+    @Environment(\.overviewLayout) private var layout
     @ViewBuilder let content: () -> Content
     var body: some View {
         VStack(spacing: 0) { content() }
-            .padding(.horizontal, 16)
+            .padding(.horizontal, layout.compact ? 16 : 18)
             .padding(.vertical, 3)
             .overviewPanel()
     }
 }
 
 struct SummaryLabel: View {
+    @Environment(\.overviewLayout) private var layout
     @Environment(\.interfaceMotion) private var motion
     let symbol: String
     var color: Color = .accentColor
@@ -152,7 +173,7 @@ struct SummaryLabel: View {
     var confirmed = false
 
     var body: some View {
-        HStack(spacing: 12) {
+        HStack(spacing: layout.compact ? 12 : 14) {
             Group {
                 if motion.reduced {
                     Image(systemName: symbol)
@@ -161,35 +182,49 @@ struct SummaryLabel: View {
                         .symbolEffect(.bounce, options: .nonRepeating, value: confirmed)
                 }
             }
-            .font(.title2.weight(.semibold))
-            .frame(width: 24)
+            .font(.system(size: layout.compact ? 21 : 27, weight: .semibold))
+            .frame(width: layout.summaryIconWidth)
             .foregroundStyle(color)
             .accessibilityHidden(true)
-            Text(title).font(.workspaceBody.weight(.medium)).fixedSize()
+            Text(title).font(layout.summaryText.weight(.medium)).fixedSize()
             Spacer(minLength: 0)
             if !value.isEmpty {
-                Text(value).font(.workspaceBody)
+                Text(value).font(layout.summaryText)
+                    .foregroundStyle(.primary.opacity(0.85))
                     .monospacedDigit()
                     .multilineTextAlignment(.trailing)
                     .fixedSize(horizontal: false, vertical: true)
             }
         }
         .padding(.vertical, 6)
-        .frame(minHeight: 39)
+        .frame(minHeight: layout.compact ? 39 : 47)
         .accessibilityElement(children: .combine)
     }
 }
 
 struct SectionHeading: View {
+    @Environment(\.overviewLayout) private var layout
     let title: String
     var link: String? = nil
+    var inCard = false
     var action: (() -> Void)? = nil
     var body: some View {
         HStack {
-            Text(title).font(.title2.weight(.semibold)).accessibilityAddTraits(.isHeader)
+            Text(title)
+                .font(inCard ? layout.cardTitle : .system(size: layout.compact ? 21 : 24, weight: .semibold))
+                .accessibilityAddTraits(.isHeader)
             Spacer()
             if let action, let link {
-                Button(link, action: action).buttonStyle(.link).fixedSize()
+                Button(action: action) {
+                    HStack(spacing: 4) {
+                        Text(link).font(.system(size: layout.compact ? 14 : inCard ? 15 : 17, weight: .medium))
+                        if !inCard {
+                            Image(systemName: "chevron.forward").font(.caption.weight(.semibold))
+                                .accessibilityHidden(true)
+                        }
+                    }
+                }
+                .buttonStyle(.link).fixedSize()
             }
         }
     }

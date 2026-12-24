@@ -2,12 +2,13 @@ import SwiftUI
 import NanoIngestCore
 
 struct SessionSummary: View {
+    @Environment(\.overviewLayout) private var metrics
     @EnvironmentObject private var model: AppModel
     @EnvironmentObject private var state: LibraryState
     let stats: TransferStatistics
 
     var body: some View {
-        VStack(alignment: .leading, spacing: 9) {
+        VStack(alignment: .leading, spacing: metrics.compact ? 9 : 13) {
             SectionHeading(title: title, link: String(localized: "查看记录")) { state.show(.all) }
             SummaryBlock {
                 SummaryLabel(symbol: stats.resuming ? "arrow.up" : "arrow.down", title: filedLabel, value: filedValue)
@@ -69,6 +70,7 @@ struct SessionSummary: View {
 }
 
 struct AttentionList: View {
+    @Environment(\.overviewLayout) private var metrics
     @Environment(\.interfaceMotion) private var motion
     @EnvironmentObject private var model: AppModel
     @EnvironmentObject private var state: LibraryState
@@ -77,7 +79,7 @@ struct AttentionList: View {
     private var failures: Bool { model.activity == .issue || model.statistics.cleanupFailures > 0 }
 
     var body: some View {
-        VStack(alignment: .leading, spacing: 9) {
+        VStack(alignment: .leading, spacing: metrics.compact ? 9 : 13) {
             SectionHeading(title: String(localized: "待处理"))
             SummaryBlock {
                 if let issue = model.blockingIssue {
@@ -121,16 +123,17 @@ struct AttentionList: View {
 
     private func action<Actions: View>(_ icon: String, _ heading: String, _ text: String,
                                        @ViewBuilder buttons: () -> Actions) -> some View {
-        HStack(spacing: 12) {
+        HStack(spacing: metrics.compact ? 12 : 16) {
             Image(systemName: icon)
-                .font(.title2.weight(.semibold)).foregroundStyle(.orange).frame(width: 24)
+                .font(.system(size: metrics.compact ? 24 : 27, weight: .medium))
+                .foregroundStyle(.orange).frame(width: metrics.summaryIconWidth)
                 .accessibilityHidden(true)
             VStack(alignment: .leading, spacing: 4) {
-                Text(heading).font(.workspaceBody.weight(.medium))
-                Text(text).font(.body).foregroundStyle(.secondary).lineLimit(2).help(text)
+                Text(heading).font(.system(size: metrics.compact ? 16 : 19, weight: .semibold))
+                Text(text).font(metrics.detail).foregroundStyle(.secondary).lineLimit(2).help(text)
             }
             Spacer(minLength: 0)
-            buttons().fixedSize()
+            buttons().controlSize(metrics.compact ? .regular : .large).fixedSize()
         }
         .padding(.vertical, 10)
     }
