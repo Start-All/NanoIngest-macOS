@@ -16,22 +16,22 @@ struct ActivityLog: View {
 
     var body: some View {
         List(events) { event in
-            HStack(alignment: .top, spacing: 14) {
+            HStack(alignment: .top, spacing: 12) {
                 Image(systemName: status(event).0)
                     .foregroundStyle(status(event).1)
                     .font(.title3)
-                    .frame(width: 22)
+                    .frame(width: 24)
                 VStack(alignment: .leading, spacing: 5) {
                     Text(event.profileName + " · " + (event.sourcePath as NSString).lastPathComponent)
                         .font(.headline).lineLimit(1).truncationMode(.middle)
                     Text(event.message).foregroundStyle(.secondary).fixedSize(horizontal: false, vertical: true)
-                    Text(event.destinationPath).font(.caption).foregroundStyle(.secondary)
-                        .lineLimit(2).truncationMode(.middle)
+                    Text(event.destinationPath).font(.callout).foregroundStyle(.secondary)
+                        .lineLimit(2).truncationMode(.middle).help(event.destinationPath)
                 }
                 .textSelection(.enabled)
                 Spacer()
                 Text(event.timestamp, format: .dateTime.hour().minute().second())
-                    .monospacedDigit().foregroundStyle(.secondary)
+                    .font(.callout).monospacedDigit().foregroundStyle(.secondary).fixedSize()
             }
             .padding(.vertical, 7)
         }
@@ -58,14 +58,14 @@ struct ActivityLog: View {
                     Button("重新检查", systemImage: "arrow.clockwise", action: model.scanNow)
                         .disabled(!model.canScan).help("立即检查已挂载设备")
                 }
-                .padding(.horizontal, 18).padding(.vertical, 12)
+                .padding(.horizontal, 20).padding(.vertical, 12)
                 Divider()
             }.background(.bar)
         }
         .safeAreaInset(edge: .bottom, spacing: 0) {
             Text("本次启动以来最近的 60 项操作")
                 .font(.callout).foregroundStyle(.secondary)
-                .frame(maxWidth: .infinity, minHeight: 32)
+                .frame(maxWidth: .infinity, minHeight: 36)
                 .background(.bar)
         }
     }

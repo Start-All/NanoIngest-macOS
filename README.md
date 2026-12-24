@@ -4,7 +4,7 @@
 
 **Import DJI Osmo Nano footage automatically on your Mac.** When you connect the camera, NanoIngest sorts new clips by capture date on your NAS, an external drive or your Mac.
 
-[Download for macOS](#download) · [Watch the 21-second demo](https://github.com/Start-All/NanoIngest-macOS/releases/download/0.2.0/NanoIngest-Motion-en.mp4) · [User guide](docs/guide.en.md)
+[Download for macOS](#download) · [Watch the 21-second demo](https://github.com/Start-All/NanoIngest-macOS/releases/download/0.2.1/NanoIngest-Motion-en.mp4) · [User guide](docs/guide.en.md)
 
 NanoIngest runs in the menu bar and skips clips you’ve already imported. By default, it keeps the originals on the camera and reads each copy back to verify its SHA-256 digest.
 
@@ -12,7 +12,7 @@ NanoIngest runs in the menu bar and skips clips you’ve already imported. By de
 
 ![NanoIngest copying sample clips from a camera to a NAS, with progress, speed and verification results](docs/media/transfer-en.png)
 
-*0.2.0 stable · Build 17 · Sample data* · [Reconnection, import and verification timeline](docs/demo.md#english)
+*0.2.1 stable · Build 18 · Sample data* · [Reconnection, import and verification timeline](docs/demo.md#english)
 
 <details>
 <summary>Watch queued clips transfer when the NAS comes back online</summary>
@@ -25,7 +25,7 @@ NanoIngest runs in the menu bar and skips clips you’ve already imported. By de
 
 ## Download
 
-**[Download NanoIngest 0.2.0 (ZIP)](https://github.com/Start-All/NanoIngest-macOS/releases/download/0.2.0/NanoIngest-0.2.0.zip)** · [Release notes](https://github.com/Start-All/NanoIngest-macOS/releases/tag/0.2.0) · [Verify and install](docs/guide.en.md#install-or-upgrade)
+**[Download NanoIngest 0.2.1 (ZIP)](https://github.com/Start-All/NanoIngest-macOS/releases/download/0.2.1/NanoIngest-0.2.1.zip)** · [Release notes](https://github.com/Start-All/NanoIngest-macOS/releases/tag/0.2.1) · [Verify and install](docs/guide.en.md#install-or-upgrade)
 
 **Apple Silicon · macOS 14 or later · English and Simplified Chinese**
 

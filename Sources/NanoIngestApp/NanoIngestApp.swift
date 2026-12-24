@@ -18,7 +18,10 @@ struct NanoIngestApplication: App {
             }
             .windowToolbarStyle(.unified(showsTitle: false))
             .windowResizability(.contentMinSize)
-            .defaultSize(width: 1120, height: 744)
+            .defaultWindowPlacement { _, context in
+                let size = ImportWindowLayout.initialSize(in: context.defaultDisplay.visibleRect.size)
+                return WindowPlacement(nil, size: size)
+            }
             .restorationBehavior(.disabled)
             .defaultLaunchBehavior(delegate.showAtLaunch ? .presented : .suppressed)
             .commands {
@@ -87,8 +90,10 @@ final class AppDelegate: NSObject, NSApplicationDelegate {
                 window.toolbarStyle = .unified
                 window.titleVisibility = .hidden
                 window.isReleasedWhenClosed = false
-                window.setContentSize(NSSize(width: 1120, height: 744))
-                window.contentMinSize = NSSize(width: 900, height: 586)
+                let available = (window.screen ?? NSScreen.main)?.visibleFrame.size
+                window.setContentSize(available.map { ImportWindowLayout.initialSize(in: $0) }
+                                      ?? ImportWindowLayout.preferred)
+                window.contentMinSize = ImportWindowLayout.minimum
                 window.center()
                 window.setFrameAutosaveName("NanoIngestImports")
                 legacyWindow = window

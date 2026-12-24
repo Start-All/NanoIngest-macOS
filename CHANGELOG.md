@@ -2,9 +2,9 @@
 
 [Full changelog in English](docs/changelog.en.md) · [Releases](https://github.com/Start-All/NanoIngest-macOS/releases) · [简体中文](#简体中文)
 
-**[0.2.0 · Build 17](https://github.com/Start-All/NanoIngest-macOS/releases/tag/0.2.0)** adds an English interface, folder-specific permissions and a searchable Import Ledger. Overview shows the camera, destination and queued files, then switches to progress and verification during a transfer.
+**[0.2.1 · Build 18](https://github.com/Start-All/NanoIngest-macOS/releases/tag/0.2.1)** adapts the window and sidebar to available space, fixes toolbar flicker between Import Ledger and Transfer Queue, and restores the original idle menu bar icon.
 
-[Compare 0.1.1 and 0.2.0](https://github.com/Start-All/NanoIngest-macOS/compare/0.1.1...0.2.0) · [Upgrade guide](docs/guide.en.md#install-or-upgrade) · [Preview history](docs/changelog.en.md#020-preview--build-16)
+[Compare 0.2.0 and 0.2.1](https://github.com/Start-All/NanoIngest-macOS/compare/0.2.0...0.2.1) · [Upgrade guide](docs/guide.en.md#install-or-upgrade) · [Preview history](docs/changelog.en.md#020-preview--build-16)
 
 The 1.x tags reconstruct one day of development. The [0.1.1 release](https://github.com/Start-All/NanoIngest-macOS/releases/tag/0.1.1) uses a new bundle identifier and a rebuilt app package. The source snapshots use generic examples and test identifiers.
 
@@ -14,7 +14,18 @@ The 1.x tags reconstruct one day of development. The [0.1.1 release](https://git
 
 [中文首页](README.zh-Hans.md) · [使用指南](docs/guide.md) · [English changelog](docs/changelog.en.md)
 
-**[0.2.0 · Build 17](https://github.com/Start-All/NanoIngest-macOS/releases/tag/0.2.0) 是最新正式版。** 早期开发使用 1.x 编号。正式打包时改为 0.1.1，内部构建号延续到 11。本仓库提供经过隐私处理的源码和重新打包的应用，保留开发时的版本号与构建号。
+**[0.2.1 · Build 18](https://github.com/Start-All/NanoIngest-macOS/releases/tag/0.2.1) 是最新正式版。** 早期开发使用 1.x 编号。正式打包时改为 0.1.1，内部构建号延续到 11。本仓库提供经过隐私处理的源码和重新打包的应用，保留开发时的版本号与构建号。
+
+## 0.2.1 正式版 · Build 18
+
+[查看正式版](https://github.com/Start-All/NanoIngest-macOS/releases/tag/0.2.1) · [比较 0.2.0 与 0.2.1](https://github.com/Start-All/NanoIngest-macOS/compare/0.2.0...0.2.1) · [安装与升级](docs/guide.md#安装与升级)
+
+- 侧边栏可拖动调宽，也可用工具栏按钮收起。窗口变窄时自动收起，重新加宽后恢复。手动隐藏的侧边栏会保持隐藏。窗口最小可缩至 680 × 470 点。
+- 概览、待传队列、导入规则和设置会按可用空间调整布局。窄窗口下，账本和队列的「立即检查」和「按文件夹分组」移到「更多操作」，「文件信息」改用弹出面板。
+- 修复导入账本与待传队列切换时右上角的闪烁。搜索框和共用按钮保持原位，加载期间不会短暂显示另一页的记录。
+- 菜单栏仅在空闲时恢复带云朵标记的硬盘图标。传输、警告和待传状态的图标保持不变。
+
+导入引擎和数据格式与 0.2.0 保持一致。Build 18 通过 160 项单元测试和 14 项自测。
 
 ## 0.2.0 正式版 · Build 17
 

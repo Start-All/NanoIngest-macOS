@@ -7,7 +7,6 @@ struct InterfaceMotion {
 
     var selection: Animation? { reduced ? nil : .snappy(duration: 0.26, extraBounce: 0) }
     var feedback: Animation? { reduced ? nil : .easeOut(duration: 0.15) }
-    var hover: Animation? { reduced ? nil : .easeOut(duration: 0.10) }
     // The engine emits a sample about every 200 ms. Never spring past a measured value.
     var progress: Animation? { reduced ? nil : .linear(duration: 0.18) }
 
@@ -22,10 +21,6 @@ struct InterfaceMotion {
             insertion: .opacity.combined(with: .offset(y: 7)),
             removal: .opacity.animation(.easeOut(duration: 0.12))
         )
-    }
-
-    var badge: AnyTransition {
-        reduced ? .identity : .opacity.combined(with: .scale(scale: 0.82))
     }
 }
 

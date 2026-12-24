@@ -77,6 +77,12 @@ final class BrowserResults: ObservableObject {
         let input: BrowserInput
     }
 
+    // The toolbar lives across ledger/queue switches. Hide the other page's
+    // rows and actions until the async projection for this page is ready.
+    func snapshot(for screen: Workspace) -> LedgerProjection {
+        displayed?.screen == screen ? snapshot : LedgerProjection()
+    }
+
     func canEdit(model: AppModel, state: LibraryState) -> Bool {
         model.canChangeFolders && displayed == BrowserInput(model: model, state: state)
     }

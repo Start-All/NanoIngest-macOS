@@ -21,7 +21,9 @@ struct ReceiptStatus: View {
                 .contentTransition(motion.reduced ? .identity : .symbolEffect(.replace))
                 .foregroundStyle(indicator.1)
                 .frame(width: 16)
+                .accessibilityHidden(true)
             Text(file.statusName)
+                .allowsTightening(true)
                 .contentTransition(motion.reduced ? .identity : .opacity)
         }
         .animation(motion.feedback, value: file.statusName)
@@ -33,7 +35,6 @@ struct ReceiptStatus: View {
 
 struct ImportInspector: View {
     @EnvironmentObject private var model: AppModel
-    @EnvironmentObject private var state: LibraryState
     let file: ImportLedgerRecord?
     let count: Int
 
@@ -43,11 +44,13 @@ struct ImportInspector: View {
                 VStack(alignment: .leading, spacing: 14) {
                     VStack(spacing: 9) {
                         Image(systemName: "film")
-                            .font(.system(size: 40))
+                            .font(.largeTitle).imageScale(.large)
                             .symbolRenderingMode(.hierarchical)
                             .foregroundStyle(.secondary)
+                            .accessibilityHidden(true)
                         Text(file.name)
-                            .font(state.screen == .history ? .system(size: 15, weight: .semibold) : .headline)
+                            .font(.title3.weight(.semibold))
+                            .allowsTightening(true)
                             .multilineTextAlignment(.center)
                         ReceiptStatus(file: file)
                         Button("在访达中显示") { model.reveal(file) }
@@ -59,7 +62,8 @@ struct ImportInspector: View {
                     field(String(localized: "副本校验"), file.checkDescription)
                     field(String(localized: "文件大小"), FileSize.text(file.sourceByteCount))
                     if let date = file.mediaDate {
-                        field(String(localized: "拍摄时间"), captureDate(date, zone: file.mediaTimeZoneIdentifier))
+                        let zone = file.mediaTimeZoneIdentifier
+                        field(String(localized: "拍摄时间"), captureDate(date, zone: zone), zone: zone)
                     }
                     field(String(localized: "更新时间"), file.updatedAt.formatted(date: .abbreviated, time: .standard))
                     Divider()
@@ -80,6 +84,7 @@ struct ImportInspector: View {
                         field(String(localized: "源文件 SHA-256"), file.contentSHA256)
                     }
                 }
+                .font(.body)
                 .padding(18)
                 .textSelection(.enabled)
             }
@@ -94,12 +99,19 @@ struct ImportInspector: View {
         }
     }
 
-    private func field(_ title: String, _ value: String) -> some View {
+    private func field(_ title: String, _ value: String, zone: String = "") -> some View {
         VStack(alignment: .leading, spacing: 3) {
             Text(title)
-                .font(state.screen == .history ? .system(size: 12) : .caption)
+                .font(.callout)
                 .foregroundStyle(.secondary)
-            Text(value).fixedSize(horizontal: false, vertical: true)
+            if zone.isEmpty {
+                Text(value).fixedSize(horizontal: false, vertical: true)
+            } else {
+                ViewThatFits(in: .horizontal) {
+                    Text(value + " · " + zone).fixedSize()
+                    Text(value + "\n" + zone).fixedSize(horizontal: false, vertical: true)
+                }
+            }
         }
         .frame(maxWidth: .infinity, alignment: .leading)
     }
@@ -107,6 +119,6 @@ struct ImportInspector: View {
     private func captureDate(_ date: Date, zone: String) -> String {
         var format = Date.FormatStyle(date: .abbreviated, time: .standard)
         format.timeZone = TimeZone(identifier: zone) ?? .current
-        return date.formatted(format) + " · " + zone
+        return date.formatted(format)
     }
 }

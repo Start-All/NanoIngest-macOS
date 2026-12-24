@@ -4,7 +4,7 @@
 
 [Home](../README.md) · [User guide](guide.en.md) · [0.1.1 design notes](design.en.md) · [Contributing](contributing.en.md) · [简体中文](#简体中文)
 
-This guide covers import and recovery in [0.2.0 · Build 17](changelog.en.md). NanoIngest finds new clips, organizes them, records the evidence for each copy and keeps offline work recoverable. Mounting, writing, verification, persistence and ejection have separate outcomes.
+This guide covers import and recovery in [0.2.1 · Build 18](changelog.en.md). NanoIngest finds new clips, organizes them, records the evidence for each copy and keeps offline work recoverable. Mounting, writing, verification, persistence and ejection have separate outcomes.
 
 ## From connection to copy
 
@@ -56,7 +56,7 @@ Both automatic eject options start off. An empty scan starts a ten-second countd
 
 [English](#english) · [中文首页](../README.zh-Hans.md) · [使用指南](guide.md) · [0.1.1 设计记录](../NanoIngest-0.1.1-design.md) · [开发指南](../CONTRIBUTING.md#简体中文)
 
-本文介绍 [0.2.0 · Build 17](../CHANGELOG.md#简体中文) 的导入与恢复流程。用户选好相机和目标后，应用要能识别新素材、按规则归档、说明副本是否可用，并在目标离线时保留可恢复的任务。设备挂载、写入完成、校验通过、账本保存和安全弹出各有独立的结果。
+本文介绍 [0.2.1 · Build 18](../CHANGELOG.md#简体中文) 的导入与恢复流程。用户选好相机和目标后，应用要能识别新素材、按规则归档、说明副本是否可用，并在目标离线时保留可恢复的任务。设备挂载、写入完成、校验通过、账本保存和安全弹出各有独立的结果。
 
 ## 从接入到写入
 

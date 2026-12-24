@@ -15,14 +15,16 @@ struct CameraDetails: View {
                     HStack(spacing: 16) {
                         Image(systemName: "camera.fill")
                             .symbolRenderingMode(.hierarchical)
-                            .font(.system(size: 46)).foregroundStyle(.tint)
+                            .font(.largeTitle).imageScale(.large).foregroundStyle(.tint)
+                            .frame(width: 44, height: 44).accessibilityHidden(true)
                         VStack(alignment: .leading, spacing: 5) {
-                            Text(profile.displayName).font(.title2.weight(.semibold))
+                            Text(profile.displayName).font(.title3.weight(.semibold))
+                                .lineLimit(2).truncationMode(.middle).help(profile.displayName)
                             Text(volume != nil ? String(localized: "已连接") : String(localized: "未连接"))
                                 .foregroundStyle(.secondary)
                         }
                         Spacer()
-                        Button("编辑规则") { state.editRule(id) }
+                        Button("编辑规则") { state.editRule(id) }.fixedSize()
                     }.padding(.vertical, 6)
                     if let volume {
                         LabeledContent("卷名称", value: volume.volumeName)
@@ -57,8 +59,9 @@ struct CameraDetails: View {
                     Button("检查访问权限…", systemImage: "checkmark.shield") { state.sheet = .access }
                         .help("检查访问权限…")
                 }
-                .padding(.horizontal, 18).padding(.vertical, 12)
+                .padding(.horizontal, 20).padding(.vertical, 12)
                 .background(.bar)
+                .overlay(alignment: .top) { Divider() }
             }
         }
     }

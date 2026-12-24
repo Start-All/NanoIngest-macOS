@@ -1,6 +1,6 @@
 # NanoIngest 0.1.1 design and implementation
 
-[Using NanoIngest](guide.en.md) · [Build history](changelog.en.md) · [0.2.0 implementation](architecture.md#english) · [中文原文](../NanoIngest-0.1.1-design.md)
+[Using NanoIngest](guide.en.md) · [Build history](changelog.en.md) · [0.2.1 implementation](architecture.md#english) · [中文原文](../NanoIngest-0.1.1-design.md)
 
 **July 25, 2026 · Build 11.** These notes describe the 0.1.1 design. The [source for this version](https://github.com/Start-All/NanoIngest-macOS/tree/0.1.1) is available under its own tag.
 

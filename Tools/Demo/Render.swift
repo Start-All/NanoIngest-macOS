@@ -40,6 +40,19 @@ struct RenderImports {
         holder.orderFrontRegardless()
         defer { holder.close() }
         RunLoop.current.run(until: Date(timeIntervalSinceNow: 0.11))
+        // A source-list selection normally uses window-server vibrancy, which
+        // cacheDisplay cannot capture. Use the opaque AppKit selection only here.
+        func prepare(_ view: NSView) {
+            if let table = view as? NSOutlineView {
+                table.selectionHighlightStyle = .regular
+            }
+            if let effect = view as? NSVisualEffectView {
+                effect.blendingMode = .withinWindow
+                effect.state = .active
+            }
+            view.subviews.forEach(prepare)
+        }
+        prepare(content)
         content.layoutSubtreeIfNeeded()
         guard let layer = content.bitmapImageRepForCachingDisplay(in: content.bounds),
               let graphics = NSGraphicsContext(bitmapImageRep: bitmap) else { return }
@@ -107,15 +120,18 @@ struct RenderImports {
             let rect = surface.bounds
             let bitmap = surface.bitmapImageRepForCachingDisplay(in: rect)!
             surface.cacheDisplay(in: rect, to: bitmap)
-            // The sidebar spans the title bar. Keep its full-height capture
-            // intact so a second rectangular pane cannot cover the corners.
-            if #available(macOS 26, *), state.inspector,
-               let file = model.ledgerRecords.first(where: { state.selected.contains(.file($0.id)) }) {
+            // On macOS 26 the floating panes are separate glass surfaces. Draw
+            // their actual views once more in an opaque, offscreen host.
+            if #available(macOS 26, *) {
                 func snapshot(_ parent: NSView) {
                     if let split = parent as? NSSplitView {
-                        for view in split.arrangedSubviews {
+                        for view in split.arrangedSubviews where !split.isSubviewCollapsed(view) {
                             let pane = view.convert(view.bounds, to: surface).intersection(window.contentLayoutRect)
-                            if pane.maxX > rect.width - 30 && pane.width < 450 {
+                            if pane.minX == 0 && pane.width < 320 {
+                                exportPane(WorkspaceSidebar(), rect: pane, frame: surface,
+                                           bitmap: bitmap, model: model, state: state, language: language, dark: dark)
+                            } else if pane.maxX > rect.width - 30 && pane.width < 450 && state.inspector,
+                                      let file = model.ledgerRecords.first(where: { state.selected.contains(.file($0.id)) }) {
                                 exportPane(ImportInspector(file: file, count: 1), rect: pane, frame: surface,
                                            bitmap: bitmap, model: model, state: state, language: language, dark: dark)
                             }

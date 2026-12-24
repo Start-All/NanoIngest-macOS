@@ -117,7 +117,7 @@ extension AppModel {
         if isWorking { return "arrow.triangle.2.circlepath" }
         if blockingIssue != nil || activity == .issue { return "exclamationmark.triangle" }
         if !library.queued.isEmpty { return "tray.full" }
-        return "externaldrive"
+        return "externaldrive.badge.icloud"
     }
 }
 

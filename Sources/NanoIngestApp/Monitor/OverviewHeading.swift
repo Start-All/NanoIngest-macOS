@@ -2,41 +2,38 @@ import SwiftUI
 import NanoIngestCore
 
 struct OverviewHeading: View {
-    @Environment(\.compactOverview) private var compact
+    @Environment(\.overviewColumns) private var columns
     @EnvironmentObject private var model: AppModel
     @Environment(\.interfaceMotion) private var motion
     @EnvironmentObject private var state: LibraryState
 
     var body: some View {
-        HStack(spacing: 14) {
-            VStack(alignment: .leading, spacing: 7) {
-                HStack(spacing: 10) {
-                    Text(title)
-                        .font(.system(size: compact ? 26 : 30, weight: .bold))
-                        .lineLimit(1).truncationMode(.middle).help(title)
-                        .accessibilityAddTraits(.isHeader)
-                        .immediateTitle()
-                    if model.showsVerifiedCompletion {
-                        Image(systemName: "checkmark.circle.fill")
-                            .font(.system(size: compact ? 23 : 27, weight: .medium))
-                            .foregroundStyle(.green)
-                            .accessibilityHidden(true)
-                            .transition(completionTransition.animation(motion.selection))
-                    }
-                }
-                .frame(height: compact ? 32 : 37, alignment: .leading)
-                Text(detail).font(.system(size: compact ? 14 : 16))
-                    .foregroundStyle(.secondary)
-                    .lineLimit(2, reservesSpace: true)
-                    .fixedSize(horizontal: false, vertical: true).help(detail)
+        VStack(alignment: .leading, spacing: 7) {
+            HStack(spacing: 10) {
+                Text(title)
+                    .font(columns == .single ? .title.bold() : .largeTitle.bold())
+                    .lineLimit(1).minimumScaleFactor(0.8).truncationMode(.middle).help(title)
+                    .accessibilityAddTraits(.isHeader)
                     .immediateTitle()
+                if model.showsVerifiedCompletion {
+                    Image(systemName: "checkmark.circle.fill")
+                        .font(.title.weight(.medium))
+                        .foregroundStyle(.green)
+                        .accessibilityHidden(true)
+                        .transition(completionTransition.animation(motion.selection))
+                }
+                Spacer(minLength: 0)
+                actions.fixedSize()
             }
-            Spacer(minLength: 4)
-            actions.fixedSize()
+            .frame(minHeight: 32, alignment: .leading)
+            Text(detail).font(.workspaceBody)
+                .foregroundStyle(.secondary)
+                .lineLimit(2, reservesSpace: true)
+                .fixedSize(horizontal: false, vertical: true).help(detail)
+                .immediateTitle()
         }
-        // Reserve the two-line explanation and bottom gap even when a
-        // short connection message replaces a long scan or permission hint.
-        .frame(height: compact ? 83 : 94, alignment: .topLeading)
+        // The two reserved lines keep the next panel still during connection checks.
+        .padding(.bottom, 10)
     }
 
     private var completionTransition: AnyTransition {
@@ -49,7 +46,7 @@ struct OverviewHeading: View {
 
     @ViewBuilder private var actions: some View {
         if model.waitingForEject != nil {
-            Button("取消弹出", action: model.cancelEject).controlSize(.large)
+            Button("取消弹出", action: model.cancelEject)
         } else if model.blockingIssue != nil {
             PreferencesButton(pane: .data, title: String(localized: "管理数据…"), symbol: "externaldrive")
         } else if model.isWorking || model.scanFeedback == .checking {
@@ -59,7 +56,13 @@ struct OverviewHeading: View {
         } else if model.scanFeedback != nil {
             Button("帮助与权限") { state.sheet = .access }
         } else if model.needsPairing {
-            Button("如何连接相机？") { state.sheet = .access }.buttonStyle(.link)
+            if columns == .single {
+                Button("如何连接相机？", systemImage: "questionmark.circle") { state.sheet = .access }
+                    .labelStyle(.iconOnly).imageScale(.large).buttonStyle(.link)
+                    .help("如何连接相机？")
+            } else {
+                Button("如何连接相机？") { state.sheet = .access }.buttonStyle(.link)
+            }
         } else if model.queueNeedsRule {
             Button("导入规则…") { state.navigate(.rules) }
         } else if model.automaticRules.isEmpty {
@@ -67,7 +70,7 @@ struct OverviewHeading: View {
         } else if !model.library.queued.isEmpty {
             Button(model.pendingAction, action: model.retryStagingNow).disabled(!model.canResume)
         } else if let date = model.statistics.finishedAt {
-            Text(date, format: .dateTime.month(.abbreviated).day().hour().minute()).font(.system(size: 14)).foregroundStyle(.secondary)
+            Text(date, format: .dateTime.month(.abbreviated).day().hour().minute()).foregroundStyle(.secondary)
         }
     }
 

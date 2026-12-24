@@ -32,14 +32,10 @@ struct PreferencesView: View {
         .animation(motion.feedback, value: state.preference)
         .safeAreaInset(edge: .top, spacing: 0) {
             VStack(spacing: 0) {
-                Picker("偏好设置", selection: $state.preference) {
-                    Text("通用").tag(PreferencePane.general)
-                    Text("存储与网络").tag(PreferencePane.storage)
-                    Text("通知").tag(PreferencePane.notifications)
-                    Text("数据").tag(PreferencePane.data)
+                ViewThatFits(in: .horizontal) {
+                    panePicker.pickerStyle(.segmented)
+                    panePicker.pickerStyle(.menu).fixedSize()
                 }
-                .pickerStyle(.segmented)
-                .labelsHidden()
                 .frame(maxWidth: 580)
                 .padding(.horizontal, 22)
                 .padding(.vertical, 12)
@@ -49,6 +45,16 @@ struct PreferencesView: View {
             .background(.bar)
         }
     }
+
+    private var panePicker: some View {
+        Picker("偏好设置", selection: $state.preference) {
+            Text("通用").tag(PreferencePane.general)
+            Text("存储与网络").tag(PreferencePane.storage)
+            Text("通知").tag(PreferencePane.notifications)
+            Text("数据").tag(PreferencePane.data)
+        }
+        .labelsHidden()
+    }
 }
 
 private struct GeneralSettings: View {
@@ -56,8 +62,8 @@ private struct GeneralSettings: View {
     @EnvironmentObject private var state: LibraryState
     private var version: String {
         let info = Bundle.main.infoDictionary ?? [:]
-        let version = info["CFBundleShortVersionString"] as? String ?? "0.2.0"
-        let build = info["CFBundleVersion"] as? String ?? "17"
+        let version = info["CFBundleShortVersionString"] as? String ?? "0.2.1"
+        let build = info["CFBundleVersion"] as? String ?? "18"
         let prerelease = info["NanoIngestPrerelease"] as? String
         let suffix = prerelease.map { "-\($0)" } ?? ""
         return "NanoIngest \(version)\(suffix) (\(build))"
@@ -68,13 +74,18 @@ private struct GeneralSettings: View {
             HStack(spacing: 14) {
                 Image(nsImage: NSApplication.shared.applicationIconImage).resizable().frame(width: 61, height: 61)
                     .accessibilityHidden(true)
-                VStack(alignment: .leading, spacing: 5) {
-                    Text(version).font(.title3.weight(.semibold))
-                    Text("关闭窗口后，NanoIngest 仍在菜单栏运行。")
-                        .foregroundStyle(.secondary).fixedSize(horizontal: false, vertical: true)
+                ViewThatFits(in: .horizontal) {
+                    HStack {
+                        appInfo
+                        Spacer()
+                        revealButton
+                    }
+                    VStack(alignment: .leading, spacing: 8) {
+                        appInfo
+                        revealButton
+                    }
                 }
-                Spacer()
-                Button("在访达中显示应用", action: model.revealApplication)
+                .frame(maxWidth: .infinity, alignment: .leading)
             }.padding(.vertical, 5)
             Toggle("登录时启动", isOn: Binding(get: { model.configuration.launchAtLogin }, set: { model.setLaunchAtLogin($0) }))
                 .disabled(model.configurationIssue != nil)
@@ -92,6 +103,18 @@ private struct GeneralSettings: View {
             }
         }
     }
+
+    private var appInfo: some View {
+        VStack(alignment: .leading, spacing: 5) {
+            Text(version).font(.title3.weight(.semibold))
+            Text("关闭窗口后，NanoIngest 仍在菜单栏运行。")
+                .foregroundStyle(.secondary).fixedSize(horizontal: false, vertical: true)
+        }
+    }
+
+    private var revealButton: some View {
+        Button("在访达中显示应用", action: model.revealApplication)
+    }
 }
 
 private struct DataSettings: View {
@@ -108,7 +131,9 @@ private struct DataSettings: View {
                 Text(model.ledgerRecords.count == 1 ? String(localized: "1 条记录")
                      : String(localized: "\(model.ledgerRecords.count) 条记录")).monospacedDigit()
             }
-            QueueUsage()
+            LabeledContent("本地待传区") {
+                QueueAmount().monospacedDigit()
+            }
             Button("打开应用数据文件夹", action: model.revealSupportFolder)
         }
         Section {

@@ -1,8 +1,67 @@
 import XCTest
+import SwiftUI
 import NanoIngestCore
 @testable import NanoIngestApp
 
 final class WorkspaceTests: XCTestCase {
+    func testInitialWindowFitsTheUsableDisplay() {
+        XCTAssertEqual(ImportWindowLayout.initialSize(in: CGSize(width: 1920, height: 960)),
+                       ImportWindowLayout.preferred)
+        let laptop = ImportWindowLayout.initialSize(in: CGSize(width: 1024, height: 690))
+        XCTAssertLessThan(laptop.width, 1024)
+        XCTAssertLessThan(laptop.height, 690)
+        XCTAssertEqual(ImportWindowLayout.initialSize(in: CGSize(width: 700, height: 480)),
+                       ImportWindowLayout.minimum)
+    }
+
+    func testSidebarRespectsManualVisibilityDuringResizing() {
+        var sidebar = SidebarPresentation()
+        sidebar.resize(to: .init(1024))
+        sidebar.resize(to: .init(780))
+        XCTAssertEqual(sidebar.visibility, .detailOnly)
+        sidebar.resize(to: .init(805))
+        XCTAssertEqual(sidebar.visibility, .detailOnly)
+        sidebar.resize(to: .init(890))
+        XCTAssertEqual(sidebar.visibility, .all)
+
+        sidebar.select(.detailOnly)
+        sidebar.resize(to: .narrow)
+        sidebar.resize(to: .wide)
+        XCTAssertEqual(sidebar.visibility, .detailOnly)
+
+        sidebar.select(.all)
+        sidebar.resize(to: .narrow)
+        sidebar.select(.all)
+        sidebar.resize(to: .intermediate)
+        sidebar.resize(to: .narrow)
+        XCTAssertEqual(sidebar.visibility, .all)
+        sidebar.select(.detailOnly)
+        sidebar.resize(to: .wide)
+        XCTAssertEqual(sidebar.visibility, .detailOnly)
+    }
+
+    @MainActor
+    func testMenuBarIconUsesCloudDriveOnlyWhenIdle() {
+        let model = AppModel(preview: AppConfiguration())
+        XCTAssertEqual(model.statusSymbol, "externaldrive.badge.icloud")
+
+        model.ledgerRecords = [queuedFile()]
+        XCTAssertEqual(model.statusSymbol, "tray.full")
+        model.activity = .issue
+        XCTAssertEqual(model.statusSymbol, "exclamationmark.triangle")
+        model.isWorking = true
+        XCTAssertEqual(model.statusSymbol, "arrow.triangle.2.circlepath")
+
+        model.isWorking = false
+        model.activity = .idle
+        model.configurationIssue = "Invalid settings"
+        XCTAssertEqual(model.statusSymbol, "exclamationmark.triangle")
+        model.configurationIssue = nil
+        XCTAssertEqual(model.statusSymbol, "tray.full")
+        model.ledgerRecords = []
+        XCTAssertEqual(model.statusSymbol, "externaldrive.badge.icloud")
+    }
+
     @MainActor
     func testSidebarGroupsAndLiveTitle() {
         XCTAssertEqual(Workspace.workItems, [.monitor, .queue, .history])

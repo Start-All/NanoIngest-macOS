@@ -4,9 +4,9 @@
 
 [Home](../README.md) · [User guide](guide.en.md) · [简体中文](#简体中文)
 
-[English in Dark Mode · MP4](https://github.com/Start-All/NanoIngest-macOS/releases/download/0.2.0/NanoIngest-Motion-en.mp4) · [中文浅色 · MP4](https://github.com/Start-All/NanoIngest-macOS/releases/download/0.2.0/NanoIngest-Motion-zh-Hans.mp4)
+[English in Dark Mode · MP4](https://github.com/Start-All/NanoIngest-macOS/releases/download/0.2.1/NanoIngest-Motion-en.mp4) · [中文浅色 · MP4](https://github.com/Start-All/NanoIngest-macOS/releases/download/0.2.1/NanoIngest-Motion-zh-Hans.mp4)
 
-Both silent videos use the SwiftUI views from Build 17 with simulated events. Each runs for 21 seconds at 2240 × 1488 and 30 fps. Transfer time is compressed, so the displayed rates are illustrative.
+Both silent videos use the SwiftUI views from Build 18 with simulated events. Each runs for 21 seconds at 2240 × 1488 and 30 fps. Transfer time is compressed, so the displayed rates are illustrative.
 
 | Time | What to watch |
 | --- | --- |
@@ -15,7 +15,7 @@ Both silent videos use the SwiftUI views from Build 17 with simulated events. Ea
 | 8.6–11.9 s | A green ring tracks verification. Read-back starts a new speed trace. The headline and imported count update together when the ledger saves the record. |
 | 11.9–14 s | Overview returns. The camera disconnects and the imported clip stays in Recent Files. |
 | 14–17.5 s | Selecting the new clip in Import Ledger shows its SHA-256 result in the footer. |
-| 17.5–21 s | Settings shows 0.2.0 (17), then the window returns to Overview. |
+| 17.5–21 s | Settings shows 0.2.1 (18), then the window returns to Overview. |
 
 ## Offline transfers
 
@@ -47,9 +47,9 @@ The script builds an isolated entry point with an empty data directory per langu
 
 [English](#english) · [返回首页](../README.zh-Hans.md) · [中文使用指南](guide.md)
 
-[中文浅色 · MP4](https://github.com/Start-All/NanoIngest-macOS/releases/download/0.2.0/NanoIngest-Motion-zh-Hans.mp4) · [English in Dark Mode · MP4](https://github.com/Start-All/NanoIngest-macOS/releases/download/0.2.0/NanoIngest-Motion-en.mp4)
+[中文浅色 · MP4](https://github.com/Start-All/NanoIngest-macOS/releases/download/0.2.1/NanoIngest-Motion-zh-Hans.mp4) · [English in Dark Mode · MP4](https://github.com/Start-All/NanoIngest-macOS/releases/download/0.2.1/NanoIngest-Motion-en.mp4)
 
-两段视频都用 Build 17 的 SwiftUI 界面和模拟数据录制。每段 21 秒，分辨率为 2240 × 1488，30 帧/秒，无声。传输时间经过压缩，画面中的速率不代表实际性能。
+两段视频都用 Build 18 的 SwiftUI 界面和模拟数据录制。每段 21 秒，分辨率为 2240 × 1488，30 帧/秒，无声。传输时间经过压缩，画面中的速率不代表实际性能。
 
 | 时间 | 画面 |
 | --- | --- |
@@ -58,7 +58,7 @@ The script builds an isolated entry point with an empty data directory per langu
 | 8.6–11.9 秒 | 绿环显示回读校验进度，校验速度从新曲线开始。记录保存后，标题和已导入数量同时更新。 |
 | 11.9–14 秒 | 返回概览，断开相机，刚导入的视频留在「最近文件」中。 |
 | 14–17.5 秒 | 在「导入账本」选中新视频，核对底部的 SHA-256 校验结果。 |
-| 17.5–21 秒 | 在「设置」确认版本为 0.2.0（17），随后回到概览。 |
+| 17.5–21 秒 | 在「设置」确认版本为 0.2.1（18），随后回到概览。 |
 
 ### 离线补传
 
