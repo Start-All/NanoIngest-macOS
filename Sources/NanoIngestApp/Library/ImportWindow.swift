@@ -158,34 +158,40 @@ struct ImportWindow: View {
 // Respect the system's sidebar size preference while keeping the symbol,
 // label and pinned Settings row on the same baseline and scale.
 private struct SidebarMetrics {
+    let narrow: Bool
     let label: CGFloat
+    let contentHeight: CGFloat
     var symbol: CGFloat { label + 3 }
-    var contentHeight: CGFloat { label * 2 + 1 }
-    var heading: Font { .system(size: label - 2, weight: .semibold) }
+    var heading: Font { .system(size: label - (narrow ? 1 : 2), weight: .semibold) }
 
-    init(_ size: SidebarRowSize) {
+    init(_ size: SidebarRowSize, narrow: Bool) {
+        let preferred: CGFloat
         switch size {
-        case .small: label = 14
-        case .large: label = 19
-        default: label = 17
+        case .small: preferred = 14
+        case .large: preferred = 19
+        default: preferred = 17
         }
+        // Keep row targets fixed when the divider moves. Reclaim horizontal
+        // space for long localized names and the queue's native badge.
+        self.narrow = narrow
+        label = narrow ? max(13, preferred - 3) : preferred
+        contentHeight = preferred * 2 + 1
     }
 }
 
 private struct SidebarLabel: View {
-    @Environment(\.sidebarRowSize) private var rowSize
+    let metrics: SidebarMetrics
     @Environment(\.backgroundProminence) private var prominence
     let title: String
     let symbol: String
     let selected: Bool
 
     var body: some View {
-        let metrics = SidebarMetrics(rowSize)
-        HStack(spacing: 10) {
+        HStack(spacing: metrics.narrow ? 6 : 10) {
             Image(systemName: symbol)
                 .font(.system(size: metrics.symbol))
                 .imageScale(.medium)
-                .frame(width: metrics.symbol + 4)
+                .frame(width: metrics.symbol + (metrics.narrow ? 2 : 4))
                 .foregroundStyle(prominence == .increased ? Color.primary :
                     selected ? .accentColor : .primary.opacity(0.75))
                 .accessibilityHidden(true)
@@ -193,7 +199,7 @@ private struct SidebarLabel: View {
                 .font(.system(size: metrics.label))
                 .lineLimit(1).allowsTightening(true).minimumScaleFactor(0.8)
         }
-        .padding(.leading, 5)
+        .padding(.leading, metrics.narrow ? 0 : 5)
         .frame(minHeight: metrics.contentHeight)
         .immediateTitle()
     }
@@ -204,6 +210,9 @@ struct WorkspaceSidebar: View {
     @Environment(\.sidebarRowSize) private var rowSize
     @EnvironmentObject private var state: LibraryState
     @EnvironmentObject private var model: AppModel
+
+    @State private var narrow = false
+    private var metrics: SidebarMetrics { SidebarMetrics(rowSize, narrow: narrow) }
 
     private var selection: Binding<Workspace?> {
         Binding(get: { state.settingsSelected ? nil : state.screen }, set: { screen in
@@ -226,21 +235,22 @@ struct WorkspaceSidebar: View {
         }
         .listStyle(.sidebar)
         .scrollContentBackground(.hidden)
-        .safeAreaInset(edge: .bottom, spacing: 0) { SidebarFooter() }
+        .safeAreaInset(edge: .bottom, spacing: 0) { SidebarFooter(metrics: metrics) }
+        .onGeometryChange(for: Bool.self) { $0.size.width < 210 } action: { narrow = $0 }
         .background { Color.blue.opacity(scheme == .dark ? 0.055 : 0.083).ignoresSafeArea() }
     }
 
     private func heading(_ title: LocalizedStringKey) -> some View {
-        Text(title).font(SidebarMetrics(rowSize).heading)
+        Text(title).font(metrics.heading)
             .foregroundStyle(.secondary)
-            .padding(.leading, 7)
+            .padding(.leading, metrics.narrow ? 2 : 7)
             .padding(.vertical, 7)
     }
 
     private func item(_ screen: Workspace) -> some View {
         let transferring = screen == .monitor && model.showsTransfer
         let selected = !state.settingsSelected && state.screen == screen
-        return SidebarLabel(title: screen.displayTitle(transferring: transferring),
+        return SidebarLabel(metrics: metrics, title: screen.displayTitle(transferring: transferring),
                             symbol: transferring ? "arrow.down.circle.fill" : screen.symbol, selected: selected)
             .badge(screen == .queue ? model.library.queued.count : 0)
             .tag(screen)
@@ -249,10 +259,10 @@ struct WorkspaceSidebar: View {
 
 private struct SidebarFooter: View {
     @EnvironmentObject private var state: LibraryState
-    @Environment(\.sidebarRowSize) private var rowSize
+    let metrics: SidebarMetrics
 
     // Allow for the native list's vertical insets around the single pinned row.
-    private var height: CGFloat { SidebarMetrics(rowSize).contentHeight + 30 }
+    private var height: CGFloat { metrics.contentHeight + 30 }
 
     var body: some View {
         List(selection: Binding<PreferencePane?>(
@@ -260,13 +270,14 @@ private struct SidebarFooter: View {
             set: { if $0 != nil { state.preferences(.general) } }
         )) {
             HStack {
-                SidebarLabel(title: String(localized: "设置"), symbol: "gearshape", selected: state.settingsSelected)
+                SidebarLabel(metrics: metrics, title: String(localized: "设置"),
+                             symbol: "gearshape", selected: state.settingsSelected)
                 Spacer(minLength: 4)
                 Button {
                     state.sheet = .access
                 } label: {
                     Image(systemName: "questionmark.circle")
-                        .font(.system(size: SidebarMetrics(rowSize).symbol))
+                        .font(.system(size: metrics.symbol))
                         .frame(minWidth: 24, minHeight: 24)
                         .contentShape(Rectangle())
                 }
