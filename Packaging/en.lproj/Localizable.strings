@@ -509,3 +509,4 @@
 "已暂存 %lld 个文件" = "Queued %lld";
 "已补传 %lld 个文件" = "Resumed %lld";
 "已跳过 %lld 个文件" = "Skipped %lld";
+"写入期间目标文件发生变化，已保留来源文件" = "The destination changed during the transfer. The source file was kept.";

@@ -120,6 +120,12 @@ struct FileStamp: Equatable {
     private let device: dev_t
     private let inode: ino_t
 
+    init(_ handle: FileHandle) throws {
+        var info = stat()
+        guard fstat(handle.fileDescriptor, &info) == 0 else { throw fileError() }
+        try self.init(info)
+    }
+
     init(_ info: stat) throws {
         guard (info.st_mode & S_IFMT) == S_IFREG else { throw MediaFolder.unsafePath }
         size = info.st_size
@@ -150,17 +156,35 @@ struct MediaFile {
         catch POSIXError.ENOENT { return nil }
     }
 
-    func openFile(create: Bool = false) throws -> FileHandle {
+    func openFile(create: Bool = false, matching stamp: FileStamp? = nil) throws -> FileHandle {
         let flags = (create ? O_WRONLY | O_EXCL | O_CREAT : O_RDONLY | O_NONBLOCK) | O_NOFOLLOW | O_CLOEXEC
         let fd = openat(folder.descriptor, name, flags, 0o600)
         guard fd >= 0 else { throw fileError() }
-        return FileHandle(fileDescriptor: fd, closeOnDealloc: true)
+        let handle = FileHandle(fileDescriptor: fd, closeOnDealloc: true)
+        do {
+            let actual = try FileStamp(handle)
+            if let stamp, actual != stamp { throw Self.changed }
+            return handle
+        } catch {
+            try? handle.close()
+            throw error
+        }
+    }
+
+    static var changed: NanoIngestError {
+        .verificationFailed(String(localized: "读取时源文件发生变化，已保留原件"))
+    }
+
+    static var changedDestination: NanoIngestError {
+        .verificationFailed(String(localized: "写入期间目标文件发生变化，已保留来源文件"))
     }
 
     func requireUnchanged(_ expected: FileStamp) throws {
-        guard try stamp() == expected else {
-            throw NanoIngestError.verificationFailed(String(localized: "读取时源文件发生变化，已保留原件"))
-        }
+        guard try stamp() == expected else { throw Self.changed }
+    }
+
+    func requireDestination(_ expected: FileStamp) throws {
+        guard (try? stamp()) == expected else { throw Self.changedDestination }
     }
 
     func remove(ifUnchanged stamp: FileStamp) throws {

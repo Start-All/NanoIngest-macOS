@@ -10,6 +10,7 @@ extension SHA256.Digest {
 struct CopyResult {
     enum Action { case written, identical, skippedByName }
     let destination: MediaFile
+    let destinationStamp: FileStamp
     let sha256: String
     let action: Action
     let check: CopyCheck
@@ -28,68 +29,89 @@ struct FileTransaction {
     func copy(to target: MediaFile, retry: Bool, staging: Bool = false) throws -> CopyResult {
         try source.requireUnchanged(stamp)
         var destination = target
-        var replace = false
+        var replacing: FileStamp?
         if let existing = try target.existing() {
             guard !stamp.sameFile(as: existing), !staging else { throw MediaFolder.unsafePath }
             if retry {
-                replace = true
+                replacing = existing
             } else if profile.conflictPolicy == .skip && expectedDigest.isEmpty {
-                return CopyResult(destination: target, sha256: "", action: .skippedByName, check: .nameOnly)
+                return CopyResult(destination: target, destinationStamp: existing,
+                                  sha256: "", action: .skippedByName, check: .nameOnly)
             } else {
                 if existing.size == stamp.size || profile.conflictPolicy == .skip {
                     let digest = try hashSource()
-                    if existing.size == stamp.size, try Self.hash(target) == digest {
-                        try target.requireUnchanged(existing)
-                        return CopyResult(destination: target, sha256: digest, action: .identical, check: .identical)
+                    if existing.size == stamp.size, try Self.hash(target, matching: existing) == digest {
+                        try target.requireDestination(existing)
+                        return CopyResult(destination: target, destinationStamp: existing,
+                                          sha256: digest, action: .identical, check: .identical)
                     }
                     if profile.conflictPolicy == .skip {
-                        return CopyResult(destination: target, sha256: digest, action: .skippedByName, check: .nameOnly)
+                        return CopyResult(destination: target, destinationStamp: existing,
+                                          sha256: digest, action: .skippedByName, check: .nameOnly)
                     }
                 }
                 if profile.conflictPolicy == .rename {
                     destination = try numberedFile(for: target)
                 } else {
-                    replace = true
+                    replacing = existing
                 }
             }
         }
 
         let temporary = MediaFile(folder: destination.folder, name: ".nano-\(UUID().uuidString).partial")
         let output = try temporary.openFile(create: true)
+        let created = try FileStamp(output)
         var published = false
         defer {
             if !published {
                 try? output.close()
-                _ = unlinkat(temporary.folder.descriptor, temporary.name, 0)
+                if let candidate = try? temporary.stamp(), candidate.sameFile(as: created) {
+                    try? temporary.remove(ifUnchanged: candidate)
+                }
             }
         }
-        let hash = try stream(source, into: output, staging: staging, expected: expectedDigest)
+        let hash = try stream(source, matching: stamp, into: output, staging: staging, expected: expectedDigest)
         try output.synchronize()
+        let written = try FileStamp(output)
         try output.close()
+        try temporary.requireDestination(written)
         // Even if read-back was disabled, deletion of an original needs a verified copy.
         let verification = profile.deleteSourceAfterVerifiedImport && !staging ? .sha256 : profile.verification
         let check: CopyCheck
         switch verification {
         case .none: check = .unchecked
         case .size:
-            guard try temporary.stamp().size == stamp.size else {
+            guard written.size == stamp.size else {
                 throw NanoIngestError.verificationFailed(String(localized: "文件大小不同"))
             }
             check = .size
         case .sha256:
-            _ = try stream(temporary, into: nil, staging: staging, expected: hash)
+            _ = try stream(temporary, matching: written, into: nil, staging: staging, expected: hash)
             check = .sha256
         }
         try source.requireUnchanged(stamp)
         try Task.checkCancellation()
-        try publish(temporary, as: destination, replace: replace)
+        if let replacing { try destination.requireDestination(replacing) }
+        try temporary.requireDestination(written)
+        try publish(temporary, as: destination, replace: replacing != nil)
         published = true
-        return CopyResult(destination: destination, sha256: hash, action: .written, check: check)
+        // Some shares assign a new file ID on rename. In that case re-check
+        // the published bytes before treating the renamed file as our copy.
+        guard let final = try? destination.stamp(), final.size == stamp.size else {
+            throw MediaFile.changedDestination
+        }
+        if final != written {
+            guard try Self.hash(destination, matching: final) == hash else { throw MediaFile.changedDestination }
+            try destination.requireDestination(final)
+        }
+        return CopyResult(destination: destination, destinationStamp: final,
+                          sha256: hash, action: .written, check: check)
     }
 
     /// Use one bounded stream for writing and read-back. Never show the final
     /// read-back sample until the checksum matches the original.
-    private func stream(_ file: MediaFile, into output: FileHandle?, staging: Bool, expected: String) throws -> String {
+    private func stream(_ file: MediaFile, matching identity: FileStamp, into output: FileHandle?,
+                        staging: Bool, expected: String) throws -> String {
         var completed: Int64 = 0
         var previous: Int64 = -1
         var lastUpdate = -Double.infinity
@@ -106,7 +128,7 @@ struct FileTransaction {
         }
 
         report()
-        let digest = try Self.hash(file) { data in
+        let digest = try Self.hash(file, matching: identity) { data in
             try output?.write(contentsOf: data)
             completed += Int64(data.count)
             if completed < stamp.size { report() }
@@ -120,7 +142,7 @@ struct FileTransaction {
     }
 
     private func hashSource() throws -> String {
-        let digest = try Self.hash(source)
+        let digest = try Self.hash(source, matching: stamp)
         try checkDigest(digest, expected: expectedDigest)
         try source.requireUnchanged(stamp)
         return digest
@@ -132,8 +154,9 @@ struct FileTransaction {
         }
     }
 
-    private static func hash(_ file: MediaFile, consume: (Data) throws -> Void = { _ in }) throws -> String {
-        let handle = try file.openFile()
+    private static func hash(_ file: MediaFile, matching identity: FileStamp,
+                             consume: (Data) throws -> Void = { _ in }) throws -> String {
+        let handle = try file.openFile(matching: identity)
         defer { try? handle.close() }
         var hasher = SHA256()
         while true {
@@ -144,7 +167,10 @@ struct FileTransaction {
                 hasher.update(data: data)
                 return true
             }
-            if !didRead { return hasher.finalize().hexString }
+            if !didRead {
+                guard try FileStamp(handle) == identity else { throw MediaFile.changed }
+                return hasher.finalize().hexString
+            }
         }
     }
 

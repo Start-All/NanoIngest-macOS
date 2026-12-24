@@ -33,12 +33,12 @@ struct SourceCleanup {
     mutating func consider(_ clip: CameraClip, plan: ImportPlan, source: MediaFolder,
                            target: MediaFolder, row: ImportLedgerRecord, result: CopyResult, eventIndex: Int) {
         guard !keep.contains(clip.relativePath), plan.profile.deleteSourceAfterVerifiedImport,
-              result.action == .written, let stamp = try? result.destination.stamp() else {
+              result.action == .written, result.check == .sha256 else {
             protect(clip)
             return
         }
         let original = Receipt(root: source, path: clip.pathInFolder, stamp: plan.stamp)
-        let copy = Receipt(root: target, path: row.destinationRelativePath, stamp: stamp)
+        let copy = Receipt(root: target, path: row.destinationRelativePath, stamp: result.destinationStamp)
         pending[clip.relativePath, default: Candidate(original: original, eventIndex: eventIndex)].copies.append(copy)
     }
 
@@ -47,7 +47,9 @@ struct SourceCleanup {
         for candidate in pending.values {
             if Task.isCancelled { return }
             do {
-                for copy in candidate.copies { _ = try copy.checkedFile() }
+                for copy in candidate.copies {
+                    try copy.root.file(copy.path).requireDestination(copy.stamp)
+                }
                 let file = try candidate.original.checkedFile()
                 try file.remove(ifUnchanged: candidate.original.stamp)
                 events[candidate.eventIndex].sourceRemoval = .removed

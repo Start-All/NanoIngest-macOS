@@ -151,10 +151,8 @@ private struct TransferSession {
             stored(record)
         } catch {
             // This private slot was just created. The original is still on the camera.
-            if let stamp = try? copy.destination.stamp() {
-                try? copy.destination.remove(ifUnchanged: stamp)
-                copy.destination.folder.trimEmptyDirectories()
-            }
+            try? copy.destination.remove(ifUnchanged: copy.destinationStamp)
+            copy.destination.folder.trimEmptyDirectories()
             throw error
         }
         return plan.event(copy, status: .staged, message: reason)
@@ -204,6 +202,15 @@ private struct TransferSession {
             if copy.action == .skippedByName {
                 message = String(localized: "已按文件名跳过，未确认内容相同，暂存副本已保留")
             } else {
+                // The ledger write can suspend. If the published copy disappears
+                // in that interval, keep this job linked to its original queue file.
+                do {
+                    let published = try target.file(row.destinationRelativePath)
+                    try published.requireDestination(copy.destinationStamp)
+                } catch {
+                    try await database.upsert(record)
+                    throw MediaFile.changedDestination
+                }
                 do {
                     try plan.input.remove(ifUnchanged: plan.stamp)
                     plan.input.folder.trimEmptyDirectories()

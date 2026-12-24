@@ -34,9 +34,7 @@ public extension FolderReference {
         let file = MediaFile(folder: folder, name: ".nano-test-\(UUID().uuidString)")
         let output = try file.openFile(create: true)
         func removeTestFile() throws {
-            var info = stat()
-            guard fstat(output.fileDescriptor, &info) == 0 else { throw fileError() }
-            try file.remove(ifUnchanged: FileStamp(info))
+            try file.remove(ifUnchanged: FileStamp(output))
         }
         defer { try? output.close() }
         do {
