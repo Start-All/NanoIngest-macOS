@@ -4,7 +4,7 @@
 
 We welcome reports and pull requests in English or Simplified Chinese.
 
-[0.1.2](https://github.com/Start-All/NanoIngest-macOS/releases/tag/0.1.2) is the latest stable release. The code and checks below cover the experimental 0.2 series on `main`. Use [separate test data](docs/guide.en.md#install-or-upgrade) for each series.
+[0.1.2](https://github.com/Start-All/NanoIngest-macOS/releases/tag/0.1.2) is the latest stable release. For that version, [build from the 0.1.2 tag](https://github.com/Start-All/NanoIngest-macOS/blob/0.1.2/docs/contributing.en.md#build-and-check-locally). The code and checks below cover the experimental 0.2 series on `main`. Use [separate test data](docs/guide.en.md#install-or-upgrade) for each series.
 
 **Reporting a problem?** Include the app version and build, macOS version, camera connection and destination type. Explain what you expected and what appeared in the Import Ledger. Reproduce the problem with a disposable clip and empty folders. Keep original media, settings exports, ledgers, real paths and credentials private. [Report vulnerabilities privately](https://github.com/Start-All/NanoIngest-macOS/security/advisories/new).
 
@@ -20,7 +20,7 @@ We welcome reports and pull requests in English or Simplified Chinese.
 
 欢迎用中文或英文反馈。维护者 [@Start-All](https://github.com/Start-All) 负责本仓库的版本发布。请注明应用版本和构建号，尤其是 1.3.0 和 1.3.1 有多个不同快照。
 
-[0.1.2](https://github.com/Start-All/NanoIngest-macOS/releases/tag/0.1.2) 是最新正式版。下文的代码入口和测试步骤适用于 `main` 上的 0.2 系列实验版。
+[0.1.2](https://github.com/Start-All/NanoIngest-macOS/releases/tag/0.1.2) 是最新正式版。如需构建正式版，请检出 `0.1.2` 标签并参照[该版本的构建步骤](https://github.com/Start-All/NanoIngest-macOS/blob/0.1.2/CONTRIBUTING.md#本地验证)。下文的代码入口和测试步骤适用于 `main` 上的 0.2 系列实验版。
 
 ## 怎样提供可复现的问题
 

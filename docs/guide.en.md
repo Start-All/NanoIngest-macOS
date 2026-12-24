@@ -1,10 +1,12 @@
-# NanoIngest user guide
+<a name="nanoingest-user-guide"></a>
+
+# NanoIngest 0.2.1 · Experimental user guide
 
 [Home](../README.md) · [简体中文](guide.md) · [Demo](demo.md#english) · [Changelog](changelog.en.md)
 
-This guide covers [0.2.1 (Build 24)](https://github.com/Start-All/NanoIngest-macOS/releases/tag/0.2.1). Like [0.2.0 (Build 17)](https://github.com/Start-All/NanoIngest-macOS/releases/tag/0.2.0), it is an experimental pre-release. Both ZIPs are unchanged.
+This guide covers [0.2.1 (Build 24)](https://github.com/Start-All/NanoIngest-macOS/releases/tag/0.2.1). Both this build and [0.2.0 (Build 17)](https://github.com/Start-All/NanoIngest-macOS/releases/tag/0.2.0) are experimental pre-releases.
 
-**If you run into trouble, use [0.1.2, the latest stable release](https://github.com/Start-All/NanoIngest-macOS/releases/tag/0.1.2).** Follow the precautions below before switching, then see the [stable guide](stable.md#english).
+**If you run into trouble, use [0.1.2, the latest stable release](https://github.com/Start-All/NanoIngest-macOS/releases/tag/0.1.2).** [Back up and separate your data](stable.md#switching-from-02) before opening 0.1.2. For a fresh installation, see the [stable guide](stable.md#install-and-try-one-clip).
 
 [First import](#first-import) · [Overview and queue](#overview-and-transfer-queue) · [Ledger states](#read-the-import-ledger) · [Import rules](#import-rules) · [Troubleshooting](#troubleshooting) · [Settings and privacy](#settings-and-privacy) · [Build and test](#build-and-test)
 

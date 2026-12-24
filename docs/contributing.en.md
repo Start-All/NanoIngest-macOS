@@ -4,7 +4,7 @@
 
 English and Chinese reports are welcome. [@Start-All](https://github.com/Start-All) maintains the releases. Give both the version and build number because several early snapshots share a version. Follow the [private reporting process](../SECURITY.md) for vulnerabilities.
 
-[0.1.2](https://github.com/Start-All/NanoIngest-macOS/releases/tag/0.1.2) is the latest stable release. The code references and build instructions below cover the experimental 0.2 series on `main`.
+[0.1.2](https://github.com/Start-All/NanoIngest-macOS/releases/tag/0.1.2) is the latest stable release. To build it, check out the `0.1.2` tag and follow the [stable build instructions](https://github.com/Start-All/NanoIngest-macOS/blob/0.1.2/docs/contributing.en.md#build-and-check-locally). The code references and build instructions below cover the experimental 0.2 series on `main`.
 
 ## Reproduce a problem safely
 

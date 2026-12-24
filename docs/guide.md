@@ -1,10 +1,12 @@
-# NanoIngest 使用指南
+<a name="nanoingest-使用指南"></a>
+
+# NanoIngest 0.2.1 实验版使用指南
 
 [返回首页](../README.zh-Hans.md) · [English](guide.en.md) · [动效演示](demo.md#简体中文) · [更新日志](../CHANGELOG.md#简体中文)
 
-本指南适用于 [0.2.1（Build 24）](https://github.com/Start-All/NanoIngest-macOS/releases/tag/0.2.1)。该版本和 [0.2.0（Build 17）](https://github.com/Start-All/NanoIngest-macOS/releases/tag/0.2.0) 均为实验性预发布版，安装包保持不变。
+本指南适用于 [0.2.1（Build 24）](https://github.com/Start-All/NanoIngest-macOS/releases/tag/0.2.1)。该版本和 [0.2.0（Build 17）](https://github.com/Start-All/NanoIngest-macOS/releases/tag/0.2.0) 均为实验性预发布版。
 
-**如遇问题，请优先使用[最新正式版 0.1.2](https://github.com/Start-All/NanoIngest-macOS/releases/tag/0.1.2)。** 切换前先按下文保护数据，再查阅[正式版指南](stable.md#简体中文)。
+**如遇问题，请优先使用[最新正式版 0.1.2](https://github.com/Start-All/NanoIngest-macOS/releases/tag/0.1.2)。** 打开正式版前，请先[备份并隔离数据](stable.md#从-02-系列切回)。首次安装请看[正式版指南](stable.md#安装与首次导入)。
 
 [第一次导入](#第一次导入) · [概览和队列](#概览和队列) · [读懂导入账本](#读懂导入账本) · [导入规则](#导入规则) · [常见问题](#常见问题) · [设置和隐私](#设置和隐私) · [从源码构建](#从源码构建)
 

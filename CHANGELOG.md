@@ -2,7 +2,7 @@
 
 [Full changelog in English](docs/changelog.en.md) · [Releases](https://github.com/Start-All/NanoIngest-macOS/releases) · [简体中文](#简体中文)
 
-**[0.1.2 is the latest stable release](https://github.com/Start-All/NanoIngest-macOS/releases/tag/0.1.2).** It includes English and Simplified Chinese menus and warns about private data before exporting settings. If you encounter issues with the experimental [0.2.0](https://github.com/Start-All/NanoIngest-macOS/releases/tag/0.2.0) or [0.2.1](https://github.com/Start-All/NanoIngest-macOS/releases/tag/0.2.1) prerelease, use 0.1.2 for now.
+**[0.1.2 is the latest stable release](https://github.com/Start-All/NanoIngest-macOS/releases/tag/0.1.2).** It includes English and Simplified Chinese menus and warns about private data before exporting settings. If you encounter issues with the experimental [0.2.0](https://github.com/Start-All/NanoIngest-macOS/releases/tag/0.2.0) or [0.2.1](https://github.com/Start-All/NanoIngest-macOS/releases/tag/0.2.1) prerelease, [switch back to 0.1.2 after separating your data](docs/stable.md#switching-from-02).
 
 <a name="简体中文"></a>
 
@@ -10,7 +10,7 @@
 
 [中文首页](README.zh-Hans.md) · [所有发布版本](https://github.com/Start-All/NanoIngest-macOS/releases) · [English changelog](docs/changelog.en.md)
 
-**[0.1.2 是最新正式版](https://github.com/Start-All/NanoIngest-macOS/releases/tag/0.1.2)，推荐日常使用。** 0.2.0 和 0.2.1 均为实验性预发布版。如遇问题，请先使用 0.1.2。
+**[0.1.2 是最新正式版](https://github.com/Start-All/NanoIngest-macOS/releases/tag/0.1.2)，推荐日常使用。** 0.2.0 和 0.2.1 均为实验性预发布版。如遇问题，请先[备份并隔离数据，再切回 0.1.2](docs/stable.md#从-02-系列切回)。
 
 ## 0.1.2 正式版 · Build 12
 

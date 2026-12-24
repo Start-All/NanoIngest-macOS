@@ -2,7 +2,7 @@
 
 [Home](../README.md) · [Releases](https://github.com/Start-All/NanoIngest-macOS/releases) · [Contributing](contributing.en.md) · [中文开发历程](../CHANGELOG.md#简体中文)
 
-**[0.1.2 is the latest stable release](https://github.com/Start-All/NanoIngest-macOS/releases/tag/0.1.2).** Use it for everyday imports. Versions 0.2.0 and 0.2.1 are experimental prereleases. If you run into problems with either, return to 0.1.2.
+**[0.1.2 is the latest stable release](https://github.com/Start-All/NanoIngest-macOS/releases/tag/0.1.2).** Use it for everyday imports. Versions 0.2.0 and 0.2.1 are experimental prereleases. If you run into problems with either, [switch back to 0.1.2 after separating your data](stable.md#switching-from-02).
 
 ## 0.1.2 stable · Build 12
 
