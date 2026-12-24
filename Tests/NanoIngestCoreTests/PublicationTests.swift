@@ -21,19 +21,38 @@ final class PublicationTests: XCTestCase {
         let f = try ImportFixture(online: false)
         try f.clip()
         _ = await f.importFiles()
-        let records = await f.database.ledgerSnapshot()
+        let records = await ImportDatabase(baseURL: f.store).ledgerSnapshot()
         let staged = try XCTUnwrap(records.first)
         let local = f.queue.appendingPathComponent(staged.stagedRelativePath)
         try FileManager.default.createDirectory(at: f.share, withIntermediateDirectories: true)
         let target = f.share.appendingPathComponent("clip.MP4")
-        let result = await f.engine.flushStaging(configuration: f.configuration,
-            onRecordStored: { _ in try? Data("late".utf8).write(to: target, options: .atomic) },
-            progress: { _ in })
+        // A competing writer replaces the copy while the initial ledger commit
+        // is in flight. A second commit restores the original queue entry.
+        let database = ImportDatabase(baseURL: f.store) { bytes, url in
+            try PrivateFileStore.replace(bytes, at: url)
+            if try Data(contentsOf: target) == Data("clip".utf8) {
+                try Data("late".utf8).write(to: target, options: .atomic)
+            }
+        }
+        let receipts = Recorder<ImportLedgerRecord>()
+        let result = await TransferEngine(database: database).flushStaging(configuration: f.configuration,
+            onRecordStored: { receipts.add($0) }, progress: { _ in })
         XCTAssertEqual(result.map(\.status), [.failed])
-        let current = await f.database.ledgerSnapshot()
+        XCTAssertTrue(receipts.values.isEmpty)
+        let current = await database.ledgerSnapshot()
         XCTAssertEqual(current, [staged])
+        let reopened = ImportDatabase(baseURL: f.store)
+        let pending = await reopened.ledgerSnapshot()
+        XCTAssertEqual(pending, [staged])
         XCTAssertEqual(try Data(contentsOf: local), Data("clip".utf8))
+
+        let recovered = await TransferEngine(database: reopened).flushStaging(configuration: f.configuration,
+            onRecordStored: { receipts.add($0) }, progress: { _ in })
+        XCTAssertEqual(recovered.map(\.status), [.imported])
+        XCTAssertEqual(receipts.values.map(\.id), [staged.id])
         XCTAssertEqual(try Data(contentsOf: target), Data("late".utf8))
+        XCTAssertEqual(try Data(contentsOf: f.share.appendingPathComponent("clip_2.MP4")), Data("clip".utf8))
+        XCTAssertFalse(FileManager.default.fileExists(atPath: local.path))
     }
 
     func testReplacingAnExistingFileRejectsAnInterveningWriter() async throws {

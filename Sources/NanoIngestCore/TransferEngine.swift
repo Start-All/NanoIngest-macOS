@@ -195,7 +195,6 @@ private struct TransferSession {
             let copy = try plan.copy(into: target, progress: progress)
             let row = plan.finalRecord(copy)
             try await database.upsert(row)
-            stored(row)
             var message = copy.status == .skipped
                 ? String(localized: "目标中已有相同文件")
                 : String(localized: "已从本地待传区传输到目标")
@@ -218,6 +217,9 @@ private struct TransferSession {
                     message += String(localized: "；未能清理暂存副本：\(error.localizedDescription)")
                 }
             }
+            // A reverted delivery must never advance the live counters or temporarily
+            // remove a pending job from the UI.
+            stored(row)
             events.append(plan.event(copy, message: message))
         } catch {
             let message = error.meansUnavailable && source == queue.url.path

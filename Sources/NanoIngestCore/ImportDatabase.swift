@@ -35,6 +35,7 @@ public actor ImportDatabase {
     nonisolated let sessions = TransferSessions()
     private let ledgerURL: URL
     private let legacyHistoryURL: URL
+    private let persist: @Sendable (Data, URL) throws -> Void
     private var index = LedgerIndex()
     private var loaded = false
     private var problem: LedgerIssue?
@@ -43,8 +44,13 @@ public actor ImportDatabase {
     public init(baseURL: URL? = nil) {
         let root = baseURL ?? FileManager.default.urls(for: .applicationSupportDirectory, in: .userDomainMask)[0]
             .appendingPathComponent("NanoIngest", isDirectory: true)
-        ledgerURL = root.appendingPathComponent("ledger.json")
-        legacyHistoryURL = root.appendingPathComponent("history.json")
+        self.init(baseURL: root) { try PrivateFileStore.replace($0, at: $1) }
+    }
+
+    init(baseURL: URL, persist: @escaping @Sendable (Data, URL) throws -> Void) {
+        ledgerURL = baseURL.appendingPathComponent("ledger.json")
+        legacyHistoryURL = baseURL.appendingPathComponent("history.json")
+        self.persist = persist
     }
 
     /// Opening a large file is deferred to the database actor, away from the main thread.
@@ -154,7 +160,7 @@ public actor ImportDatabase {
         var next = index
         let count = try update(&next)
         guard count > 0 else { return 0 }
-        try PrivateFileStore.replace(next.json(), at: ledgerURL)
+        try persist(next.json(), ledgerURL)
         index = next
         ordered = nil
         return count
