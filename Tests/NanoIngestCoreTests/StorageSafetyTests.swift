@@ -135,4 +135,16 @@ final class StorageSafetyTests: XCTestCase {
         XCTAssertEqual(progress.values.map(\.completedBytes), [0])
         XCTAssertTrue(try Data(contentsOf: f.share.appendingPathComponent("clip.MP4")).isEmpty)
     }
+
+    func testFinderLookupOnlyAcceptsExistingFilesInsideTheSelection() throws {
+        let f = try ImportFixture()
+        let file = try f.clip()
+        let ref = f.profile.source.authorizationFolder
+        let result = try ref.existingFileURL(relativePath: "DJI_001/clip.MP4")
+        XCTAssertEqual(result.standardizedFileURL.path, file.standardizedFileURL.path)
+        try FileManager.default.createSymbolicLink(at: f.source.appendingPathComponent("Shortcut"), withDestinationURL: file)
+        for path in ["DJI_001/Shortcut", "DJI_001", "../clip.MP4", "Missing/clip.MP4", ""] {
+            XCTAssertThrowsError(try ref.existingFileURL(relativePath: path))
+        }
+    }
 }

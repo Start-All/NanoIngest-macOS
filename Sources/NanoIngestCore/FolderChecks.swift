@@ -16,6 +16,15 @@ public extension FolderReference {
         return found
     }
 
+    /// Resolve a receipt beneath a selected folder. Reject missing files,
+    /// symlinks and traversal using the same rules as the import engine.
+    func existingFileURL(relativePath: String) throws -> URL {
+        let directory = try MediaFolder(resolvedURL())
+        let file = try directory.file(relativePath)
+        _ = try file.stamp()
+        return file.url
+    }
+
     func writableDestination() throws -> Bool { try MediaFolder.destination(self) != nil }
 
     /// Called only from an explicit picker or write test. The temporary inode is
