@@ -56,7 +56,7 @@ private struct GeneralSettings: View {
     private var version: String {
         let info = Bundle.main.infoDictionary ?? [:]
         let version = info["CFBundleShortVersionString"] as? String ?? "0.2.0"
-        let build = info["CFBundleVersion"] as? String ?? "13"
+        let build = info["CFBundleVersion"] as? String ?? "14"
         return "NanoIngest \(version) (\(build))"
     }
 

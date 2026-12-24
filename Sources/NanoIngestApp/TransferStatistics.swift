@@ -26,11 +26,18 @@ struct TransferRate: Sendable {
     /// A fresh gauge must never animate backwards from the previous measurement.
     private(set) var stream = UUID()
     private(set) var current: Double?
+    private var awaitingNextFile = false
     private var intervalStart: TimeInterval?
     private var accumulated = 0.0
     static let horizon: TimeInterval = 30
     var reading: Bool { lastProgress?.readBackBytes != nil }
     var series: [Point] { samples.filter { $0.readBack == reading } }
+
+    /// A committed receipt is an unambiguous boundary even if both names,
+    /// byte counts and paths match. Keep the last frame until another arrives.
+    mutating func endFile() {
+        awaitingNextFile = lastProgress != nil
+    }
 
     mutating func observe(_ update: TransferProgress, uptime: TimeInterval) {
         guard let start = intervalStart, let old = lastProgress else {
@@ -44,10 +51,11 @@ struct TransferRate: Sendable {
         let prior = old.readBackBytes ?? old.completedBytes
         let changedPhase = (update.readBackBytes != nil) != reading
         let changedRoute = update.profileID != old.profileID || update.writingToQueue != old.writingToQueue
-        let newFile = update.filename != old.filename || update.totalBytes != old.totalBytes
+        let newFile = awaitingNextFile || update.filename != old.filename || update.totalBytes != old.totalBytes
             || update.destinationSubfolder != old.destinationSubfolder || offset < prior
         if changedPhase || changedRoute || newFile {
             stream = UUID()
+            awaitingNextFile = false
             current = nil
             if changedRoute { samples.removeAll(keepingCapacity: true) }
             intervalStart = uptime
@@ -112,6 +120,7 @@ struct TransferStatistics: Sendable {
         case .failed: return
         }
         if record.status == .imported || record.status == .staged {
+            rate.endFile()
             switch record.copyCheck {
             case .sha256: verified += 1
             case .size: sizeChecked += 1

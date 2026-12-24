@@ -37,6 +37,15 @@ struct ImportWindow: View {
     }
 }
 
+/// Track the selected button's actual bounds, even if the sidebar is resized
+/// or a localized section heading changes height.
+private struct SelectedRow: PreferenceKey {
+    static let defaultValue: Anchor<CGRect>? = nil
+    static func reduce(value: inout Anchor<CGRect>?, nextValue: () -> Anchor<CGRect>?) {
+        value = nextValue() ?? value
+    }
+}
+
 struct WorkspaceSidebar: View {
     @EnvironmentObject private var state: LibraryState
     @EnvironmentObject private var model: AppModel
@@ -44,7 +53,6 @@ struct WorkspaceSidebar: View {
     @Environment(\.colorScheme) private var scheme
     @Environment(\.accessibilityReduceTransparency) private var reduceTransparency
     @State private var hover: Workspace?
-    @Namespace private var selection
     @Environment(\.interfaceMotion) private var motion
     private var accent: Color { .accentColor }
 
@@ -60,7 +68,19 @@ struct WorkspaceSidebar: View {
                     item(.rules)
                     item(.preferences)
                 }
-                .animation(motion.selection, value: state.screen)
+                .backgroundPreferenceValue(SelectedRow.self) { selected in
+                    GeometryReader { proxy in
+                        if let selected {
+                            let rect = proxy[selected]
+                            RoundedRectangle(cornerRadius: 10, style: .continuous)
+                                .fill(accent.opacity(0.17))
+                                .frame(width: rect.width, height: rect.height)
+                                .position(x: rect.midX, y: rect.midY)
+                                .animation(motion.selection, value: state.screen)
+                        }
+                    }
+                    .allowsHitTesting(false)
+                }
             }
             .scrollIndicators(.hidden)
             SidebarFooter()
@@ -110,15 +130,11 @@ struct WorkspaceSidebar: View {
                 let shape = RoundedRectangle(cornerRadius: 10, style: .continuous)
                 shape.fill(.primary.opacity(!active && hover == screen ? 0.065 : 0))
                     .animation(motion.hover, value: hover == screen)
-                if active {
-                    shape.fill(accent.opacity(0.17))
-                        .matchedGeometryEffect(id: "selection", in: selection)
-                        .transition(.identity)
-                }
             }
             .contentShape(Rectangle())
         }
         .buttonStyle(.plain)
+        .anchorPreference(key: SelectedRow.self, value: .bounds) { active ? $0 : nil }
         .onHover { if $0 { hover = screen } else if hover == screen { hover = nil } }
         .accessibilityAddTraits(active ? .isSelected : [])
     }

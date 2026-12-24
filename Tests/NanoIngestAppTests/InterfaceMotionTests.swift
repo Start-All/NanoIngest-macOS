@@ -61,6 +61,23 @@ final class InterfaceMotionTests: XCTestCase {
         XCTAssertFalse(verified.showsVerifiedCompletion)
     }
 
+    @MainActor
+    func testRecordingStateUsesTheSameHeadlineInTheSidebarAndTransfer() {
+        let rule = UUID()
+        var stats = TransferStatistics()
+        stats.begin(profileID: rule, resuming: false)
+        stats.observe(TransferProgress(profileName: "Camera", filename: "A.MP4", completedBytes: 500,
+                                       totalBytes: 500, profileID: rule), uptime: 1)
+        let model = AppModel(preview: AppConfiguration(), statistics: stats)
+        model.isWorking = true
+        model.activity = .importing
+        XCTAssertTrue(model.showsTransfer)
+        XCTAssertEqual(model.menuStatus, String(localized: "正在更新导入账本"))
+        model.isWorking = false
+        XCTAssertFalse(model.showsTransfer)
+        XCTAssertNotEqual(model.menuStatus, String(localized: "正在更新导入账本"))
+    }
+
     func testProgressMovesForwardWithinOneStreamAndResetsAcrossBoundaries() {
         var rate = TransferRate()
         var update = TransferProgress(profileName: "Camera", filename: "A.MP4", completedBytes: 0,
@@ -98,6 +115,24 @@ final class InterfaceMotionTests: XCTestCase {
         update.profileID = UUID()
         rate.observe(update, uptime: 9)
         XCTAssertNotEqual(rate.stream, stream)
+    }
+
+    func testReceiptKeepsTheLastFrameButStartsANewGaugeForIdenticalSamples() {
+        var stats = TransferStatistics()
+        let rule = UUID()
+        stats.begin(profileID: rule, resuming: false)
+        let sample = TransferProgress(profileName: "Camera", filename: "A.MP4", completedBytes: 500,
+                                      totalBytes: 500, profileID: rule)
+        stats.observe(sample, uptime: 1)
+        let stream = stats.rate.stream
+        stats.stored(ImportLedgerRecord(quickKey: "first", profileID: rule, sourceRelativePath: "One/A.MP4",
+            sourceByteCount: 500, sourceModifiedAt: Date(), contentSHA256: "", copyCheck: .size,
+            destinationIdentity: "Clips", destinationRelativePath: "A.MP4", status: .imported))
+        XCTAssertEqual(stats.rate.stream, stream)
+        XCTAssertEqual(stats.rate.lastProgress?.completedBytes, 500)
+        stats.observe(sample, uptime: 1.1)
+        XCTAssertNotEqual(stats.rate.stream, stream)
+        XCTAssertNil(stats.rate.current)
     }
 
     func testRapidPhaseAndSessionChangesCannotReuseAReading() {

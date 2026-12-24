@@ -78,6 +78,7 @@ extension AppModel {
     var menuStatus: String {
         if blockingIssue != nil { return String(localized: "自动导入已暂停") }
         if let progress { return progress.headline(resuming: activity == .resuming) }
+        if showsTransfer { return String(localized: "正在更新导入账本") }
         if waitingForEject != nil { return String(localized: "即将弹出相机") }
         if isWorking { return statusText }
         if activity == .issue { return String(localized: "部分文件未能导入") }
