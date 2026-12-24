@@ -24,10 +24,16 @@ struct ImportBrowser: View {
     var body: some View {
         VStack(spacing: 0) {
             if state.screen == .queue { QueueHeading() }
-            table
-                .alternatingRowBackgrounds(results.snapshot.rows.isEmpty ? .disabled : .enabled)
-                .environment(\.defaultMinListRowHeight, 28)
-                .overlay { placeholder }
+            Group {
+                if state.screen == .history {
+                    // Use the native table metrics independently of the window's text size.
+                    table.environment(\.font, nil)
+                } else {
+                    table.environment(\.defaultMinListRowHeight, 28)
+                }
+            }
+            .alternatingRowBackgrounds(results.snapshot.rows.isEmpty ? .disabled : .enabled)
+            .overlay { placeholder }
             footer
         }
         .inspector(isPresented: $state.inspector) {
