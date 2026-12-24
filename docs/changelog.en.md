@@ -1,90 +1,42 @@
 # NanoIngest changelog
 
-[English guide](guide.en.md) · [Contributing](contributing.en.md) · [中文开发历程](../CHANGELOG.md#简体中文)
+[Home](../README.md) · [Releases](https://github.com/Start-All/NanoIngest-macOS/releases) · [Contributing](contributing.en.md) · [中文开发历程](../CHANGELOG.md#简体中文)
 
-**[0.2.1 · Build 24](https://github.com/Start-All/NanoIngest-macOS/releases/tag/0.2.1) is the latest stable release.** The 1.x tags describe earlier experiments. The release version changed to 0.1.1 while the internal build number continued.
+**[0.1.2 is the latest stable release](https://github.com/Start-All/NanoIngest-macOS/releases/tag/0.1.2).** Use it for everyday imports. Versions 0.2.0 and 0.2.1 are experimental prereleases. If you run into problems with either, return to 0.1.2.
 
-## 0.2.1 stable · Build 24
+## 0.1.2 stable · Build 12
 
-[Stable release](https://github.com/Start-All/NanoIngest-macOS/releases/tag/0.2.1) · [Compare 0.2.0 and 0.2.1](https://github.com/Start-All/NanoIngest-macOS/compare/0.2.0...0.2.1) · [Install or upgrade](guide.en.md#install-or-upgrade)
+[Download and release notes](https://github.com/Start-All/NanoIngest-macOS/releases/tag/0.1.2) · [0.1.2 guide](stable.md#english) · [Compare with 0.1.1](https://github.com/Start-All/NanoIngest-macOS/compare/0.1.1...0.1.2)
 
-Build 24 replaces Builds 18 and 23 under the same 0.2.1 tag. Download a fresh ZIP and verify its checksum in the [upgrade guide](guide.en.md#install-or-upgrade).
+- NanoIngest follows your macOS language preference for English or Simplified Chinese. Menus, import rules, the ledger, errors, notifications and permission prompts are localized.
+- The settings export dialog warns that backups can contain Telegram credentials, chat IDs, paths and folder bookmarks. Settings and ledger formats are unchanged from 0.1.1.
+- The source and app bundle include the MIT license. Automated checks cover the macOS build, self-tests, translations, package contents and ZIP metadata.
 
-- After a scan finds no new clips, the idle eject countdown now waits for the queue check. If a queued file fails validation, the camera stays connected and the error remains visible.
-- The activity log identifies the affected files when a transfer fails before copying starts. Transfer statistics classify them as queue failures.
-- A settings backup with no import rules can no longer replace the current configuration.
-- Overview shows when camera access is still being checked or needs attention. In the classic sidebar, **Storage & Network** fits even at the minimum width.
+Automatic import in 0.1.2 requires Full Disk Access. Use Quick Setup to select the camera folder, destination and local queue.
 
-### Other changes in 0.2.1
+## 0.2.1 experimental prerelease · Build 24
 
-- Use the default native appearance or turn off **Use native macOS style** in **Settings → General** for the pale blue sidebar and larger headings from 0.2.0.
-- Keep the search field still when switching between the queue and ledger, including at intermediate window widths in English. The filter icon fills when a status filter is active.
-- A queued file missing its original SHA-256 stays on this Mac. Other valid transfers can continue.
-- Resize the sidebar or hide it with the toolbar button. Narrowing the window hides it automatically. Widening the window restores it if you hadn’t hidden it yourself. The minimum window size is now 680 × 470 points.
-- Overview, Transfer Queue, Import Rules and Settings adapt to the available space. In narrow windows, open **More Actions** for **Check Now** and **Group by Folder** in the ledger or queue. **File Info** opens in a separate sheet.
-- Switching between Import Ledger and Transfer Queue keeps the search field and shared toolbar buttons in place. Each page shows only its own records while loading.
-- The original drive icon with a cloud badge returns when the menu bar app is idle. Transfer, warning and queued-file icons stay the same.
+[Release notes](https://github.com/Start-All/NanoIngest-macOS/releases/tag/0.2.1) · [Compare with 0.2.0](https://github.com/Start-All/NanoIngest-macOS/compare/0.2.0...0.2.1) · [0.2.1 guide](guide.en.md)
 
-Direct upgrades support stable 0.2.0 and 0.2.1 data. Removed migrations for older settings and retired interface modes. Previews are outside the supported upgrade path. Build 24 passed 171 unit tests and 14 self-tests.
+- An empty camera scan waits for the queue check before starting the idle eject countdown. If a queued file fails validation, the camera stays connected and the error remains visible.
+- Queue failures identify the affected clips even when copying never starts. A file missing its original SHA-256 stays in the queue while other valid files continue.
+- A settings backup with no import rules can no longer replace the current configuration. Overview displays the camera permission check and any action required.
+- The native macOS appearance is on by default. Turn off **Use native macOS style** in **Settings → General** for the pale blue sidebar and larger headings from 0.2.0.
+- The window resizes down to 680 × 470 points. The sidebar adapts to the available width and remembers when you hide it manually. The search field stays in place when switching between Transfer Queue and Import Ledger.
 
-## 0.2.0 stable · Build 17
+Build 24 passed 171 unit tests and 14 self-tests. It reads settings saved by 0.2.0 but does not migrate 0.1.x settings.
 
-[Stable release](https://github.com/Start-All/NanoIngest-macOS/releases/tag/0.2.0) · [Compare 0.1.1 and 0.2.0](https://github.com/Start-All/NanoIngest-macOS/compare/0.1.1...0.2.0) · [Install or upgrade](guide.en.md#install-or-upgrade)
+## 0.2.0 experimental prerelease · Build 17
 
-Based on [Preview 4 · Build 16](https://github.com/Start-All/NanoIngest-macOS/releases/tag/0.2.0-preview.4), this release passed 151 unit tests and 14 self-tests.
+[Release notes](https://github.com/Start-All/NanoIngest-macOS/releases/tag/0.2.0)
 
-- Since 0.1.1, NanoIngest has added an English interface. Auto Import checks access to the folders you select and no longer requires Full Disk Access.
-- Overview shows the camera, destination and queued files. During transfers it shows progress, speed and verification results. Search the Import Ledger to check how a copy was verified or request retries for several files at once.
-- With Auto Import off, you can still run manual checks. Queued files under enabled rules resume automatically when the destination returns, even without the camera. Replacements, queue deliveries and direct copies followed by automatic deletion of originals require SHA-256 read-back.
+- Overview shows the camera, destination and queued files. During a transfer it shows progress, speed and verification results. Import Ledger supports search, verification details and batch retries.
+- Auto Import checks access to the folders you select. Manual scans and queue delivery remain available when automatic camera checks are off.
+- Queued files under enabled rules resume when the destination returns, even with the camera disconnected. Replacements, queue deliveries and direct copies followed by automatic deletion of originals require SHA-256 read-back.
 
-**Before upgrading**, finish queued transfers, quit the old version from the menu bar and back up your settings, ledger and queue folder. Versions share local data, so run only one at a time. Review deletion, replacement and notification settings before connecting a camera. These settings carry over.
+Build 17 passed 151 unit tests and 14 self-tests.
 
-## 0.2.0 preview · Build 16
-
-[Preview release](https://github.com/Start-All/NanoIngest-macOS/releases/tag/0.2.0-preview.4) · [Compare Builds 15 and 16](https://github.com/Start-All/NanoIngest-macOS/compare/0.2.0-preview.3...0.2.0-preview.4) · [Import and recovery](architecture.md#english)
-
-- The source and destination card stays in place when a camera connects, permissions refresh or a scan encounters a long filename. Repeated mount notifications no longer make the camera briefly appear disconnected.
-- Overview panels switch together when a transfer starts or ends, keeping the progress ring visible. Once NanoIngest saves a record, the transfer status reads “Saved to ledger”.
-- The speed chart starts a fresh line for each file and each write or read-back phase. Progress shows the final value immediately so the animation ends before the next phase.
-
-## 0.2.0 preview · Build 15
-
-[Preview release](https://github.com/Start-All/NanoIngest-macOS/releases/tag/0.2.0-preview.3) · [Compare Builds 14 and 15](https://github.com/Start-All/NanoIngest-macOS/compare/0.2.0-preview.2...0.2.0-preview.3) · [Import and recovery](architecture.md#english)
-
-- Replacements, queue deliveries and direct writes before automatic original removal require SHA-256 read-back. Retries check the recorded digest when available. Changed originals, replaced destination folders and mismatched bookmarks stop unsafe operations and preserve the source.
-- Prevent folder templates and queue paths from routing files back to the camera. A later delivery in the same run can no longer hide a camera disconnect or cleanup failure.
-- Sort entries saved in the same second consistently and recheck selections before bulk edits. Pausing automation preserves explicit scans. A failed ledger reset triggers settings recovery. Quitting waits for transfers and ledger edits.
-- Keep Settings and Help below Workspace and Manage. Workspace now lists only Overview, Transfer Queue and Import Ledger. Open Activity Log from the NanoIngest menu in the menu bar. The Settings highlight spans the full row, including the separate Help button. Page and transfer titles change immediately while the progress ring and counters continue to animate. Adjust ledger spacing, compact queue controls and status for disabled rules and multiple destinations. Live transfers show the relevant rule and verification mode.
-- Distinguish same-named SMB shares on different servers. Editing a Telegram token or chat ID disables automatic sending until you enable it again. Preserve essential details in long messages and report cleanup failures.
-- Validate demo metadata, ZIP permissions and executable content. Replace an existing ZIP only after the new archive passes validation. Build 15 passed strict concurrency checks, 148 unit tests and 14 self-tests.
-
-## 0.2.0 preview · Build 14
-
-[Preview release](https://github.com/Start-All/NanoIngest-macOS/releases/tag/0.2.0-preview.2) · [Compare Builds 13 and 14](https://github.com/Start-All/NanoIngest-macOS/compare/0.2.0-preview.1...0.2.0-preview.2) · [Motion demo](demo.md#english)
-
-- The sidebar highlight moves with the selected row. Overview moves the source and destination below progress during transfers, then returns them to their original positions. A scan alone leaves the everyday layout in place.
-- The ring, percentage and bytes update together. New files, destinations and verification phases start fresh without rewinding the previous gauge or carrying over its speed. The last measurement stays visible during ledger updates.
-- The green completion check requires SHA-256 verification of all imported copies in the current result, with no pending transfers or errors. Ejection and network notices cannot replay it.
-- With macOS Reduce Motion enabled, navigation, progress and counts update directly. Import rules and handling of originals are unchanged.
-
-## 0.2.0 preview · Build 13
-
-[Preview release](https://github.com/Start-All/NanoIngest-macOS/releases/tag/0.2.0-preview.1) · [Compare Builds 12 and 13](https://github.com/Start-All/NanoIngest-macOS/compare/0.1.2-preview.1...0.2.0-preview.1) · [Import and recovery](architecture.md#english) · [Bilingual demo](demo.md#english)
-
-- One window replaces the Simple and Advanced layouts. The sidebar groups Workspace and Manage. Overview shows devices, destinations, recent files and the queue. During writes and read-back it shows progress, throughput, route, verification and pending work in place.
-- Automatic camera checks, manual scans and queue delivery operate independently. The ledger supports search, sorting, grouping, batch retries and verification details. Queued files can resume with the camera disconnected.
-- Each copy checks the source, uses a unique temporary file, handles collisions and tracks the intended destination. Camera originals stay by default. Deletion requires agreement from participating rules, direct writes, SHA-256 read-back and persisted receipts. A name-only skip keeps the local copy.
-- Existing settings, ledger records and duplicate keys carry over. Verification evidence is optional and unknown for older records. Unreadable files stay intact. Quit the app and back up app data and the queue before switching versions.
-- Access checks use the selected folders. Automatic SMB connection and Telegram start off. Settings exports omit the token and chat ID by default. Previously enabled options still apply.
-- Added a layered app icon, bilingual screenshots, queue walkthrough and automated tests. CI checks compatibility, interruption recovery, permissions, translations, demo assets and packaging. Physical camera, SMB, ejection and notification service checks remain outstanding.
-
-## 0.1.2 preview · Build 12
-
-[Preview release](https://github.com/Start-All/NanoIngest-macOS/releases/tag/0.1.2-preview.1) · [Compare Builds 11 and 12](https://github.com/Start-All/NanoIngest-macOS/compare/0.1.1...0.1.2-preview.1)
-
-- English and Simplified Chinese menus, import rules, ledger, errors, notifications and macOS permission prompts. The export dialog warns about tokens, chat IDs, paths and folder bookmarks.
-- Bilingual documentation, a [simulated walkthrough](https://github.com/Start-All/NanoIngest-macOS/blob/0.1.2-preview.1/docs/demo.md#english) and a [security policy](../SECURITY.md). The source and new app bundle include the MIT license.
-- CI checks macOS builds, self-tests, translations, package contents and ZIP metadata. Settings and ledger formats stay the same.
+**Before switching versions**, finish queued transfers, quit NanoIngest from the menu bar and back up your settings, ledger and queue folder. All builds share local data. Run only one at a time and keep a separate backup for each version.
 
 ## Development on July 25, 2026
 

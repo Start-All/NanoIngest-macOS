@@ -1,15 +1,17 @@
 # NanoIngest
 
-[English homepage](../README.md) · [简体中文](../README.zh-Hans.md) · [User guide](guide.en.md)
+[English homepage](../README.md) · [简体中文](../README.zh-Hans.md) · [Changelog](changelog.en.md)
 
 ## Download
 
-[Download NanoIngest for macOS](../README.md#download) · [Verify the ZIP and upgrade safely](guide.en.md#install-or-upgrade) · [Release notes](https://github.com/Start-All/NanoIngest-macOS/releases/latest)
+[Download 0.1.2 stable](../README.md#download) · [Verify and install](stable.md#english) · [Release notes](https://github.com/Start-All/NanoIngest-macOS/releases/tag/0.1.2)
 
 ## First import
 
-[Connect the camera](guide.en.md#first-import) · [Watch the demo](demo.md) · [Check a copy in the Import Ledger](guide.en.md#read-the-import-ledger)
+[Pair your camera and try one clip](stable.md#install-and-try-one-clip) · [See the stable demo](https://github.com/Start-All/NanoIngest-macOS/blob/0.1.2/docs/demo.md#english)
 
 ## Documentation and development
 
-[Import rules](guide.en.md#import-rules) · [Troubleshooting](guide.en.md#troubleshooting) · [Build and test](guide.en.md#build-and-test) · [How imports work](architecture.md) · [Changelog](changelog.en.md) · [Contributing](contributing.en.md)
+If you have trouble with the experimental 0.2 series, use [0.1.2 after separating your data](stable.md#switching-from-02).
+
+[Experimental guide](guide.en.md) · [Experimental demo](demo.md#english) · [Architecture](architecture.md#english) · [Contributing](contributing.en.md)

@@ -2,7 +2,9 @@
 
 [Home](../README.md) · [简体中文](guide.md) · [Demo](demo.md#english) · [Changelog](changelog.en.md)
 
-This guide covers **0.2.1 (Build 24)**. For older versions, see the [0.2.0 guide](https://github.com/Start-All/NanoIngest-macOS/blob/0.2.0/docs/guide.en.md), the [0.1.1 guide](https://github.com/Start-All/NanoIngest-macOS/blob/0.1.1/docs/english.md) or the [0.1.2 preview guide](https://github.com/Start-All/NanoIngest-macOS/blob/0.1.2-preview.1/docs/english.md).
+This guide covers [0.2.1 (Build 24)](https://github.com/Start-All/NanoIngest-macOS/releases/tag/0.2.1). Like [0.2.0 (Build 17)](https://github.com/Start-All/NanoIngest-macOS/releases/tag/0.2.0), it is an experimental pre-release. Both ZIPs are unchanged.
+
+**If you run into trouble, use [0.1.2, the latest stable release](https://github.com/Start-All/NanoIngest-macOS/releases/tag/0.1.2).** Follow the precautions below before switching, then see the [stable guide](stable.md#english).
 
 [First import](#first-import) · [Overview and queue](#overview-and-transfer-queue) · [Ledger states](#read-the-import-ledger) · [Import rules](#import-rules) · [Troubleshooting](#troubleshooting) · [Settings and privacy](#settings-and-privacy) · [Build and test](#build-and-test)
 
@@ -10,13 +12,14 @@ This guide covers **0.2.1 (Build 24)**. For older versions, see the [0.2.0 guide
 
 The download requires an Apple Silicon Mac with macOS 14 or later. The app uses ad hoc signing and lacks Apple notarization. macOS may block it. You can also [build from source](#build-and-test).
 
-**Build 24 replaces Builds 18 and 23 under the 0.2.1 tag.** The ZIP filename is unchanged. Check the SHA-256 below before opening a previously downloaded ZIP. If you have a local checkout of the old tag, verify the new commit on GitHub before updating it.
+**Before switching versions**, protect your import history and any copies that are still on your Mac.
 
-**Direct upgrades** support settings and queued files saved by stable 0.2.0 and 0.2.1 (Builds 18 and 23). For anything earlier or a preview, finish delivery in the original app and keep a separate backup. Direct migration from those builds is unsupported. If NanoIngest cannot read a settings file, it pauses automatic import and leaves the file in place. Restore a supported backup or start fresh after securing your files.
+1. Finish pending transfers in the version that queued them. Verify the destination copies, disconnect the camera and quit NanoIngest from the menu bar. Closing the window leaves it running.
+2. Back up `~/Library/Application Support/NanoIngest/` (settings and ledger) and the actual queue folder, which defaults to `~/Movies/NanoIngestQueue`. A settings export omits the ledger and media. Keep both backups private.
+3. **Switching between 0.1.2 and 0.2.x?** Both series use the same folders and have no supported automatic migration. Move the existing NanoIngest support folder to a safe location outside Application Support. Start fresh with a separate queue and empty test destination, or restore a backup from the matching version.
+4. Check rules, destination paths, replacement, deletion and notifications before reconnecting. A pause in 0.2.x does not disable automatic import in 0.1.2.
 
-1. Let the old version finish pending transfers, then quit it from the menu bar. Closing the window leaves it running.
-2. Back up `~/Library/Application Support/NanoIngest/` and the queue folder you use. Exporting settings leaves out the ledger and media.
-3. The versions share settings and an import ledger. Run only one at a time. Review deletion, replacement and notification options before connecting a camera. These settings carry over.
+**Upgrading from 0.2.0?** Version 0.2.1 reads settings and queue records from 0.2.0. If settings are unreadable, 0.2.1 pauses automatic import and preserves the file.
 
 Download `NanoIngest-0.2.1.zip` from the [0.2.1 release](https://github.com/Start-All/NanoIngest-macOS/releases/tag/0.2.1). Use the command below to verify the ZIP, then unzip it and move NanoIngest to Applications. Launch it and confirm `0.2.1 (24)` under **Settings → General**.
 

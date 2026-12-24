@@ -1,8 +1,10 @@
 # Contributing to NanoIngest
 
-[Using the app](guide.en.md) · [Changelog](changelog.en.md) · [Import and recovery](architecture.md#english) · [Report a bug](https://github.com/Start-All/NanoIngest-macOS/issues/new/choose) · [中文指南](../CONTRIBUTING.md#简体中文)
+[Stable guide](stable.md#english) · [Experimental guide](guide.en.md) · [Changelog](changelog.en.md) · [Import and recovery](architecture.md#english) · [Report a bug](https://github.com/Start-All/NanoIngest-macOS/issues/new/choose) · [中文指南](../CONTRIBUTING.md#简体中文)
 
 English and Chinese reports are welcome. [@Start-All](https://github.com/Start-All) maintains the releases. Give both the version and build number because several early snapshots share a version. Follow the [private reporting process](../SECURITY.md) for vulnerabilities.
+
+[0.1.2](https://github.com/Start-All/NanoIngest-macOS/releases/tag/0.1.2) is the latest stable release. The code references and build instructions below cover the experimental 0.2 series on `main`.
 
 ## Reproduce a problem safely
 
@@ -21,7 +23,9 @@ Use fictional paths. Exclude real footage, folder bookmarks, network names, devi
 | Notification order or missing details | [TelegramComposer](../Sources/NanoIngestApp/TelegramComposer.swift), [TelegramOutbox](../Sources/NanoIngestApp/TelegramOutbox.swift) | Separate device connection from transfer start. Ejection must not wait for the network. |
 | Wrong workspace or counters | [ImportMonitor](../Sources/NanoIngestApp/Monitor/ImportMonitor.swift), [TransferStatistics](../Sources/NanoIngestApp/TransferStatistics.swift), [LedgerProjection](../Sources/NanoIngestApp/LedgerProjection.swift) | Empty scans, write and read-back transitions, rollback, selection under a filter |
 
-Branch from `main`. The `preview/0.2.0` and `preview/0.2.2` branches preserve the development history. Base upgrade tests on stable releases starting at 0.2.0. The archive branch is for historical reference. Add a temporary-file case to the [core](../Tests/NanoIngestCoreTests) or [app](../Tests/NanoIngestAppTests) suite and keep the existing [NanoIngestSelfTest](../Sources/NanoIngestSelfTest/main.swift) cases. Explain the original behavior, the fix, your checks and any untested hardware scenarios.
+Branch from `main`. Test experimental upgrades from 0.2.0 (Build 17) to 0.2.1 (Build 24). Before testing 0.1.2, back up settings, the ledger and queued files. [Keep each series’ data separate](guide.en.md#install-or-upgrade). Automatic migration between series is unsupported. The archive branch is for historical reference.
+
+Add a temporary-file case to the [core](../Tests/NanoIngestCoreTests) or [app](../Tests/NanoIngestAppTests) suite and keep the existing [NanoIngestSelfTest](../Sources/NanoIngestSelfTest/main.swift) cases. Explain the original behavior, the fix, your checks and any untested hardware scenarios.
 
 ## Build and check locally
 
@@ -68,4 +72,4 @@ Record each relevant check as passed, failed or untested.
 1. Verify the release tag, build number and commit. Document user-visible changes, limitations and migration steps.
 2. Run the tests and relevant hardware checks. Review source, logs, screenshots and the final package for private data.
 3. Compute the SHA-256 of the exact ZIP. State the operating system, architecture, signing method and notarization status.
-4. Check the uploaded digest and the Latest marker. Historical reconstructions stay on their own tags as pre-releases. Older build scripts can include local user and group IDs in ZIP headers. Never distribute their output without a fresh privacy review.
+4. Verify the tag target and uploaded digest. Keep 0.1.2 marked Latest. Mark 0.2.0, 0.2.1 and historical reconstructions as pre-releases and keep the original 0.2 ZIPs intact. Older build scripts can include local user and group IDs in ZIP headers. Never distribute their output without a fresh privacy review.

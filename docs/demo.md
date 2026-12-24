@@ -1,10 +1,12 @@
 <a name="english"></a>
 
-# NanoIngest demo
+# NanoIngest experimental 0.2.1 demo
 
 [Home](../README.md) · [User guide](guide.en.md) · [简体中文](#简体中文)
 
 [English in Dark Mode · MP4](https://github.com/Start-All/NanoIngest-macOS/releases/download/0.2.1/NanoIngest-Motion-en.mp4) · [中文浅色 · MP4](https://github.com/Start-All/NanoIngest-macOS/releases/download/0.2.1/NanoIngest-Motion-zh-Hans.mp4)
+
+[See the stable 0.1.2 interface](https://github.com/Start-All/NanoIngest-macOS/blob/0.1.2/docs/demo.md#english)
 
 Both silent videos use the SwiftUI views from Build 23 with simulated events. Each runs for 21 seconds at 2240 × 1488 and 30 fps. Transfer time is compressed, so the displayed rates are illustrative.
 
@@ -43,11 +45,13 @@ The script builds an isolated entry point with an empty data directory per langu
 
 <a name="简体中文"></a>
 
-## NanoIngest · 导入演示
+## NanoIngest · 0.2.1 实验版演示
 
 [English](#english) · [返回首页](../README.zh-Hans.md) · [中文使用指南](guide.md)
 
 [中文浅色 · MP4](https://github.com/Start-All/NanoIngest-macOS/releases/download/0.2.1/NanoIngest-Motion-zh-Hans.mp4) · [English in Dark Mode · MP4](https://github.com/Start-All/NanoIngest-macOS/releases/download/0.2.1/NanoIngest-Motion-en.mp4)
+
+[查看 0.1.2 正式版界面](https://github.com/Start-All/NanoIngest-macOS/blob/0.1.2/docs/demo.md)
 
 两段视频都用 Build 23 的 SwiftUI 界面和模拟数据录制。每段 21 秒，分辨率为 2240 × 1488，30 帧/秒，无声。传输时间经过压缩，画面中的速率不代表实际性能。
 

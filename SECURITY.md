@@ -10,13 +10,13 @@ Include the affected tag or commit, macOS version, transfer mode and the smalles
 
 **Keep the following private**
 
-- Configuration exports, ledger files and macOS folder bookmarks. The local configuration stores the Telegram bot token and chat ID in plaintext. Build 13 omits them from exports by default. Earlier exports and backups that explicitly include credentials can expose both.
+- Configuration exports, ledger files and macOS folder bookmarks. The local configuration stores the Telegram bot token and chat ID in plaintext. Exports from 0.1.2 can include both. Experimental 0.2 builds omit these values by default unless you choose to include credentials.
 - Raw logs, real network paths, device names, volume identifiers, serial numbers and personal media.
 - Notification screenshots that include filenames, destinations, names or message content. Use a written example such as `smb://nas.example/Media` instead.
 
 If a credential was exposed, revoke or rotate it with its provider. Deleting a post cannot invalidate a copied credential. Do not send the old or new value in a report.
 
-Please identify whether you use [the stable build](https://github.com/Start-All/NanoIngest-macOS/releases/latest), a preview or `main`. The 1.x pre-releases are reconstructed historical snapshots. Use them for reference only. [GitHub’s private reporting guide](https://docs.github.com/en/code-security/how-tos/report-and-fix-vulnerabilities/report-privately) explains who can see the report.
+Please identify whether you use [the stable build](https://github.com/Start-All/NanoIngest-macOS/releases/latest), an experimental 0.2 release or `main`. The 1.x pre-releases are reconstructed historical snapshots. Use them for reference only. [GitHub’s private reporting guide](https://docs.github.com/en/code-security/how-tos/report-and-fix-vulnerabilities/report-privately) explains who can see the report.
 
 ## 如何报告安全问题
 
@@ -26,10 +26,10 @@ Please identify whether you use [the stable build](https://github.com/Start-All/
 
 **请勿上传以下资料**
 
-- 导出配置、账本和 macOS 文件夹访问书签。本地配置以明文存储 Telegram 机器人令牌和聊天 ID。Build 13 默认不导出这两项，旧版导出文件和勾选包含凭据的备份仍可能含有这两项。
+- 导出配置、账本和 macOS 文件夹访问书签。本地配置以明文存储 Telegram 机器人令牌和聊天 ID。0.1.2 的导出文件可能包含这两项。0.2 实验版默认不导出凭据，手动勾选后仍会包含这两项。
 - 原始日志、真实 NAS 地址、设备名、卷标识、序列号或私人素材。
 - 能看到文件名、目标路径、个人信息和消息内容的通知截图。可改用 `smb://nas.example/Media` 这样的虚构示例。
 
 如凭据已外泄，请在对应服务端撤销或轮换。删除帖子无法让已被复制的凭据失效，报告中也不要提供任何新旧凭据。
 
-请区分[正式版](https://github.com/Start-All/NanoIngest-macOS/releases/latest)、预发布版和 `main`。1.x 系列为还原的开发快照，仅供查阅。
+请区分[正式版](https://github.com/Start-All/NanoIngest-macOS/releases/latest)、0.2 实验版和 `main`。1.x 系列为还原的开发快照，仅供查阅。

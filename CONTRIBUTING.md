@@ -4,6 +4,8 @@
 
 We welcome reports and pull requests in English or Simplified Chinese.
 
+[0.1.2](https://github.com/Start-All/NanoIngest-macOS/releases/tag/0.1.2) is the latest stable release. The code and checks below cover the experimental 0.2 series on `main`. Use [separate test data](docs/guide.en.md#install-or-upgrade) for each series.
+
 **Reporting a problem?** Include the app version and build, macOS version, camera connection and destination type. Explain what you expected and what appeared in the Import Ledger. Reproduce the problem with a disposable clip and empty folders. Keep original media, settings exports, ledgers, real paths and credentials private. [Report vulnerabilities privately](https://github.com/Start-All/NanoIngest-macOS/security/advisories/new).
 
 **Preparing a pull request?** Branch from `main`, add a test for the behavior you changed and [run the local checks](docs/contributing.en.md#build-and-check-locally). Run `python3 scripts/check-privacy.py` after staging your changes. Tell reviewers which [hardware checks](docs/contributing.en.md#hardware-checks) you ran and which you couldn’t run.
@@ -17,6 +19,8 @@ We welcome reports and pull requests in English or Simplified Chinese.
 [报告问题](https://github.com/Start-All/NanoIngest-macOS/issues/new/choose) · [英文贡献指南](docs/contributing.en.md) · [私密安全报告](SECURITY.md#如何报告安全问题) · [开发历程](CHANGELOG.md#简体中文) · [导入与恢复](docs/architecture.md#简体中文)
 
 欢迎用中文或英文反馈。维护者 [@Start-All](https://github.com/Start-All) 负责本仓库的版本发布。请注明应用版本和构建号，尤其是 1.3.0 和 1.3.1 有多个不同快照。
+
+[0.1.2](https://github.com/Start-All/NanoIngest-macOS/releases/tag/0.1.2) 是最新正式版。下文的代码入口和测试步骤适用于 `main` 上的 0.2 系列实验版。
 
 ## 怎样提供可复现的问题
 
@@ -35,7 +39,9 @@ We welcome reports and pull requests in English or Simplified Chinese.
 | 通知乱序或内容缺失 | [TelegramComposer](Sources/NanoIngestApp/TelegramComposer.swift) · [TelegramOutbox](Sources/NanoIngestApp/TelegramOutbox.swift) | 设备挂载和任务开始分开验证，网络延迟不应阻塞弹出 |
 | 界面切换或数字不一致 | [ImportMonitor](Sources/NanoIngestApp/Monitor/ImportMonitor.swift) · [TransferStatistics](Sources/NanoIngestApp/TransferStatistics.swift) · [LedgerProjection](Sources/NanoIngestApp/LedgerProjection.swift) | 空扫描、写入与回读切换、失败回退、筛选中的批量操作 |
 
-请从 `main` 建立分支。`preview/0.2.0` 和 `preview/0.2.2` 保留了 0.2 系列的预览开发记录。升级测试以 0.2.0 起的正式版为基准。`archive/2026-07-25` 用于查阅历史。在[核心测试](Tests/NanoIngestCoreTests)或[应用测试](Tests/NanoIngestAppTests)加入使用临时目录的最小复现，并保留原有 [NanoIngestSelfTest](Sources/NanoIngestSelfTest/main.swift) 用例。提交时说明原有行为、改动后的结果和没有验证的硬件场景。
+请从 `main` 建立分支。实验版升级测试覆盖 0.2.0（Build 17）到 0.2.1（Build 24）。跨系列不支持自动迁移。测试 0.1.2 前请备份设置、账本和待传文件，并[隔离两套数据](docs/guide.md#安装与升级)。`archive/2026-07-25` 用于查阅历史。
+
+在[核心测试](Tests/NanoIngestCoreTests)或[应用测试](Tests/NanoIngestAppTests)加入使用临时目录的最小复现，并保留原有 [NanoIngestSelfTest](Sources/NanoIngestSelfTest/main.swift) 用例。提交时说明原有行为、改动后的结果和没有验证的硬件场景。
 
 ## 本地验证
 
@@ -83,5 +89,5 @@ Build 24 包含 171 项 XCTest 单元测试和 14 项自测。测试进程失败
 1. 核对版本、构建号和目标提交。在 [开发历程](CHANGELOG.md#简体中文) 记录用户能观察到的改变、已知限制以及有无配置迁移。
 2. 运行自测和受影响的实机场景。归档前检查源码、文档和附件中是否含有私人配置、凭据或设备信息。
 3. 对最终要上传的 ZIP 运行 `shasum -a 256`。在发布说明中注明适用系统、架构、签名与公证状态，区分实测结果和待验证项。
-4. 发布后核对标签指向、附件摘要和 Latest 标记。历史还原版本使用独立标签和 Pre-release 标记，保留原始正式版的附件。
+4. 发布后核对标签指向和附件摘要。0.1.2 标记为 Latest，0.2.0、0.2.1 和历史还原版本均标记为 Pre-release。保留原有 0.2 系列安装包。
 5. 早期 1.x 快照的压缩命令会保留本机用户和组编号。请勿直接分发这些历史脚本生成的 ZIP。

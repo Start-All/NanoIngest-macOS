@@ -2,7 +2,9 @@
 
 [返回首页](../README.zh-Hans.md) · [English](guide.en.md) · [动效演示](demo.md#简体中文) · [更新日志](../CHANGELOG.md#简体中文)
 
-本指南适用于 **0.2.1（Build 24）**。使用其他版本时，请查阅 [0.2.0 指南](https://github.com/Start-All/NanoIngest-macOS/blob/0.2.0/docs/guide.md)、[0.1.1 指南](https://github.com/Start-All/NanoIngest-macOS/blob/0.1.1/README.md) 或 [0.1.2 预览版指南](https://github.com/Start-All/NanoIngest-macOS/blob/0.1.2-preview.1/README.md)。
+本指南适用于 [0.2.1（Build 24）](https://github.com/Start-All/NanoIngest-macOS/releases/tag/0.2.1)。该版本和 [0.2.0（Build 17）](https://github.com/Start-All/NanoIngest-macOS/releases/tag/0.2.0) 均为实验性预发布版，安装包保持不变。
+
+**如遇问题，请优先使用[最新正式版 0.1.2](https://github.com/Start-All/NanoIngest-macOS/releases/tag/0.1.2)。** 切换前先按下文保护数据，再查阅[正式版指南](stable.md#简体中文)。
 
 [第一次导入](#第一次导入) · [概览和队列](#概览和队列) · [读懂导入账本](#读懂导入账本) · [导入规则](#导入规则) · [常见问题](#常见问题) · [设置和隐私](#设置和隐私) · [从源码构建](#从源码构建)
 
@@ -10,13 +12,14 @@
 
 安装包适用于配备 Apple Silicon 且运行 macOS 14 或更高版本的 Mac。应用采用临时签名，未经 Apple 公证，macOS 可能阻止打开。也可[从源码构建](#从源码构建)。
 
-**0.2.1 标签下的 Build 24 已替换 Build 18 和 23。** 安装包的文件名保持不变。请按下方命令核对 SHA-256，避免误装旧包。若本地 Git 仓库已有旧标签，更新前请核对 GitHub 上的新提交。
+**切换版本前，请先保护导入记录和待传副本。**
 
-**支持直接升级**的范围包括 0.2.0 和 0.2.1（Build 18 和 23）正式版保存的设置和待传文件。更早的版本和预览版不支持直接迁移，请在原版本中完成补传并单独备份。若无法读取设置，新版会暂停自动导入并保留原文件。请恢复受支持的备份，或在妥善备份数据后重新设置。
+1. 在原版本中完成补传，核对目标副本，断开相机，并从菜单栏退出应用。仅关闭窗口时，应用仍在运行。
+2. 备份 `~/Library/Application Support/NanoIngest/`（设置和账本）以及实际使用的待传目录，默认是 `~/Movies/NanoIngestQueue`。导出设置不包含账本或视频。请妥善保管备份，避免外传。
+3. **在 0.1.2 和 0.2 系列之间切换**时，请隔离数据。二者默认共用目录，跨系列不支持自动迁移。先将原有的 NanoIngest 数据文件夹移到 Application Support 之外的安全位置。用独立的待传目录和空目标目录重新配置，或恢复对应版本的备份。
+4. 重新连接相机前，请核对规则、目标位置、覆盖、删除和通知选项。在 0.2 系列中暂停自动导入的设置不会在 0.1.2 中生效。
 
-1. 让旧版完成所有待传任务，从菜单栏退出应用。仅关闭窗口时，应用仍在运行。
-2. 备份 `~/Library/Application Support/NanoIngest/` 和实际使用的待传目录。导出设置不会备份账本或视频。
-3. 各版共用本地设置和账本。请勿同时运行两个版本。连接相机前，先核对原有的删除、覆盖和通知选项，升级后这些选项仍会生效。
+**从 0.2.0 升级**时，0.2.1 可读取原有设置和待传记录。若无法读取设置，0.2.1 会暂停自动导入并保留原文件。
 
 从 [0.2.1 发布页](https://github.com/Start-All/NanoIngest-macOS/releases/tag/0.2.1)下载 `NanoIngest-0.2.1.zip`。按下方命令核对安装包后解压，将 NanoIngest 移到「应用程序」。启动后在「设置 → 通用」确认版本为 `0.2.1 (24)`。
 

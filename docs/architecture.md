@@ -4,7 +4,9 @@
 
 [Home](../README.md) · [User guide](guide.en.md) · [0.1.1 design notes](design.en.md) · [Contributing](contributing.en.md) · [简体中文](#简体中文)
 
-This guide covers import and recovery in [0.2.1 · Build 24](changelog.en.md). NanoIngest finds new clips, organizes them, records the evidence for each copy and keeps offline work recoverable. Mounting, writing, verification, persistence and ejection have separate outcomes.
+This guide describes the experimental [0.2.1 · Build 24](changelog.en.md) implementation. [0.2.0 · Build 17](https://github.com/Start-All/NanoIngest-macOS/releases/tag/0.2.0) is also a pre-release. For the latest stable release, see [0.1.2](https://github.com/Start-All/NanoIngest-macOS/releases/tag/0.1.2) and its [user guide](stable.md#english).
+
+NanoIngest finds new clips, organizes them, records the evidence for each copy and keeps offline work recoverable. Mounting, writing, verification, persistence and ejection have separate outcomes.
 
 ## From connection to copy
 
@@ -28,7 +30,9 @@ This guide covers import and recovery in [0.2.1 · Build 24](changelog.en.md). N
 
 [ImportDatabase](../Sources/NanoIngestCore/ImportDatabase.swift) serializes whole passes, retries, removals and resets across suspension points within the app process. [LedgerIndex](../Sources/NanoIngestCore/LedgerIndex.swift) indexes IDs and duplicate keys, preserving queue order. The stored format remains a JSON array with ISO 8601 dates. The in-memory index changes after successful replacement. Older records without verification evidence show that the result was not recorded.
 
-[SettingsFile](../Sources/NanoIngestCore/SettingsFile.swift) reads complete schema 4 settings as written by stable 0.2.0 and 0.2.1. Settings must include the automatic import choice and at least one rule. Each rule needs a unique identifier. Missing files start a new configuration. Unreadable files pause automatic import and remain untouched.
+[SettingsFile](../Sources/NanoIngestCore/SettingsFile.swift) reads complete schema 4 settings from 0.2.0 and 0.2.1. Version 0.2.1 requires the automatic import choice (`importOnConnect`) and at least one rule. Each rule needs a unique identifier. A missing file starts a new configuration. An unreadable file pauses automatic import and stays in place.
+
+Version 0.1.2 also uses schema 4 but omits `importOnConnect`. [Back up and isolate data](guide.en.md#install-or-upgrade) before switching series.
 
 Media and ledger commits are separate. Power loss can leave a partial file or a published copy without a receipt. Preserve the camera, queue and app data before recovery and check the destination first. Run only one build at a time. Clearing the ledger leaves any orphaned staged copies for manual recovery.
 
@@ -58,14 +62,16 @@ Both automatic eject options start off. After an empty scan, the ten-second coun
 
 [English](#english) · [中文首页](../README.zh-Hans.md) · [使用指南](guide.md) · [0.1.1 设计记录](../NanoIngest-0.1.1-design.md) · [开发指南](../CONTRIBUTING.md#简体中文)
 
-本文介绍 [0.2.1 · Build 24](../CHANGELOG.md#简体中文) 的导入与恢复流程。用户选好相机和目标后，应用要能识别新素材、按规则归档、说明副本是否可用，并在目标离线时保留可恢复的任务。设备挂载、写入完成、校验通过、账本保存和安全弹出各有独立的结果。
+本文介绍实验版 [0.2.1 · Build 24](../CHANGELOG.md#简体中文) 的导入与恢复流程。[0.2.0 · Build 17](https://github.com/Start-All/NanoIngest-macOS/releases/tag/0.2.0) 也属于预发布版。最新正式版请见 [0.1.2](https://github.com/Start-All/NanoIngest-macOS/releases/tag/0.1.2) 和[正式版指南](stable.md#简体中文)。
+
+用户选好相机和目标后，应用要能识别新素材、按规则归档、说明副本是否可用，并在目标离线时保留可恢复的任务。设备挂载、写入完成、校验通过、账本保存和安全弹出各有独立的结果。
 
 ## 从接入到写入
 
 1. [VolumeMonitor](../Sources/NanoIngestApp/VolumeMonitor.swift) 汇总 Disk Arbitration 和系统工作区的挂载、卸载与唤醒事件。[VolumeProbe](../Sources/NanoIngestApp/VolumeProbe.swift) 在后台读取设备描述。重复通知会合并，卸载会取消对应工作。应用启动和手动检查也能发现已经连接的相机。
 2. [ImportCoordinator](../Sources/NanoIngestApp/ImportCoordinator.swift) 区分相机扫描和本地队列补传。关闭自动导入后仍可手动扫描，已启用规则的待传文件仍能送达。每次操作采用启动时的规则快照。空闲时无需定时轮询。
 3. [MediaScanner](../Sources/NanoIngestCore/MediaScanner.swift) 用卷信息匹配规则，在授权目录内枚举素材。无法读取与扫描为空会得到不同结果。每次扫描失败都会阻止这轮自动弹出。
-4. [ImportPlan](../Sources/NanoIngestCore/ImportPlan.swift) 读取文件日期并渲染路径。去重键沿用 0.2.0 正式版的字段、顺序与时间精度，包含规则、设备、来源相对路径、大小、修改时间、目标和预期路径。重传沿用账本中的实际路径，包括同名冲突时追加的编号。账本已有内容摘要时，即使文件名、大小和修改时间均未变化，重传也要核对摘要。
+4. [ImportPlan](../Sources/NanoIngestCore/ImportPlan.swift) 读取文件日期并渲染路径。去重键沿用 0.2.0 的字段、顺序与时间精度，包含规则、设备、来源相对路径、大小、修改时间、目标和预期路径。重传沿用账本中的实际路径，包括同名冲突时追加的编号。账本已有内容摘要时，即使文件名、大小和修改时间均未变化，重传也要核对摘要。
 5. [TransferEngine](../Sources/NanoIngestCore/TransferEngine.swift) 按规则选择直传或暂存。[FileTransaction](../Sources/NanoIngestCore/FileTransaction.swift) 分块读取，在目标同目录创建独立临时文件，在改名前检查写入字节数。普通新副本按规则回读，覆盖、补传和准备自动删除原件的直传强制执行 SHA-256 回读。[MediaStorage](../Sources/NanoIngestCore/MediaStorage.swift) 通过已打开的目录操作子路径，拒绝越界组件和符号链接。普通写入不会覆盖临时出现的同名文件。
 
 ## 哪一份能被清理
@@ -82,7 +88,9 @@ Both automatic eject options start off. After an empty scan, the ten-second coun
 
 [ImportDatabase](../Sources/NanoIngestCore/ImportDatabase.swift) 在同一应用进程内串行处理导入、补传、重传、移除和重置，跨异步等待保持互斥。[LedgerIndex](../Sources/NanoIngestCore/LedgerIndex.swift) 索引记录 ID 和去重键，保留队列顺序。仍以 ISO 8601 日期写入 JSON 数组。文件替换成功后才更新内存索引。旧记录缺少校验依据时，界面会如实标为未记录。
 
-[SettingsFile](../Sources/NanoIngestCore/SettingsFile.swift) 读取 0.2.0 和 0.2.1 正式版写出的完整第 4 版配置，必须包含自动导入选项和至少一条规则。每条规则都需要唯一标识。文件不存在时使用新配置，无法读取时暂停自动导入并保留原文件。
+[SettingsFile](../Sources/NanoIngestCore/SettingsFile.swift) 读取 0.2.0 和 0.2.1 写出的完整第 4 版配置。0.2.1 的配置必须包含自动导入选项（`importOnConnect`）和至少一条规则。每条规则都需要唯一标识。文件不存在时使用新配置，无法读取时暂停自动导入并保留原文件。
+
+0.1.2 的配置版本号也是 4，但缺少 `importOnConnect` 字段。跨系列切换前请先[备份并隔离数据](guide.md#安装与升级)。
 
 文件系统和账本分别提交。突然断电可能留下临时文件或尚未记账的目标副本。遇到异常先保留相机、待传目录和应用数据，并检查目标。不要并行运行多个版本。选择清空账本后，孤立的暂存文件需要人工处理。
 
