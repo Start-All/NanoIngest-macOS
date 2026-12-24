@@ -24,12 +24,12 @@
 
 ## 素材会存到哪里
 
-选好 Mac 上的文件夹或已挂载的 NAS 共享。以后每次接上相机，选择「文件传输 → 内置存储」，应用就会在后台导入新的 MP4 和 MOV 视频。
+视频会保存到**你在「快速设置」中选择的目标文件夹**。这个文件夹可以在 Mac 上，也可以在已挂载的 NAS 共享中。默认导入新的 MP4 和 MOV 视频。
 
 <p>
   <img align="left" src="docs/artwork/organize.svg" width="48" alt="">
   <strong>按拍摄日期归档，保留原文件名</strong><br>
-  <code>2026/2026-01-17/DJI_0001.MP4</code>
+  同一天拍的视频放在同一文件夹。
 </p>
 
 <p>
@@ -43,6 +43,15 @@
   <strong>NAS 离线时先暂存到 Mac</strong><br>
   重新挂载后补传，无需再接相机。
 </p>
+
+<details>
+<summary>如何在访达中找到导入的视频？</summary>
+
+在[导入账本](docs/stable.md#读懂导入账本)中搜索文件名，查看「已导入」记录里的目标位置。
+
+例如，你选了「旅行视频」作为目标文件夹。要找 2026 年 1 月 17 日拍的视频，先打开「旅行视频」，再打开年份文件夹「2026」，最后打开当天的文件夹「2026-01-17」。后两层由默认规则自动创建，无需手动填写路径。
+
+</details>
 
 <p align="center">
   <a href="https://github.com/Start-All/NanoIngest-macOS/blob/0.1.2/docs/demo.md"><img src="https://raw.githubusercontent.com/Start-All/NanoIngest-macOS/0.1.2/docs/media/offline-zh-Hans.gif" width="560" alt="0.1.2 模拟演示。NAS 恢复连接后，两段视频从 Mac 补传，待传数降到零。"></a><br>

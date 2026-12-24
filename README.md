@@ -25,12 +25,12 @@
 
 ## Where your clips go
 
-Choose a folder on your Mac or a mounted NAS share. After setup, connect the Nano and choose **File Transfer → Internal Storage**. By default, NanoIngest imports new MP4 and MOV clips and keeps their original filenames.
+Clips go to **the folder you choose in Quick Setup**, either on your Mac or on a NAS share mounted in Finder. By default, NanoIngest imports new MP4 and MOV clips and keeps their original filenames.
 
 <p>
   <img align="left" src="docs/artwork/organize.svg" width="48" alt="">
   <strong>Sorted by capture date</strong><br>
-  <code>2026/2026-01-17/DJI_0001.MP4</code>
+  One folder for each day you film.
 </p>
 
 <p>
@@ -44,6 +44,15 @@ Choose a folder on your Mac or a mounted NAS share. After setup, connect the Nan
   <strong>Offline queue on your Mac</strong><br>
   Remount your NAS to resume.
 </p>
+
+<details>
+<summary>How do I find a clip in Finder?</summary>
+
+Search for the filename in [Import Ledger](docs/stable.md#read-the-import-ledger). The **Imported** entry shows where NanoIngest saved the copy.
+
+For example, suppose you chose **Trips** as your destination. To find a clip shot on January 17, 2026, open **Trips**, then the year folder **2026**, then the day folder **2026-01-17**. The default rule creates both folders for you.
+
+</details>
 
 <p align="center">
   <a href="https://github.com/Start-All/NanoIngest-macOS/blob/0.1.2/docs/demo.md#english"><img src="https://raw.githubusercontent.com/Start-All/NanoIngest-macOS/0.1.2/docs/media/offline-en.gif" width="560" alt="In 0.1.2, two queued clips transfer from the Mac when the NAS reconnects. The queue drops to zero."></a><br>
