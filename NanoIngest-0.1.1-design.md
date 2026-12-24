@@ -1,6 +1,6 @@
 # NanoIngest 0.1.1 正式版设计与实现说明
 
-[English design notes](docs/design.en.md) · [返回首页](README.md) · [查看 0.2.0 正式版实现](docs/architecture.md)
+[English design notes](docs/design.en.md) · [返回首页](README.zh-Hans.md) · [查看 0.2.0 正式版实现](docs/architecture.md#简体中文)
 
 日期：2026-07-25<br>
 目标版本：NanoIngest 0.1.1<br>

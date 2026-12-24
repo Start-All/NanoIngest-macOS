@@ -1,6 +1,20 @@
-# 开发与反馈指南
+# Contributing to NanoIngest
 
-[报告问题](https://github.com/Start-All/NanoIngest-macOS/issues/new/choose) · [Contributing in English](docs/contributing.en.md) · [私密安全报告](SECURITY.md) · [开发历程](CHANGELOG.md) · [导入与恢复](docs/architecture.md)
+[Contributor guide](docs/contributing.en.md) · [Report a bug or request a feature](https://github.com/Start-All/NanoIngest-macOS/issues/new/choose) · [Security policy](SECURITY.md) · [简体中文](#简体中文)
+
+We welcome reports and pull requests in English or Simplified Chinese.
+
+**Reporting a problem?** Include the app version and build, macOS version, camera connection and destination type. Explain what you expected and what appeared in the Import Ledger. Reproduce the problem with a disposable clip and empty folders. Keep original media, settings exports, ledgers, real paths and credentials private. [Report vulnerabilities privately](https://github.com/Start-All/NanoIngest-macOS/security/advisories/new).
+
+**Preparing a pull request?** Branch from `main`, add a test for the behavior you changed and [run the local checks](docs/contributing.en.md#build-and-check-locally). Run `python3 scripts/check-privacy.py` after staging your changes. Tell reviewers which [hardware checks](docs/contributing.en.md#hardware-checks) you ran and which you couldn’t run.
+
+[Find the relevant code](docs/contributing.en.md#find-the-relevant-code) · [Import and recovery](docs/architecture.md) · [Release checks](docs/contributing.en.md#release-checks)
+
+<a name="简体中文"></a>
+
+## 开发与反馈指南
+
+[报告问题](https://github.com/Start-All/NanoIngest-macOS/issues/new/choose) · [英文贡献指南](docs/contributing.en.md) · [私密安全报告](SECURITY.md#如何报告安全问题) · [开发历程](CHANGELOG.md#简体中文) · [导入与恢复](docs/architecture.md#简体中文)
 
 欢迎用中文或英文反馈。维护者 [@Start-All](https://github.com/Start-All) 负责本仓库的版本发布。请注明应用版本和构建号，尤其是 1.3.0 和 1.3.1 有多个不同快照。
 
@@ -45,7 +59,7 @@ python3 scripts/check-package.py dist/NanoIngest-0.2.0.zip
 
 Build 17 包含 151 项 XCTest 单元测试和 14 项自测。测试进程失败时会返回非零退出码。打包脚本读取 [Info.plist](Packaging/Info.plist) 中的版本，生成图标，检查 ZIP 条目、资源与主程序权限，解压后再次验签。所有检查通过后才替换上一次构建的 ZIP。签名前脚本会移除调试符号并拦截常见的本地构建路径。默认采用临时签名。已安装 Developer ID Application 证书时，可通过环境变量 `NANOINGEST_SIGNING_IDENTITY` 指定签名身份。是否完成公证需要单独核实。
 
-[GitHub Actions](.github/workflows/ci.yml) 会检查 `main` 和 `preview/**` 的推送，以及面向 `main` 的拉取请求。新增界面文字请用 `String(localized:)`，同步更新 [英文](Packaging/en.lproj) 和 [简体中文](Packaging/zh-Hans.lproj) 资源。保留格式参数。查看[模拟演示生成方法](docs/demo.md)可以检查文字排版。编译器导出的 `.stringsdata` 可能带有本地源码路径，请勿上传。
+[GitHub Actions](.github/workflows/ci.yml) 会检查 `main` 和 `preview/**` 的推送，以及面向 `main` 的拉取请求。新增界面文字请用 `String(localized:)`，同步更新 [英文](Packaging/en.lproj) 和 [简体中文](Packaging/zh-Hans.lproj) 资源。保留格式参数。查看[模拟演示生成方法](docs/demo.md#简体中文)可以检查文字排版。编译器导出的 `.stringsdata` 可能带有本地源码路径，请勿上传。
 
 ### 推送前检查隐私
 
@@ -66,7 +80,7 @@ Build 17 包含 151 项 XCTest 单元测试和 14 项自测。测试进程失败
 
 ## 发布检查
 
-1. 核对版本、构建号和目标提交。在 [开发历程](CHANGELOG.md) 记录用户能观察到的改变、已知限制以及有无配置迁移。
+1. 核对版本、构建号和目标提交。在 [开发历程](CHANGELOG.md#简体中文) 记录用户能观察到的改变、已知限制以及有无配置迁移。
 2. 运行自测和受影响的实机场景。归档前检查源码、文档和附件中是否含有私人配置、凭据或设备信息。
 3. 对最终要上传的 ZIP 运行 `shasum -a 256`。在发布说明中注明适用系统、架构、签名与公证状态，区分实测结果和待验证项。
 4. 发布后核对标签指向、附件摘要和 Latest 标记。历史还原版本使用独立标签和 Pre-release 标记，保留原始正式版的附件。

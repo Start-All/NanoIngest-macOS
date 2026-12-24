@@ -1,6 +1,6 @@
 # NanoIngest changelog
 
-[中文开发历程](../CHANGELOG.md) · [English guide](english.md) · [Contributing](contributing.en.md)
+[English guide](guide.en.md) · [Contributing](contributing.en.md) · [中文开发历程](../CHANGELOG.md#简体中文)
 
 **[0.2.0 · Build 17](https://github.com/Start-All/NanoIngest-macOS/releases/tag/0.2.0) is the latest stable release.** The 1.x tags describe earlier experiments. The release version changed to 0.1.1 while the internal build number continued.
 

@@ -1,6 +1,51 @@
-# NanoIngest · 导入演示
+<a name="english"></a>
 
-[English](#english) · [返回首页](../README.md) · [中文使用指南](guide.md)
+# NanoIngest demo
+
+[Home](../README.md) · [User guide](guide.en.md) · [简体中文](#简体中文)
+
+[English in Dark Mode · MP4](https://github.com/Start-All/NanoIngest-macOS/releases/download/0.2.0/NanoIngest-Motion-en.mp4) · [中文浅色 · MP4](https://github.com/Start-All/NanoIngest-macOS/releases/download/0.2.0/NanoIngest-Motion-zh-Hans.mp4)
+
+Both silent videos use the SwiftUI views from Build 17 with simulated events. Each runs for 21 seconds at 2240 × 1488 and 30 fps. Transfer time is compressed, so the displayed rates are illustrative.
+
+| Time | What to watch |
+| --- | --- |
+| 0–4.7 s | The camera connects, disconnects and reconnects before scanning. The source and destination card stays in place as the status changes. |
+| 4.7–8.6 s | The first progress sample switches Overview to Auto Import. The blue ring, percentage and written bytes advance together. |
+| 8.6–11.9 s | A green ring tracks verification. Read-back starts a new speed trace. The headline and imported count update together when the ledger saves the record. |
+| 11.9–14 s | Overview returns. The camera disconnects and the imported clip stays in Recent Files. |
+| 14–17.5 s | Selecting the new clip in Import Ledger shows its SHA-256 result in the footer. |
+| 17.5–21 s | Settings shows 0.2.0 (17), then the window returns to Overview. |
+
+## Offline transfers
+
+[First setup](media/setup-en.png) · [Overview](media/overview-en.png) · [Direct import](media/transfer-en.png) · [Import Ledger](media/ledger-en.png)
+
+![Two queued copies resume from the Mac, pass read-back verification and return to Overview](media/offline-en.gif)
+
+The camera is already disconnected. Two files totaling 2.35 GB are waiting on the Mac. When the destination comes online, the 870 MB file transfers first, followed by the 1.48 GB file. Blue shows the write phase. Green shows read-back verification. Each file leaves the queue after it finishes. Overview then reports two successful SHA-256 checks.
+
+The videos, screenshots and GIF use [fictional devices, permissions, paths and transfer samples](../Tools/Demo/Model.swift). Offscreen rendering gives some system controls their inactive appearance.
+
+## Regenerate the screenshots and GIF
+
+On a Mac with Xcode 26 or later, run these commands from the repository root. Passing a new output directory leaves tracked media untouched.
+
+```sh
+export DEVELOPER_DIR=/Applications/Xcode.app/Contents/Developer
+out="$(mktemp -d)"
+zsh scripts/render-demo.sh "$out"
+xcrun swift scripts/check-demo.swift "$out"
+open "$out"
+```
+
+The script builds an isolated entry point with an empty data directory per language. It draws only its own views, captures no desktop pixels and starts no device monitoring, network discovery or notifications. The renderer stays out of the shipping app. The checker verifies files, frames, timing and embedded metadata. Review visible text and paths before publishing.
+
+<a name="简体中文"></a>
+
+## NanoIngest · 导入演示
+
+[English](#english) · [返回首页](../README.zh-Hans.md) · [中文使用指南](guide.md)
 
 [中文浅色 · MP4](https://github.com/Start-All/NanoIngest-macOS/releases/download/0.2.0/NanoIngest-Motion-zh-Hans.mp4) · [English in Dark Mode · MP4](https://github.com/Start-All/NanoIngest-macOS/releases/download/0.2.0/NanoIngest-Motion-en.mp4)
 
@@ -38,32 +83,3 @@ open "$out"
 ```
 
 脚本在临时目录构建独立入口，给两种语言各分配一个空数据目录。它只渲染当前进程创建的窗口，不截取桌面，也不启动相机监听、网络发现和通知。演示入口不随应用分发。检查脚本会核对文件、帧、时长和元数据。发布前还要人工检查画面中的文字和路径。
-
-## English
-
-[Home](english.md) · [User guide](guide.en.md)
-
-[English in Dark Mode · MP4](https://github.com/Start-All/NanoIngest-macOS/releases/download/0.2.0/NanoIngest-Motion-en.mp4) · [中文浅色 · MP4](https://github.com/Start-All/NanoIngest-macOS/releases/download/0.2.0/NanoIngest-Motion-zh-Hans.mp4)
-
-Both silent videos use the SwiftUI views from Build 17 with simulated events. Each runs for 21 seconds at 2240 × 1488 and 30 fps. Transfer time is compressed, so the displayed rates are illustrative.
-
-| Time | What to watch |
-| --- | --- |
-| 0–4.7 s | The camera connects, disconnects and reconnects before scanning. The source and destination card stays in place as the status changes. |
-| 4.7–8.6 s | The first progress sample switches Overview to Auto Import. The blue ring, percentage and written bytes advance together. |
-| 8.6–11.9 s | A green ring tracks verification. Read-back starts a new speed trace. The headline and imported count update together when the ledger saves the record. |
-| 11.9–14 s | Overview returns. The camera disconnects and the imported clip stays in Recent Files. |
-| 14–17.5 s | Selecting the new clip in Import Ledger shows its SHA-256 result in the footer. |
-| 17.5–21 s | Settings shows 0.2.0 (17), then the window returns to Overview. |
-
-### Offline transfers
-
-[First setup](media/setup-en.png) · [Overview](media/overview-en.png) · [Direct import](media/transfer-en.png) · [Import Ledger](media/ledger-en.png) · [User guide](english.md)
-
-![Two queued copies resume from the Mac, pass read-back verification and return to Overview](media/offline-en.gif)
-
-The camera is already disconnected. Two files totaling 2.35 GB are waiting on the Mac. When the destination comes online, the 870 MB file transfers first, followed by the 1.48 GB file. Blue shows the write phase. Green shows read-back verification. Each file leaves the queue after it finishes. Overview then reports two successful SHA-256 checks.
-
-The videos, screenshots and GIF use [fictional devices, permissions, paths and transfer samples](../Tools/Demo/Model.swift). Offscreen rendering gives some system controls their inactive appearance.
-
-Use the commands above to regenerate the screenshots and GIF on a Mac with Xcode 26 or later. Passing a new output directory leaves tracked media untouched. The script builds an isolated entry point with an empty data directory per language. It draws only its own views, captures no desktop pixels and starts no device monitoring, network discovery or notifications. The renderer stays out of the shipping app. The checker verifies files, frames, timing and embedded metadata. Review visible text and paths before publishing.

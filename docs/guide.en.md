@@ -1,6 +1,6 @@
 # NanoIngest user guide
 
-[Home](english.md) · [简体中文](guide.md) · [Demo](demo.md#english) · [Changelog](changelog.en.md)
+[Home](../README.md) · [简体中文](guide.md) · [Demo](demo.md#english) · [Changelog](changelog.en.md)
 
 This guide covers **0.2.0 (Build 17)**. For older versions, see the [0.1.1 guide](https://github.com/Start-All/NanoIngest-macOS/blob/0.1.1/docs/english.md) or the [0.1.2 preview guide](https://github.com/Start-All/NanoIngest-macOS/blob/0.1.2-preview.1/docs/english.md).
 

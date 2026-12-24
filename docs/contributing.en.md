@@ -1,6 +1,6 @@
 # Contributing to NanoIngest
 
-[中文指南](../CONTRIBUTING.md) · [Using the app](english.md) · [Changelog](changelog.en.md) · [Import and recovery](architecture.md#english) · [Report a bug](https://github.com/Start-All/NanoIngest-macOS/issues/new/choose)
+[Using the app](guide.en.md) · [Changelog](changelog.en.md) · [Import and recovery](architecture.md#english) · [Report a bug](https://github.com/Start-All/NanoIngest-macOS/issues/new/choose) · [中文指南](../CONTRIBUTING.md#简体中文)
 
 English and Chinese reports are welcome. [@Start-All](https://github.com/Start-All) maintains the releases. Give both the version and build number because several early snapshots share a version. Follow the [private reporting process](../SECURITY.md) for vulnerabilities.
 

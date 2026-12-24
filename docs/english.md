@@ -1,44 +1,15 @@
 # NanoIngest
 
-[简体中文](../README.md) · [Download](#download) · [Watch the 21-second demo](https://github.com/Start-All/NanoIngest-macOS/releases/download/0.2.0/NanoIngest-Motion-en.mp4) · [User guide](guide.en.md)
-
-**Automatically import DJI Osmo Nano footage on macOS. Organize clips by capture date on your NAS, an external drive or your Mac.**
-
-NanoIngest runs in the menu bar. Choose the camera and destination folders once. On later connections, it checks the import ledger to skip clips you’ve already imported. By default, it keeps the camera originals and reads each copy back to verify its SHA-256 digest.
-
-**Away from your home NAS?** The default rule queues copies on your Mac. When you mount the share again, NanoIngest delivers those copies automatically, even if you’ve unplugged the camera.
-
-![NanoIngest copying sample clips from a camera to a NAS, with progress, speed and verification results](media/transfer-en.png)
-
-*0.2.0 stable · Build 17 · Sample data* · [Reconnection, import and verification timeline](demo.md#english)
-
-<details>
-<summary>Show the animation of queued transfers when the NAS reconnects</summary>
-
-![With the camera unplugged, NanoIngest transfers two queued clips to the NAS and verifies each copy](media/offline-en.gif)
-
-</details>
+[English homepage](../README.md) · [简体中文](../README.zh-Hans.md) · [User guide](guide.en.md)
 
 ## Download
 
-**[Download NanoIngest 0.2.0 (ZIP)](https://github.com/Start-All/NanoIngest-macOS/releases/download/0.2.0/NanoIngest-0.2.0.zip)** · [Release notes](https://github.com/Start-All/NanoIngest-macOS/releases/tag/0.2.0) · [Verify and install](guide.en.md#install-or-upgrade)
-
-Requires **an Apple Silicon Mac running macOS 14 or later**. Available in English and Simplified Chinese. Grant access to the folders you select. The app is ad hoc signed and hasn’t been notarized by Apple. macOS may block it.
-
-**Upgrading from an older release or a preview?** Finish pending transfers, quit the old app from the menu bar and [back up your settings, ledger and queued files](guide.en.md#install-or-upgrade). All versions share local data. Existing deletion and replacement rules still apply. Run only one version at a time.
+[Download NanoIngest for macOS](../README.md#download) · [Verify the ZIP and upgrade safely](guide.en.md#install-or-upgrade) · [Release notes](https://github.com/Start-All/NanoIngest-macOS/releases/latest)
 
 ## First import
 
-For your first import, choose an empty destination and leave deletion of camera originals off.
-
-1. **Choose a destination.** Mount your NAS share in Finder if needed. In **Overview**, click **Choose Destination**.
-2. **Connect the camera.** Select **File Transfer → Internal Storage** on the camera. In **Overview**, click **Choose Camera Folder** and select `DCIM`. By default, NanoIngest imports new MP4 and MOV files under `DJI_001` automatically.
-3. **Check the copy.** Select an **Imported** clip in **Import Ledger**. In **File Info**, check the destination path and look for **SHA-256 verified** under **Copy verification**. Open the destination file in Finder.
-
-> **Check each final copy before clearing the camera.** For **Queued** clips, verification covers the copy on your Mac. Verification can continue after writing reaches 100%. Safe eject only confirms that the volume was unmounted. [Read the ledger states](guide.en.md#read-the-import-ledger)
+[Connect the camera](guide.en.md#first-import) · [Watch the demo](demo.md) · [Check a copy in the Import Ledger](guide.en.md#read-the-import-ledger)
 
 ## Documentation and development
 
-- **Using the app** · [Import rules](guide.en.md#import-rules) · [Troubleshooting](guide.en.md#troubleshooting) · [Settings and privacy](guide.en.md#settings-and-privacy)
-- **Development** · [Build from source](guide.en.md#build-and-test) · [How imports work](architecture.md#english) · [Changelog](changelog.en.md) · [Contributing](contributing.en.md) · [MIT license](../LICENSE)
-- **Feedback** · Use sample data when [reporting an issue](https://github.com/Start-All/NanoIngest-macOS/issues/new/choose). Follow the [security policy](../SECURITY.md) to report vulnerabilities privately.
+[Import rules](guide.en.md#import-rules) · [Troubleshooting](guide.en.md#troubleshooting) · [Build and test](guide.en.md#build-and-test) · [How imports work](architecture.md) · [Changelog](changelog.en.md) · [Contributing](contributing.en.md)

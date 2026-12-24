@@ -1,10 +1,20 @@
-# NanoIngest 开发历程
+# NanoIngest changelog
 
-**[0.2.0 · Build 17](https://github.com/Start-All/NanoIngest-macOS/releases/tag/0.2.0) 是最新正式版。** 早期开发使用 1.x 编号。正式打包时改为 0.1.1，内部构建号延续到 11。本仓库提供经过隐私处理的源码和重新打包的应用，保留开发时的版本号与构建号。
+[Full changelog in English](docs/changelog.en.md) · [Releases](https://github.com/Start-All/NanoIngest-macOS/releases) · [简体中文](#简体中文)
+
+**[0.2.0 · Build 17](https://github.com/Start-All/NanoIngest-macOS/releases/tag/0.2.0)** adds an English interface, folder-specific permissions and a searchable Import Ledger. Overview shows the camera, destination and queued files, then switches to progress and verification during a transfer.
+
+[Compare 0.1.1 and 0.2.0](https://github.com/Start-All/NanoIngest-macOS/compare/0.1.1...0.2.0) · [Upgrade guide](docs/guide.en.md#install-or-upgrade) · [Preview history](docs/changelog.en.md#020-preview--build-16)
 
 The 1.x tags reconstruct one day of development. The [0.1.1 release](https://github.com/Start-All/NanoIngest-macOS/releases/tag/0.1.1) uses a new bundle identifier and a rebuilt app package. The source snapshots use generic examples and test identifiers.
 
-[English changelog](docs/changelog.en.md) · [使用指南](README.md)
+<a name="简体中文"></a>
+
+## NanoIngest 开发历程
+
+[中文首页](README.zh-Hans.md) · [使用指南](docs/guide.md) · [English changelog](docs/changelog.en.md)
+
+**[0.2.0 · Build 17](https://github.com/Start-All/NanoIngest-macOS/releases/tag/0.2.0) 是最新正式版。** 早期开发使用 1.x 编号。正式打包时改为 0.1.1，内部构建号延续到 11。本仓库提供经过隐私处理的源码和重新打包的应用，保留开发时的版本号与构建号。
 
 ## 0.2.0 正式版 · Build 17
 
@@ -20,7 +30,7 @@ The 1.x tags reconstruct one day of development. The [0.1.1 release](https://git
 
 ## 0.2.0 预发布版 · Build 16
 
-[查看预发布版](https://github.com/Start-All/NanoIngest-macOS/releases/tag/0.2.0-preview.4) · [比较 Build 15 与 16](https://github.com/Start-All/NanoIngest-macOS/compare/0.2.0-preview.3...0.2.0-preview.4) · [导入与恢复](docs/architecture.md)
+[查看预发布版](https://github.com/Start-All/NanoIngest-macOS/releases/tag/0.2.0-preview.4) · [比较 Build 15 与 16](https://github.com/Start-All/NanoIngest-macOS/compare/0.2.0-preview.3...0.2.0-preview.4) · [导入与恢复](docs/architecture.md#简体中文)
 
 - 相机接入、权限刷新或扫描长文件名时，概览中的来源和目标卡片保持原位。重复收到同一设备的挂载通知时，界面不再短暂显示「未连接」。
 - 传输开始和结束时，概览各区域同步切换，避免卡片遮挡进度环。记录保存后显示「已写入账本」。
@@ -28,7 +38,7 @@ The 1.x tags reconstruct one day of development. The [0.1.1 release](https://git
 
 ## 0.2.0 预发布版 · Build 15
 
-[查看预发布版](https://github.com/Start-All/NanoIngest-macOS/releases/tag/0.2.0-preview.3) · [比较 Build 14 与 15](https://github.com/Start-All/NanoIngest-macOS/compare/0.2.0-preview.2...0.2.0-preview.3) · [导入与恢复](docs/architecture.md)
+[查看预发布版](https://github.com/Start-All/NanoIngest-macOS/releases/tag/0.2.0-preview.3) · [比较 Build 14 与 15](https://github.com/Start-All/NanoIngest-macOS/compare/0.2.0-preview.2...0.2.0-preview.3) · [导入与恢复](docs/architecture.md#简体中文)
 
 - 覆盖已有目标、从待传区写入目标和直传后自动删除原件前，强制执行 SHA-256 回读。重传时比对账本中已有的摘要。原件或目标变动、目录被替换或书签与所选路径不符时，中止有风险的操作并保留来源。
 - 防止目录模板或待传路径绕回相机。相机中途断开或清理失败时保留错误提示。同一轮后续补传成功不会盖掉之前的错误。
@@ -39,7 +49,7 @@ The 1.x tags reconstruct one day of development. The [0.1.1 release](https://git
 
 ## 0.2.0 预发布版 · Build 14
 
-[查看预发布版](https://github.com/Start-All/NanoIngest-macOS/releases/tag/0.2.0-preview.2) · [比较 Build 13 与 14](https://github.com/Start-All/NanoIngest-macOS/compare/0.2.0-preview.1...0.2.0-preview.2) · [动效演示](docs/demo.md)
+[查看预发布版](https://github.com/Start-All/NanoIngest-macOS/releases/tag/0.2.0-preview.2) · [比较 Build 13 与 14](https://github.com/Start-All/NanoIngest-macOS/compare/0.2.0-preview.1...0.2.0-preview.2) · [动效演示](docs/demo.md#简体中文)
 
 - 侧边栏选中背景跟随当前行。概览中的来源和目标在实际传输时移到进度下方，结束后返回原位。扫描和空闲时保留日常概览。
 - 圆环、百分比和字节数同步更新。切换文件、目标和回读阶段时重新起算，避免倒转和沿用旧速率。账本更新期间保留最后一次读数。
@@ -48,7 +58,7 @@ The 1.x tags reconstruct one day of development. The [0.1.1 release](https://git
 
 ## 0.2.0 预发布版 · Build 13
 
-[查看预发布版](https://github.com/Start-All/NanoIngest-macOS/releases/tag/0.2.0-preview.1) · [比较 Build 12 与 13](https://github.com/Start-All/NanoIngest-macOS/compare/0.1.2-preview.1...0.2.0-preview.1) · [导入过程与恢复](docs/architecture.md) · [双语演示](docs/demo.md)
+[查看预发布版](https://github.com/Start-All/NanoIngest-macOS/releases/tag/0.2.0-preview.1) · [比较 Build 12 与 13](https://github.com/Start-All/NanoIngest-macOS/compare/0.1.2-preview.1...0.2.0-preview.1) · [导入过程与恢复](docs/architecture.md#简体中文) · [双语演示](docs/demo.md#简体中文)
 
 - 合并简单与高级模式。侧边栏按工作区和管理分组。平时的概览显示设备、目标、最近文件和队列。写入和回读时原地显示进度、速率、去向、校验结果和待处理项。
 - 分开控制接入时自动导入、手动扫描和补传。导入账本支持搜索、排序、分组、批量重传和查看校验依据。相机离线时待传队列仍可工作。
@@ -117,4 +127,4 @@ Build 10 会在设备弹出成功后发送通知，但两个独立的网络请�
 
 上表为本仓库脱敏快照的复测结果。在 Apple Silicon 上使用 Xcode 27.3（Swift 6.4.4）执行各版 `NanoIngestSelfTest`，表内各版均无失败用例。不同构建复用了许多用例。测试使用临时目录和模拟数据，未连接实体相机、真实 SMB 共享或 Telegram 服务。
 
-重新构建的 0.1.1 已通过压缩包完整性检查、解压和本地签名校验。打包脚本在签名前移除调试符号并检查构建路径，压缩时省略本地用户与组编号。步骤见[复测与打包指南](CONTRIBUTING.md)。
+重新构建的 0.1.1 已通过压缩包完整性检查、解压和本地签名校验。打包脚本在签名前移除调试符号并检查构建路径，压缩时省略本地用户与组编号。步骤见[复测与打包指南](CONTRIBUTING.md#简体中文)。

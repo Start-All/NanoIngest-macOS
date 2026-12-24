@@ -1,6 +1,6 @@
 # NanoIngest 使用指南
 
-[返回首页](../README.md) · [English](guide.en.md) · [动效演示](demo.md) · [更新日志](../CHANGELOG.md)
+[返回首页](../README.zh-Hans.md) · [English](guide.en.md) · [动效演示](demo.md#简体中文) · [更新日志](../CHANGELOG.md#简体中文)
 
 本指南适用于 **0.2.0（Build 17）**。使用其他版本时，请查阅 [0.1.1 指南](https://github.com/Start-All/NanoIngest-macOS/blob/0.1.1/README.md) 或 [0.1.2 预览版指南](https://github.com/Start-All/NanoIngest-macOS/blob/0.1.2-preview.1/README.md)。
 
@@ -50,7 +50,7 @@ echo '5cdb23062bac2b089accf3ad6d6ebc430bf6e54324c1b92431cd16bf6e59a7b8  NanoInge
 
 ![相机已断开，两段暂存素材在目标恢复后依次补传并通过回读校验，队列归零](media/offline-zh-Hans.gif)
 
-示例中两份副本共 2.35 GB，目标恢复后从 Mac 依次补传。设备、文件和速率均为[模拟数据](demo.md)，时间经过压缩。
+示例中两份副本共 2.35 GB，目标恢复后从 Mac 依次补传。设备、文件和速率均为[模拟数据](demo.md#简体中文)，时间经过压缩。
 
 「工作区」包含概览、待传队列和导入账本。「管理」包含导入规则和存储与网络。「运行日志」已移至菜单栏，关闭日志即可回到原页面。
 
@@ -130,4 +130,4 @@ python3 scripts/check-package.py dist/NanoIngest-0.2.0.zip
 
 Build 17 在本地通过了 151 项单元测试、14 项自测、双语资源检查和打包检查。自动化测试未覆盖实体相机、真实 SMB 共享、Telegram 实际送达或 macOS 14 真机。自行构建的 ZIP 摘要可能与发布附件不同。
 
-由 [@Start-All](https://github.com/Start-All) 维护。欢迎通过[贡献指南](../CONTRIBUTING.md)参与开发。[实现说明](architecture.md)介绍文件校验、队列恢复和原件清理。源码采用 [MIT 许可证](../LICENSE)。
+由 [@Start-All](https://github.com/Start-All) 维护。欢迎通过[贡献指南](../CONTRIBUTING.md#简体中文)参与开发。[实现说明](architecture.md#简体中文)介绍文件校验、队列恢复和原件清理。源码采用 [MIT 许可证](../LICENSE)。
