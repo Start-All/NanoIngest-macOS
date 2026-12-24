@@ -31,10 +31,12 @@ struct EverydayOverview: View {
             Button("取消弹出", action: model.cancelEject).controlSize(.large)
         } else if model.blockingIssue != nil {
             PreferencesButton(pane: .data, title: String(localized: "管理数据…"), symbol: "externaldrive")
-        } else if model.isWorking {
+        } else if model.isWorking || model.scanFeedback == .checking {
             ProgressView().controlSize(.small)
         } else if model.activity == .issue || model.statistics.cleanupFailures > 0 {
             Button("查看问题…") { state.sheet = .activity }
+        } else if model.scanFeedback != nil {
+            Button("帮助与权限") { state.sheet = .access }
         } else if model.needsPairing {
             Button("如何连接相机？") { state.sheet = .access }.buttonStyle(.link)
         } else if model.automaticRules.isEmpty {
@@ -52,6 +54,7 @@ struct EverydayOverview: View {
         if let camera = model.waitingForEject { return String(localized: "即将弹出 \(camera.volumeName)") }
         if model.isWorking { return model.statusText }
         if model.activity == .issue || model.statistics.cleanupFailures > 0 { return String(localized: "需要处理") }
+        if let feedback = model.scanFeedback { return feedback.title }
         if !model.configuration.importOnConnect || model.automaticRules.isEmpty {
             return String(localized: "自动导入已暂停")
         }
@@ -69,6 +72,7 @@ struct EverydayOverview: View {
         if model.isWorking || model.activity == .issue { return model.detailText }
         if model.statistics.cleanupFailures > 0 { return String(localized: "有原件未能按设置删除。") }
 
+        if let feedback = model.scanFeedback { return feedback.detail }
         if model.needsPairing {
             return model.configuration.importOnConnect
                 ? String(localized: "选择相机和目标文件夹，接入设备后会自动导入新视频。")

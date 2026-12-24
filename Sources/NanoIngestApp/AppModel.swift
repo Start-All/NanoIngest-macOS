@@ -21,6 +21,7 @@ final class AppModel: ObservableObject {
             coordinator.configure(configuration)
             if !oldValue.importOnConnect && configuration.importOnConnect { checkConnectedCameras() }
             if oldValue.profiles != configuration.profiles || oldValue.stagingFolder != configuration.stagingFolder {
+                if scanFeedback != .checking { scanFeedback = nil }
                 scheduleAccessCheck()
             }
             if oldValue.autoConnectSMB != configuration.autoConnectSMB
@@ -42,6 +43,7 @@ final class AppModel: ObservableObject {
     @Published var statusText = String(localized: "等待设备")
     @Published var detailText = String(localized: "连接并在 Osmo Nano 上选择文件传输")
     @Published var activity: ImportActivity = .idle
+    @Published private(set) var scanFeedback: ScanFeedback?
     @Published var progress: TransferProgress?
     private(set) var statistics: TransferStatistics
     private var lastReceiptRefresh = -Double.infinity
@@ -78,7 +80,8 @@ final class AppModel: ObservableObject {
     lazy var volumeMonitor = VolumeMonitor(
         mountHandler: { [weak self] in self?.handleMount($0, manual: $1) },
         unmountHandler: { [weak self] in self?.handleUnmount($0) },
-        wakeHandler: { [weak self] in self?.wake() }
+        wakeHandler: { [weak self] in self?.wake() },
+        manualScanFinished: { [weak self] in self?.finishManualScan($0) }
     )
     lazy var bonjourMonitor = BonjourMonitor(
         serviceAppeared: { [weak self] in self?.bonjourServiceAppeared($0) },
@@ -141,6 +144,7 @@ final class AppModel: ObservableObject {
         readingLedger = false
         outbox.cancel()
         mountedVolumes = []
+        scanFeedback = nil
         telegramNotifiedMountPaths.removeAll()
     }
 
@@ -149,7 +153,17 @@ final class AppModel: ObservableObject {
         refreshPermissionStatus()
     }
 
-    func scanNow() { checkConnectedCameras(manual: true) }
+    func scanNow() {
+        guard canScan, monitoringStarted else { return }
+        scanFeedback = .checking
+        checkConnectedCameras(manual: true)
+    }
+
+    func finishManualScan(_ volumes: [VolumeDescriptor]?) {
+        guard let volumes else { scanFeedback = .unavailable; return }
+        let matched = automaticRules.contains { profile in volumes.contains(where: profile.matches) }
+        scanFeedback = matched ? nil : .noMatch
+    }
 
     func checkConnectedCameras(manual: Bool = false) {
         guard monitoringStarted, manual || configuration.importOnConnect else { return }
@@ -182,6 +196,9 @@ final class AppModel: ObservableObject {
         mountedVolumes.removeAll { $0.id == volume.id }
         mountedVolumes.append(volume)
         mountedVolumes.sort { $0.volumeName.localizedStandardCompare($1.volumeName) == .orderedAscending }
+        if scanFeedback != .checking && automaticRules.contains(where: { $0.matches(volume) }) {
+            scanFeedback = nil
+        }
         if volume.isNetwork { suggestSMBIfNeeded() }
         coordinator.mounted(volume, manual: manual)
         scheduleAccessCheck()

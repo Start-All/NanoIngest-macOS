@@ -86,21 +86,28 @@ extension AppModel {
     func pairSource(for profileID: UUID) {
         chooseFolder(title: String(localized: "选择 Nano 的 DCIM 文件夹")) { [weak self] reference in
             guard let self, self.canChangeFolders, let url = try? reference.resolvedURL() else { return }
-            let values = try? url.resourceValues(forKeys: [
-                .volumeNameKey,
-                .volumeUUIDStringKey,
-                .volumeIsRemovableKey
-            ])
-            self.updateProfile(profileID) { profile in
-                profile.source.authorizationFolder = reference
-                if profile.source.relativeFolders == ["DJI_001"] && url.lastPathComponent.uppercased().hasPrefix("DJI_") {
-                    profile.source.relativeFolders = ["."]
+            do {
+                let values = try url.resourceValues(forKeys: [
+                    .volumeURLKey, .volumeNameKey, .volumeUUIDStringKey, .volumeIsRemovableKey, .volumeIsLocalKey
+                ])
+                guard let mount = values.volume?.standardizedFileURL, mount.path != "/",
+                      values.volumeIsLocal != false else {
+                    self.presentedError = String(localized: "请选择已挂载相机或存储卡上的素材文件夹。")
+                    return
                 }
-                profile.source.volumeName = values?.volumeName ?? url.lastPathComponent
-                profile.source.volumeUUID = values?.volumeUUIDString ?? ""
-                if let removable = values?.volumeIsRemovable {
-                    profile.source.requireRemovable = removable
+                let volume = self.mountedVolumes.first { $0.id == mount.path } ??
+                    VolumeDescriptor(mountURL: mount, volumeName: values.volumeName ?? mount.lastPathComponent,
+                                     volumeUUID: values.volumeUUIDString ?? "", isRemovable: values.volumeIsRemovable)
+                guard !volume.isNetwork else {
+                    self.presentedError = String(localized: "请选择已挂载相机或存储卡上的素材文件夹。")
+                    return
                 }
+                self.updateProfile(profileID) { profile in
+                    profile.source.pair(reference, on: volume)
+                }
+            } catch {
+                self.presentedError = error.localizedDescription
+                return
             }
             self.scanWhenReady(profileID)
         }
@@ -147,5 +154,18 @@ extension AppModel {
         } catch {
             presentedError = String(localized: "无法保存文件夹权限：\(error.localizedDescription)")
         }
+    }
+}
+
+// Pair with the same volume metadata used for automatic checks. In particular,
+// Disk Arbitration and Finder can report different removability flags.
+extension SourceMatcher {
+    mutating func pair(_ folder: FolderReference, on volume: VolumeDescriptor) {
+        authorizationFolder = folder
+        let component = (folder.displayPath as NSString).lastPathComponent.uppercased()
+        if relativeFolders == ["DJI_001"], component.hasPrefix("DJI_") { relativeFolders = ["."] }
+        volumeName = volume.volumeName
+        volumeUUID = volume.volumeUUID
+        if let removable = volume.isRemovable { requireRemovable = removable }
     }
 }

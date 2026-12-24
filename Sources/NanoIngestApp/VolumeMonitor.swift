@@ -10,6 +10,7 @@ final class VolumeMonitor {
     private let mountHandler: (VolumeDescriptor, Bool) -> Void
     private let unmountHandler: (URL) -> Void
     private let wakeHandler: () -> Void
+    private let manualScanFinished: ([VolumeDescriptor]?) -> Void
     private let probe = VolumeProbe()
     private var session: DASession?
     private var observers: [NSObjectProtocol] = []
@@ -18,12 +19,15 @@ final class VolumeMonitor {
     private var pending: [String: Task<Void, Never>] = [:]
     private var inventory: Task<Void, Never>?
     private var revision = 0
+    private var manualScanPending = false
 
     init(mountHandler: @escaping (VolumeDescriptor, Bool) -> Void, unmountHandler: @escaping (URL) -> Void,
-         wakeHandler: @escaping () -> Void = {}) {
+         wakeHandler: @escaping () -> Void = {},
+         manualScanFinished: @escaping ([VolumeDescriptor]?) -> Void = { _ in }) {
         self.mountHandler = mountHandler
         self.unmountHandler = unmountHandler
         self.wakeHandler = wakeHandler
+        self.manualScanFinished = manualScanFinished
     }
 
     func start() {
@@ -71,20 +75,29 @@ final class VolumeMonitor {
         pending.values.forEach { $0.cancel() }
         pending.removeAll()
         known.removeAll()
+        manualScanPending = false
         gate.reset()
     }
 
     func scanMountedVolumes(force: Bool = false, manual: Bool = false) {
+        // Wake and mount bursts can invalidate an inventory. Carry an explicit
+        // check through every replacement, including while automation is paused.
+        manualScanPending = manualScanPending || manual
         inventory?.cancel()
         inventory = Task { [weak self, probe, revision] in
-            guard let values = await probe.all(), !Task.isCancelled, let self else { return }
+            let result = await probe.all()
+            guard !Task.isCancelled, let self else { return }
             if self.revision != revision {
-                self.scanMountedVolumes(force: force, manual: manual)
+                self.scanMountedVolumes(force: force)
                 return
             }
+            let requested = self.manualScanPending
+            self.manualScanPending = false
+            defer { if requested { self.manualScanFinished(result) } }
+            guard let values = result else { return }
             let visible = Set(values.map(\.id))
             for (key, url) in self.known where !visible.contains(key) { self.changed(url, removed: true) }
-            for volume in values { self.emit(volume, force: force, manual: manual) }
+            for volume in values { self.emit(volume, force: force || requested, manual: requested) }
         }
     }
 

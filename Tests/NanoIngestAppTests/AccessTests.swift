@@ -41,6 +41,52 @@ final class AccessTests: XCTestCase {
         XCTAssertEqual(try FileManager.default.contentsOfDirectory(atPath: root.path), ["DJI_001"])
     }
 
+    @MainActor
+    func testPairAndManualChecksUseTheSameMountIdentityWhilePaused() {
+        let mount = URL(fileURLWithPath: "/Volumes/CameraDemo", isDirectory: true)
+        let folder = FolderReference(displayPath: mount.appendingPathComponent("DCIM/DJI_001").path)
+        let volume = VolumeDescriptor(mountURL: mount, volumeName: "CameraDemo", volumeUUID: UUID().uuidString,
+                                      deviceProtocol: "USB", isRemovable: false)
+        var rule = IngestProfile(destination: FolderReference(displayPath: "/Volumes/ExampleNAS/Clips"))
+        rule.source.pair(folder, on: volume)
+        XCTAssertTrue(rule.matches(volume))
+        XCTAssertEqual(rule.source.authorizationFolder, folder)
+        XCTAssertEqual(rule.source.relativeFolders, ["."])
+        var other = volume
+        other.volumeUUID = UUID().uuidString
+        let model = AppModel(preview: AppConfiguration(profiles: [rule], importOnConnect: false))
+        model.finishManualScan(nil)
+        XCTAssertEqual(model.scanFeedback, .unavailable)
+        model.finishManualScan([])
+        XCTAssertEqual(model.scanFeedback, .noMatch)
+        model.finishManualScan([other])
+        XCTAssertEqual(model.scanFeedback, .noMatch)
+        XCTAssertTrue(model.canScan)
+        XCTAssertFalse(model.showsTransfer)
+        model.finishManualScan([other, volume])
+        XCTAssertNil(model.scanFeedback)
+        XCTAssertFalse(model.configuration.importOnConnect)
+        XCTAssertFalse(model.showsTransfer)
+    }
+
+    func testPairingRespectsAnExplicitScanScopeAndDeviceFilters() {
+        let mount = URL(fileURLWithPath: "/Volumes/CameraDemo", isDirectory: true)
+        let volume = VolumeDescriptor(mountURL: mount, volumeName: "CameraDemo", deviceProtocol: "USB",
+                                      isRemovable: true)
+        var rule = IngestProfile()
+        rule.source.requireUSB = true
+        rule.source.relativeFolders = ["Selected", "Other"]
+        rule.source.pair(FolderReference(displayPath: mount.appendingPathComponent("DCIM/DJI_001").path), on: volume)
+        XCTAssertEqual(rule.source.relativeFolders, ["Selected", "Other"])
+        XCTAssertTrue(rule.matches(volume))
+        var network = volume
+        network.isNetwork = true
+        XCTAssertFalse(rule.matches(network))
+        var other = volume
+        other.deviceProtocol = "Thunderbolt"
+        XCTAssertFalse(rule.matches(other))
+    }
+
     func testDeviceChangeReusesAMountPathWithoutSuppressingNewVolume() {
         var gate = MountEventDeduplicator()
         var volume = VolumeDescriptor(mountURL: URL(fileURLWithPath: "/Example"), volumeName: "CameraDemo")

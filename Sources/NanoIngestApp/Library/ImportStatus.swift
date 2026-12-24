@@ -9,6 +9,24 @@ extension IngestProfile {
     }
 }
 
+enum ScanFeedback {
+    case checking, noMatch, unavailable
+    var title: String {
+        switch self {
+        case .checking: return String(localized: "正在检查已连接的设备")
+        case .noMatch: return String(localized: "没有找到匹配的相机")
+        case .unavailable: return String(localized: "无法读取设备列表")
+        }
+    }
+    var detail: String {
+        switch self {
+        case .checking: return String(localized: "正在核对已启用的导入规则。")
+        case .noMatch: return String(localized: "请确认相机已进入文件传输模式，并检查导入规则中的设备匹配条件。")
+        case .unavailable: return String(localized: "请先在访达中确认设备已挂载，然后重试。")
+        }
+    }
+}
+
 extension AppModel {
     /// A mount, an empty scan or an eject countdown alone is not a transfer.
     /// Keep this page stable between files in the same pass.
@@ -21,7 +39,7 @@ extension AppModel {
 
     var blockingIssue: String? { configurationIssue ?? ledgerIssue }
     var automaticRules: [IngestProfile] { configuration.profiles.filter { $0.enabled && $0.isPaired } }
-    var canScan: Bool { !isWorking && blockingIssue == nil && !automaticRules.isEmpty }
+    var canScan: Bool { !isWorking && scanFeedback != .checking && blockingIssue == nil && !automaticRules.isEmpty }
     var canResume: Bool {
         guard !isWorking, blockingIssue == nil else { return false }
         let enabled = Set(configuration.profiles.filter(\.enabled).map(\.id))
@@ -52,6 +70,7 @@ extension AppModel {
         if waitingForEject != nil { return String(localized: "即将弹出相机") }
         if isWorking { return statusText }
         if activity == .issue { return String(localized: "部分文件未能导入") }
+        if let scanFeedback { return scanFeedback.title }
         if needsPairing { return String(localized: "设置自动导入") }
         if !configuration.importOnConnect { return String(localized: "自动导入已暂停") }
         if automaticRules.isEmpty { return String(localized: "未启用导入规则") }

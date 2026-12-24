@@ -510,3 +510,10 @@
 "已补传 %lld 个文件" = "Resumed %lld";
 "已跳过 %lld 个文件" = "Skipped %lld";
 "写入期间目标文件发生变化，已保留来源文件" = "The destination changed during the transfer. The source file was kept.";
+"无法读取设备列表" = "Couldn’t Check Connected Devices";
+"正在核对已启用的导入规则。" = "Looking for cameras that match your enabled rules.";
+"正在检查已连接的设备" = "Checking Connected Devices";
+"没有找到匹配的相机" = "No Matching Camera Found";
+"请先在访达中确认设备已挂载，然后重试。" = "Make sure the device appears in Finder, then check again.";
+"请确认相机已进入文件传输模式，并检查导入规则中的设备匹配条件。" = "Make sure the camera is in file transfer mode and check the device settings in Import Rules.";
+"请选择已挂载相机或存储卡上的素材文件夹。" = "Choose a folder on a mounted camera or memory card.";
