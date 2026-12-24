@@ -2,11 +2,11 @@
 
 [中文开发历程](../CHANGELOG.md) · [English guide](english.md) · [Contributing](contributing.en.md)
 
-[0.1.1 · Build 11](https://github.com/Start-All/NanoIngest-macOS/releases/tag/0.1.1) is the latest stable release. The 1.x tags describe earlier experiments. The release version changed to 0.1.1 while the internal build number continued.
+[0.1.2 · Build 12](https://github.com/Start-All/NanoIngest-macOS/releases/tag/0.1.2) is the latest stable release. The 1.x tags describe earlier experiments. The release version changed to 0.1.1 while the internal build number continued.
 
-## 0.1.2 preview · Build 12
+## 0.1.2 stable release · Build 12
 
-[Preview release](https://github.com/Start-All/NanoIngest-macOS/releases/tag/0.1.2-preview.1) · [Compare Builds 11 and 12](https://github.com/Start-All/NanoIngest-macOS/compare/0.1.1...0.1.2-preview.1)
+[Stable release](https://github.com/Start-All/NanoIngest-macOS/releases/tag/0.1.2) · [Compare Builds 11 and 12](https://github.com/Start-All/NanoIngest-macOS/compare/0.1.1...0.1.2)
 
 - English and Simplified Chinese menus, import rules, ledger, errors, notifications and macOS permission prompts. The export dialog warns about tokens, chat IDs, paths and folder bookmarks.
 - Bilingual documentation, a [simulated walkthrough](demo.md#english) and a [security policy](../SECURITY.md). The source and new app bundle include the MIT license.

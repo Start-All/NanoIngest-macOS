@@ -1,18 +1,18 @@
 # NanoIngest 开发历程
 
-**[0.1.1 · Build 11](https://github.com/Start-All/NanoIngest-macOS/tree/0.1.1) 是正式版。** 早期开发使用 1.x 编号。正式打包时改为 0.1.1，内部构建号延续到 11。本仓库提供经过隐私处理的源码和重新打包的应用，保留开发时的版本号与构建号。
+**[0.1.2 · Build 12](https://github.com/Start-All/NanoIngest-macOS/releases/tag/0.1.2) 是最新正式版。** 早期开发使用 1.x 编号。正式打包时改为 0.1.1，内部构建号延续到 11。本仓库提供经过隐私处理的源码和重新打包的应用，保留开发时的版本号与构建号。
 
 The 1.x tags reconstruct one day of development. The [0.1.1 release](https://github.com/Start-All/NanoIngest-macOS/releases/tag/0.1.1) uses a new bundle identifier and a rebuilt app package. The source snapshots use generic examples and test identifiers.
 
-[English changelog](docs/changelog.en.md) · [使用指南](README.md)
+[English changelog](docs/changelog.en.md) · [使用指南](docs/stable.md#简体中文)
 
-## 0.1.2 预览版 · Build 12
+## 0.1.2 正式版 · Build 12
 
-[查看预发布版](https://github.com/Start-All/NanoIngest-macOS/releases/tag/0.1.2-preview.1) · [比较 Build 11 与 12](https://github.com/Start-All/NanoIngest-macOS/compare/0.1.1...0.1.2-preview.1)
+[查看正式版](https://github.com/Start-All/NanoIngest-macOS/releases/tag/0.1.2) · [比较 Build 11 与 12](https://github.com/Start-All/NanoIngest-macOS/compare/0.1.1...0.1.2)
 
 - 菜单、规则、导入账本、错误、通知和系统权限说明支持英文与简体中文。保存导出文件前会提醒用户保护令牌、聊天 ID、路径和文件夹书签。
 - 增加双语使用与开发说明、[模拟演示](docs/demo.md)和[安全问题报告指南](SECURITY.md)。源码与新应用包附带 MIT 许可证。
-- 使用 GitHub Actions 检查 macOS 构建、自测、翻译参数、安装包内容和 ZIP 元数据。未改变配置格式或导入账本格式。0.1.1 仍是最新正式版。
+- 使用 GitHub Actions 检查 macOS 构建、自测、翻译参数、安装包内容和 ZIP 元数据。未改变配置格式或导入账本格式。
 
 ## 2026-07-25 的开发记录
 

@@ -1,8 +1,8 @@
 # NanoIngest · 模拟演示
 
-[English](#english) · [中文首页](../README.md)
+[English](#english) · [中文首页](../README.zh-Hans.md)
 
-示例只使用虚构的相机卷、NAS 目标和三条内存账本记录。截图和动图使用 0.1.2 预览版的 SwiftUI 视图。深蓝色标题栏用于标注演示步骤与模拟数据。
+示例只使用虚构的相机卷、NAS 目标和三条内存账本记录。截图和动图使用 0.1.2 正式版的 SwiftUI 视图。深蓝色标题栏用于标注演示步骤与模拟数据。
 
 [快速设置](media/setup-zh-Hans.png) · [传输状态](media/overview-zh-Hans.png) · [查看动画](media/offline-zh-Hans.gif)
 
@@ -25,7 +25,7 @@ zsh scripts/render-demo.sh "$(mktemp -d)"
 
 [Quick Setup](media/setup-en.png) · [Transfer progress](media/overview-en.png) · [Animated replay](media/offline-en.gif) · [English guide](english.md)
 
-The 0.1.2 preview renders three fictional ledger entries using the app’s SwiftUI views. A dark blue heading marks the simulated steps. This is an illustration of the workflow. It does not measure copy speed or verify hardware compatibility.
+The 0.1.2 demo renders three fictional ledger entries using the app’s SwiftUI views. A dark blue heading marks the simulated steps. This is an illustration of the workflow. It does not measure copy speed or verify hardware compatibility.
 
 | Step | What to look for |
 | --- | --- |
