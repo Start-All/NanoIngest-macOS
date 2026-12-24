@@ -16,7 +16,7 @@ struct TransferRate: Sendable {
     struct Point: Identifiable, Equatable, Sendable {
         let uptime: TimeInterval
         let bytesPerSecond: Double
-        let readBack: Bool
+        let stream: UUID
         var id: TimeInterval { uptime }
     }
 
@@ -32,7 +32,8 @@ struct TransferRate: Sendable {
     private var accumulated = 0.0
     static let horizon: TimeInterval = 30
     var reading: Bool { lastProgress?.readBackBytes != nil }
-    var series: [Point] { samples.filter { $0.readBack == reading } }
+    /// Keep the rolling history, but never draw a line across a file or phase boundary.
+    var series: [Point] { samples.filter { $0.stream == stream } }
 
     /// A committed receipt is an unambiguous boundary even if both names,
     /// byte counts and paths match. Keep the last frame until another arrives.
@@ -71,7 +72,7 @@ struct TransferRate: Sendable {
         guard elapsed >= 0.4 else { return }
         let speed = accumulated / elapsed
         current = speed
-        samples.append(Point(uptime: uptime, bytesPerSecond: speed, readBack: reading))
+        samples.append(Point(uptime: uptime, bytesPerSecond: speed, stream: stream))
         accumulated = 0
         intervalStart = uptime
     }

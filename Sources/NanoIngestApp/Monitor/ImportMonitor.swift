@@ -71,42 +71,41 @@ extension EnvironmentValues {
     }
 }
 
-/// The route stays mounted in both layouts. Give its endpoints one continuous
-/// trajectory while the surrounding controls change, including on interruption.
+/// A connection updates the heading and the two endpoints in place. Switch
+/// layouts together on the first sample so the route never covers the gauge.
 private struct OverviewContent: View {
     @Environment(\.compactOverview) private var compact
-    @Environment(\.interfaceMotion) private var motion
     @EnvironmentObject private var model: AppModel
     let live: Bool
 
     var body: some View {
-        let spacing: CGFloat = live ? (compact ? 16 : 27) : (compact ? 15 : 24)
-        VStack(alignment: .leading, spacing: spacing) {
-            // Pass values into the departing views so their last frame survives
-            // clearing the model's progress and starting a subsequent scan.
+        let spacing: CGFloat = compact ? 16 : 24
+        VStack(alignment: .leading, spacing: 0) {
             if live, let sample = model.currentRoute {
                 SessionHeader(sample: sample, rate: model.statistics.rate,
-                              resuming: model.statistics.resuming, recording: model.progress == nil)
+                              resuming: model.statistics.resuming, recorded: model.progress == nil)
+                    .padding(.bottom, spacing)
                     .transition(.identity)
             } else {
-                OverviewHeading().transition(.identity)
+                OverviewHeading()
+                    .transition(.identity)
             }
             if let profile = model.primaryProfile {
                 SetupCard(profile: profile, live: live)
-                    .zIndex(1)
+                    .padding(.bottom, spacing)
             }
             if live {
                 VStack(alignment: .leading, spacing: spacing) {
                     SessionSummary(stats: model.statistics)
                     AttentionList()
                 }
-                .transition(motion.reveal)
+                .transition(.identity)
             } else {
-                OverviewLibrary().transition(motion.reveal)
+                OverviewLibrary()
+                    .transition(.identity)
             }
         }
         .padding(.horizontal, live ? 0 : 5)
-        .animation(motion.layout, value: live)
     }
 }
 
@@ -136,7 +135,6 @@ struct SummaryLabel: View {
     var color: Color = .accentColor
     let title: String
     let value: String
-    var count: Int? = nil
     var confirmed = false
 
     var body: some View {
@@ -157,7 +155,7 @@ struct SummaryLabel: View {
             Spacer(minLength: 12)
             Text(value).font(.system(size: compact ? 16 : 18))
                 .foregroundStyle(.primary.opacity(0.85))
-                .countChange(count ?? 0)
+                .monospacedDigit()
                 .multilineTextAlignment(.trailing)
                 .lineLimit(2).truncationMode(.middle)
         }

@@ -34,7 +34,9 @@
 
 [TransferStatistics](../Sources/NanoIngestApp/TransferStatistics.swift) 按采样时的单调时钟计算最近 30 秒的速率。写入和回读各用自己的字节增量。成功数量来自落盘后的记录。[LedgerProjection](../Sources/NanoIngestApp/LedgerProjection.swift) 只对当前筛选结果计算分组和批量选择，隐藏文件不会被误选。
 
-[界面动效](../Sources/NanoIngestApp/Library/InterfaceMotion.swift)只作用于发生变化的控件。侧边栏根据选中行的实际位置移动高亮。设备与目标在概览中保留同一组视图。圆环、百分比与字节数共用 180 毫秒的线性插值。新文件、目标切换和回读各自开始新的进度，更新账本时保留上一帧。启用「减弱动态效果」后直接显示实测值。导入和校验流程不等待动画结束。
+[概览](../Sources/NanoIngestApp/Monitor/ImportMonitor.swift)为单行标题和两行说明预留空间。连接相机、刷新授权或扫描长文件名时，来源和目标卡片保持原位，只有状态点过渡颜色。首个进度样本到达和本轮结束时，标题、卡片和下方内容同步切换，避免卡片盖住进度环。
+
+[局部动效](../Sources/NanoIngestApp/Library/InterfaceMotion.swift)保留侧边栏高亮和进度反馈。圆环、百分比和字节数共用 180 毫秒的线性插值。阶段终值直接显示，新文件、目标切换和回读各自开始新的进度与速率曲线。启用「减弱动态效果」后直接显示实测值。导入和校验流程不等待动画结束。
 
 两种自动弹出都默认关闭。无新素材时，所有匹配规则同意才启动 10 秒倒计时。取消、拔出、重新扫描、调整相关设置或停止监控会取消倒计时。弹出通知在系统确认卸载和弹出后发送。
 
@@ -82,7 +84,9 @@ Media and ledger commits are separate. Power loss can leave a partial file or a 
 
 [TransferStatistics](../Sources/NanoIngestApp/TransferStatistics.swift) uses the monotonic sampling clock for a 30-second history. Writes and read-back use separate byte deltas. Successful counts come from committed records. [LedgerProjection](../Sources/NanoIngestApp/LedgerProjection.swift) restricts grouped selections to visible search results.
 
-[InterfaceMotion](../Sources/NanoIngestApp/Library/InterfaceMotion.swift) limits animations to the controls that change. The sidebar highlight follows the selected row’s bounds. Overview keeps the same source and destination views. The arc, percentage and byte count share a 180 ms linear interpolation. A new file, destination or verification phase starts a new reading. The last frame stays visible during ledger updates. Reduce Motion shows each sample directly. Copying and verification never wait for animation.
+[Overview](../Sources/NanoIngestApp/Monitor/ImportMonitor.swift) reserves one line for the title and two for the explanation. Mounts, permission checks and long filenames leave the route card in place. Only the status dot changes color gradually. When the first progress sample arrives or a pass ends, the header, route and lower panels switch together so the card cannot cover the gauge.
+
+[InterfaceMotion](../Sources/NanoIngestApp/Library/InterfaceMotion.swift) keeps selection and progress animations local. The arc, percentage and byte count share a 180 ms linear interpolation. Final values appear immediately. A new file, destination or verification phase starts a fresh gauge and speed trace. Reduce Motion shows each sample directly. Copying and verification never wait for animation.
 
 Both automatic eject options start off. An empty scan starts a ten-second countdown only with agreement from every matching rule. Cancellation, removal, a fresh scan, relevant configuration changes or stopping monitoring clear it. Ejection notifications wait for the system to confirm both unmount and eject.
 

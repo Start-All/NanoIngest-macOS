@@ -24,6 +24,23 @@ final class TransferStatisticsTests: XCTestCase {
         XCTAssertEqual(stats.bytes, 0)
     }
 
+    func testChartDoesNotConnectTwoWritesAcrossVerificationOrAnotherFile() {
+        var rate = TransferRate()
+        rate.observe(update(0), uptime: 0)
+        rate.observe(update(500), uptime: 1)
+        rate.observe(update(0, checking: true), uptime: 1)
+        rate.observe(update(500, checking: true), uptime: 2)
+        rate.endFile()
+        rate.observe(update(0), uptime: 2)
+        XCTAssertNil(rate.current)
+        XCTAssertTrue(rate.series.isEmpty)
+        rate.observe(update(300), uptime: 3)
+        XCTAssertEqual(rate.series.map(\.bytesPerSecond), [300])
+        XCTAssertEqual(rate.samples.count, 3)
+        rate.observe(update(0, name: "next.mov"), uptime: 3)
+        XCTAssertTrue(rate.series.isEmpty)
+    }
+
     func testRateResetsBetweenRoutesAndRetainsAtMostThirtySeconds() {
         var rate = TransferRate()
         rate.observe(update(0), uptime: 0)

@@ -5,20 +5,20 @@ struct TransferLine: View {
     @Environment(\.interfaceMotion) private var motion
     let progress: TransferProgress
     let stream: UUID
-    let recording: Bool
+    let recorded: Bool
     let resuming: Bool
 
     var body: some View {
-        let stage = recording ? String(localized: "正在更新导入账本") : progress.headline(resuming: resuming)
+        let stage = recorded ? String(localized: "已写入账本") : progress.headline(resuming: resuming)
         let checking = progress.readBackBytes != nil
         let total = FileSize.text(progress.totalBytes)
         HStack(spacing: 14) {
             Image(systemName: checking ? "checkmark.shield.fill" : "arrow.down.doc.fill")
-                .contentTransition(motion.reduced ? .identity : .symbolEffect(.replace))
-                .animation(motion.feedback, value: checking)
+                .contentTransition(.identity)
                 .symbolRenderingMode(.hierarchical)
                 .foregroundStyle(checking ? Color.green : Color.accentColor)
                 .font(.system(size: 32))
+                .frame(width: 40, height: 40)
                 .accessibilityHidden(true)
             TransferReadout(sample: progress) { fraction, bytes in
                 VStack(spacing: 6) {
@@ -40,7 +40,7 @@ struct TransferLine: View {
                     .font(.caption).foregroundStyle(.secondary)
                 }
             }
-            .animation(motion.progress, value: progress.fraction)
+            .animation(motion.progress(to: progress.fraction), value: progress.fraction)
             .id(stream)
             .transition(.identity)
         }

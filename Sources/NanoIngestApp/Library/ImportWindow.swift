@@ -155,8 +155,7 @@ struct WorkspaceSidebar: View {
             HStack(spacing: 0) {
                 Image(systemName: icon)
                     .font(.system(size: 20, weight: .regular))
-                    .contentTransition(motion.reduced ? .identity : .symbolEffect(.replace))
-                    .animation(motion.feedback, value: icon)
+                    .contentTransition(.identity)
                     .foregroundStyle(active ? accent : Color.primary.opacity(0.75)).frame(width: 24)
                     .padding(.trailing, 12)
                     .accessibilityHidden(true)

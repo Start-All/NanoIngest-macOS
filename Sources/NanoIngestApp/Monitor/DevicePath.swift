@@ -8,7 +8,6 @@ struct DevicePath: View {
     @EnvironmentObject private var state: LibraryState
     let profile: IngestProfile
     @Environment(\.compactOverview) private var compact
-    @Environment(\.interfaceMotion) private var motion
     let live: Bool
     private var fromMac: Bool { live && model.activity == .resuming }
     private var toMac: Bool { live && model.currentRoute?.writingToQueue == true }
@@ -34,7 +33,6 @@ struct DevicePath: View {
                 .frame(minWidth: compact ? 40 : 50)
                 .fixedSize()
                 .accessibilityElement(children: .combine)
-                .transition(motion.badge)
             } else {
                 Divider().frame(height: 78)
             }
@@ -51,8 +49,6 @@ struct DevicePath: View {
         .frame(minHeight: live ? nil : (compact ? 103 : 146))
         .padding(.horizontal, compact ? 14 : live ? 29 : 18)
         .padding(.vertical, live ? (compact ? 11 : 18) : 0)
-        .animation(motion.feedback, value: profile.isPaired)
-        .animation(motion.feedback, value: toMac)
     }
 
     private var local: some View {
@@ -153,18 +149,20 @@ private struct Endpoint: View {
                         Text(name).font(.system(size: compact ? 16 : 19, weight: .semibold))
                             .lineLimit(1).minimumScaleFactor(0.8).truncationMode(.middle)
                         Circle().fill(availability.1).frame(width: 9, height: 9)
+                            .animation(motion.feedback, value: status)
                         Text(availability.0).font(.system(size: compact ? 13 : 16)).foregroundStyle(.secondary).fixedSize()
                     }
                     Text(hint).font(.system(size: compact ? 14 : 17)).foregroundStyle(.secondary)
                         .lineLimit(1).truncationMode(.middle).help(hint)
                 }
             }
-            .geometryGroup()
+            // Anchor the icon and both text baselines independently of the
+            // localized status width, including the intermediate permission check.
+            .frame(maxWidth: compact ? 250 : 294, alignment: .leading)
             .frame(maxWidth: .infinity, alignment: leading ? .leading : .center)
             .contentShape(Rectangle())
         }
         .buttonStyle(.plain).help(help)
-        .animation(motion.feedback, value: status)
         .accessibilityElement(children: .combine)
     }
 

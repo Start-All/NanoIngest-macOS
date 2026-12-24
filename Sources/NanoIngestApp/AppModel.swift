@@ -51,7 +51,7 @@ final class AppModel: ObservableObject {
     @Published var statusText = String(localized: "等待设备") {
         didSet { presentingImportResult = false }
     }
-    @Published var detailText = String(localized: "连接并在 Osmo Nano 上选择文件传输")
+    @Published var detailText = String(localized: "相机已就绪，可检查新素材。")
     @Published var activity: ImportActivity = .idle
     @Published private(set) var scanFeedback: ScanFeedback?
     @Published var progress: TransferProgress?
@@ -218,14 +218,27 @@ final class AppModel: ObservableObject {
         refreshPermissionStatus()
     }
 
+    /// A repeated mount notification must never expose an intermediate
+    /// disconnect. Keep access for unchanged devices while a fresh check runs.
+    func refreshMountedVolume(_ volume: VolumeDescriptor) {
+        let previous = mountedVolumes.first { $0.id == volume.id }
+        guard previous != volume else { return }
+        if previous == nil || previous?.volumeUUID != volume.volumeUUID {
+            telegramNotifiedMountPaths.remove(volume.id)
+            for rule in automaticRules where rule.matches(volume) {
+                if let access = ruleAccess[rule.id] {
+                    ruleAccess[rule.id] = RuleAccess(source: .checking(), destination: access.destination)
+                }
+            }
+        }
+        var next = mountedVolumes.filter { $0.id != volume.id }
+        next.append(volume)
+        mountedVolumes = next.sorted { $0.volumeName.localizedStandardCompare($1.volumeName) == .orderedAscending }
+    }
+
     private func handleMount(_ volume: VolumeDescriptor, manual: Bool) {
         guard monitoringStarted else { return }
-        if let previous = mountedVolumes.first(where: { $0.id == volume.id }), previous.volumeUUID != volume.volumeUUID {
-            telegramNotifiedMountPaths.remove(volume.id)
-        }
-        mountedVolumes.removeAll { $0.id == volume.id }
-        mountedVolumes.append(volume)
-        mountedVolumes.sort { $0.volumeName.localizedStandardCompare($1.volumeName) == .orderedAscending }
+        refreshMountedVolume(volume)
         if scanFeedback != .checking && automaticRules.contains(where: { $0.matches(volume) }) {
             scanFeedback = nil
         }

@@ -9,23 +9,34 @@ struct OverviewHeading: View {
 
     var body: some View {
         HStack(spacing: 14) {
-            if model.showsVerifiedCompletion {
-                Image(systemName: "checkmark.circle.fill")
-                    .font(.system(size: 32, weight: .medium))
-                    .foregroundStyle(.green)
-                    .accessibilityHidden(true)
-                    .transition(completionTransition.animation(motion.selection))
-            }
             VStack(alignment: .leading, spacing: 7) {
-                Text(title).font(.system(size: compact ? 26 : 30, weight: .bold)).accessibilityAddTraits(.isHeader)
-                    .immediateTitle()
+                HStack(spacing: 10) {
+                    Text(title)
+                        .font(.system(size: compact ? 26 : 30, weight: .bold))
+                        .lineLimit(1).truncationMode(.middle).help(title)
+                        .accessibilityAddTraits(.isHeader)
+                        .immediateTitle()
+                    if model.showsVerifiedCompletion {
+                        Image(systemName: "checkmark.circle.fill")
+                            .font(.system(size: compact ? 23 : 27, weight: .medium))
+                            .foregroundStyle(.green)
+                            .accessibilityHidden(true)
+                            .transition(completionTransition.animation(motion.selection))
+                    }
+                }
+                .frame(height: compact ? 32 : 37, alignment: .leading)
                 Text(detail).font(.system(size: compact ? 14 : 16))
-                    .foregroundStyle(.secondary).lineLimit(3)
+                    .foregroundStyle(.secondary)
+                    .lineLimit(2, reservesSpace: true)
                     .fixedSize(horizontal: false, vertical: true).help(detail)
+                    .immediateTitle()
             }
             Spacer(minLength: 4)
-            actions
+            actions.fixedSize()
         }
+        // Reserve the two-line explanation and bottom gap even when a
+        // short connection message replaces a long scan or permission hint.
+        .frame(height: compact ? 83 : 94, alignment: .topLeading)
     }
 
     private var completionTransition: AnyTransition {

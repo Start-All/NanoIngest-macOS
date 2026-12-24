@@ -40,14 +40,13 @@ struct QueueHeading: View {
             }
             if let transfer {
                 TransferLine(progress: transfer, stream: model.statistics.rate.stream,
-                             recording: model.progress == nil, resuming: model.activity == .resuming)
-                    .transition(motion.reveal)
+                             recorded: model.progress == nil, resuming: model.activity == .resuming)
+                    .transition(.identity)
             }
         }
         .frame(maxWidth: .infinity, alignment: .leading)
         .padding(20)
         .onGeometryChange(for: Bool.self) { $0.size.width < 600 } action: { compact = $0 }
-        .animation(motion.selection, value: transfer != nil)
         .overlay(alignment: .bottom) { Divider() }
     }
 

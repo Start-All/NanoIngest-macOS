@@ -4,7 +4,6 @@ import NanoIngestCore
 struct SetupCard: View {
     @EnvironmentObject private var model: AppModel
     @EnvironmentObject private var state: LibraryState
-    @Environment(\.interfaceMotion) private var motion
     @Environment(\.compactOverview) private var compact
     let profile: IngestProfile
     let live: Bool
@@ -12,11 +11,9 @@ struct SetupCard: View {
     var body: some View {
         let border = RoundedRectangle(cornerRadius: live ? 12 : 13, style: .continuous)
         VStack(spacing: 0) {
-            if !live { controls.transition(motion.reduced ? .identity : .opacity) }
+            if !live { controls }
             DevicePath(profile: profile, live: live)
-            if !live {
-                ruleSummary.transition(motion.reduced ? .identity : .opacity)
-            }
+            if !live { ruleSummary }
         }
         .background {
             Color(nsColor: .controlBackgroundColor).opacity(live ? 0 : 1)

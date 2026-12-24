@@ -8,10 +8,10 @@ struct SessionHeader: View {
     let sample: TransferProgress
     let rate: TransferRate
     let resuming: Bool
-    let recording: Bool
+    let recorded: Bool
 
     private var headline: String {
-        recording ? String(localized: "正在更新导入账本") : sample.headline(resuming: resuming)
+        recorded ? String(localized: "已写入账本") : sample.headline(resuming: resuming)
     }
 
     var body: some View {
@@ -26,7 +26,9 @@ struct SessionHeader: View {
                             Text(headline)
                                 .immediateTitle()
                                 .font(.system(size: compact ? 24 : 31, weight: .bold))
-                                .lineLimit(2).minimumScaleFactor(0.78)
+                                .lineLimit(1).minimumScaleFactor(0.72).allowsTightening(true)
+                                .frame(height: compact ? 30 : 38, alignment: .leading)
+                                .help(headline)
                                 .accessibilityAddTraits(.isHeader)
                             Text(sample.filename)
                                 .font(.system(size: compact ? 15 : 18)).lineLimit(1)
@@ -40,12 +42,12 @@ struct SessionHeader: View {
                         .frame(maxWidth: .infinity, alignment: .leading)
                     }
                 }
-                .animation(motion.progress, value: sample.fraction)
+                .animation(motion.progress(to: sample.fraction), value: sample.fraction)
                 .id(rate.stream)
                 .transition(.identity)
                 Divider()
-                RatePlot(rate: rate, measuring: !recording)
-                    .id(rate.reading)
+                RatePlot(rate: rate, measuring: !recorded)
+                    .id(rate.stream)
                     .transition(.identity)
                     .frame(width: box.size.width * (compact ? 0.385 : 0.478))
             }

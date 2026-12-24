@@ -6,11 +6,16 @@ struct InterfaceMotion {
     let reduced: Bool
 
     var selection: Animation? { reduced ? nil : .snappy(duration: 0.26, extraBounce: 0) }
-    var layout: Animation? { reduced ? nil : .smooth(duration: 0.36) }
     var feedback: Animation? { reduced ? nil : .easeOut(duration: 0.15) }
     var hover: Animation? { reduced ? nil : .easeOut(duration: 0.10) }
     // The engine emits a sample about every 200 ms. Never spring past a measured value.
     var progress: Animation? { reduced ? nil : .linear(duration: 0.18) }
+
+    /// A final sample may be followed immediately by read-back or a new
+    /// file. Settle at the measured endpoint without animating across it.
+    func progress(to fraction: Double) -> Animation? {
+        fraction > 0 && fraction < 1 ? progress : nil
+    }
 
     var reveal: AnyTransition {
         reduced ? .identity : .asymmetric(

@@ -16,9 +16,62 @@ final class InterfaceMotionTests: XCTestCase {
     func testReducedMotionDoesNotScheduleCustomAnimations() {
         for reduced in [false, true] {
             let policy = InterfaceMotion(reduced: reduced)
-            for animation in [policy.selection, policy.layout, policy.feedback, policy.hover, policy.progress] {
+            for animation in [policy.selection, policy.feedback, policy.hover, policy.progress] {
                 XCTAssertEqual(animation == nil, reduced)
             }
+        }
+    }
+
+    func testProgressInterpolatesOnlyInsideTheCurrentPhase() {
+        let normal = InterfaceMotion(reduced: false)
+        let reduced = InterfaceMotion(reduced: true)
+        XCTAssertNil(normal.progress(to: 0))
+        XCTAssertNotNil(normal.progress(to: 0.99))
+        XCTAssertNil(normal.progress(to: 1))
+        XCTAssertNil(reduced.progress(to: 0.5))
+    }
+
+    @MainActor
+    func testConnectionAndLongScanTitlesKeepTheOverviewHeightStable() {
+        var profile = IngestProfile(destination: FolderReference(displayPath: "/Volumes/ExampleNAS/Clips"))
+        profile.source.authorizationFolder = FolderReference(displayPath: "/Volumes/CameraDemo/DCIM")
+        let camera = VolumeDescriptor(mountURL: URL(fileURLWithPath: "/Volumes/CameraDemo"),
+                                      volumeName: profile.source.volumeName, deviceVendor: "DJI",
+                                      deviceModel: "Osmo Nano", deviceProtocol: "USB", isRemovable: true)
+        for compact in [false, true] {
+            let model = AppModel(preview: AppConfiguration(profiles: [profile]))
+            let state = LibraryState()
+            let content = VStack(spacing: 0) {
+                OverviewHeading()
+                SetupCard(profile: profile, live: false)
+            }
+            .environmentObject(model)
+            .environmentObject(state)
+            .environment(\.compactOverview, compact)
+            .frame(width: compact ? 615 : 850)
+            let host = NSHostingView(rootView: content)
+            let original = host.fittingSize
+            XCTAssertGreaterThan(original.height, 0)
+            model.ruleAccess[profile.id] = RuleAccess(source: .unavailable("Offline"), destination: .granted("OK"))
+            model.refreshMountedVolume(camera)
+            XCTAssertEqual(model.ruleAccess[profile.id]?.source.state, .checking)
+            XCTAssertEqual(model.ruleAccess[profile.id]?.destination.state, .granted)
+            XCTAssertNotNil(model.attached(to: profile))
+            for access in [PermissionCheck.checking(), .granted("OK"), .actionRequired("Check")] {
+                model.ruleAccess[profile.id] = RuleAccess(source: access, destination: .granted("OK"))
+                model.refreshMountedVolume(camera)
+                XCTAssertEqual(model.ruleAccess[profile.id]?.source, access)
+                XCTAssertEqual(host.fittingSize, original)
+            }
+            model.isWorking = true
+            model.activity = .scanning
+            model.statusText = String(repeating: "Checking Camera 001 ", count: 8)
+            model.detailText = String(repeating: "Checking the selected folder. ", count: 5)
+            XCTAssertFalse(model.showsTransfer)
+            XCTAssertEqual(host.fittingSize, original)
+            model.isWorking = false
+            model.mountedVolumes = []
+            XCTAssertEqual(host.fittingSize, original)
         }
     }
 
@@ -62,20 +115,28 @@ final class InterfaceMotionTests: XCTestCase {
     }
 
     @MainActor
-    func testRecordingStateUsesTheSameHeadlineInTheSidebarAndTransfer() {
+    func testCommittedFileShowsSavedStatusUntilTheNextProgressSample() {
         let rule = UUID()
         var stats = TransferStatistics()
         stats.begin(profileID: rule, resuming: false)
         stats.observe(TransferProgress(profileName: "Camera", filename: "A.MP4", completedBytes: 500,
                                        totalBytes: 500, profileID: rule), uptime: 1)
+        stats.stored(ImportLedgerRecord(quickKey: "A", profileID: rule, sourceRelativePath: "A.MP4",
+            sourceByteCount: 500, sourceModifiedAt: Date(), contentSHA256: "", copyCheck: .sha256,
+            destinationIdentity: "Clips", destinationRelativePath: "A.MP4", status: .imported))
         let model = AppModel(preview: AppConfiguration(), statistics: stats)
         model.isWorking = true
         model.activity = .importing
         XCTAssertTrue(model.showsTransfer)
-        XCTAssertEqual(model.menuStatus, String(localized: "正在更新导入账本"))
+        XCTAssertEqual(model.menuStatus, String(localized: "已写入账本"))
+        let next = TransferProgress(profileName: "Camera", filename: "B.MP4", completedBytes: 0,
+                                    totalBytes: 350, profileID: rule)
+        model.progress = next
+        XCTAssertEqual(model.menuStatus, next.headline(resuming: false))
+        model.progress = nil
         model.isWorking = false
         XCTAssertFalse(model.showsTransfer)
-        XCTAssertNotEqual(model.menuStatus, String(localized: "正在更新导入账本"))
+        XCTAssertNotEqual(model.menuStatus, String(localized: "已写入账本"))
     }
 
     func testProgressMovesForwardWithinOneStreamAndResetsAcrossBoundaries() {

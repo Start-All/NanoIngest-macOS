@@ -24,7 +24,7 @@
 "目标：%@" = "To %@";
 "失败" = "Failed";
 "等待设备" = "Waiting for camera";
-"连接并在 Osmo Nano 上选择文件传输" = "Connect the Osmo Nano and select file transfer";
+"相机已就绪，可检查新素材。" = "The camera is ready to check for new clips.";
 "尚未测试" = "Not tested";
 "未启用 NAS 自动发现" = "NAS discovery is off";
 "新导入规则" = "New import rule";
@@ -497,7 +497,7 @@
 "%lld 个未回读" = "%lld without read-back";
 "%lld 个未记录" = "%lld unrecorded";
 "%lld 个通过 SHA-256" = "%lld SHA-256 verified";
-"正在更新导入账本" = "Updating the Import Ledger";
+"已写入账本" = "Saved to ledger";
 "已导入 %lld 个文件" = "Imported %lld";
 "已按规则删除 %lld 个原件" = "%lld originals removed by rule";
 "已暂存 %lld 个文件" = "Queued %lld";
