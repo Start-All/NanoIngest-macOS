@@ -44,6 +44,8 @@ struct WorkspaceSidebar: View {
     @Environment(\.colorScheme) private var scheme
     @Environment(\.accessibilityReduceTransparency) private var reduceTransparency
     @State private var hover: Workspace?
+    @Namespace private var selection
+    @Environment(\.interfaceMotion) private var motion
     private var accent: Color { .accentColor }
 
     var body: some View {
@@ -58,6 +60,7 @@ struct WorkspaceSidebar: View {
                     item(.rules)
                     item(.preferences)
                 }
+                .animation(motion.selection, value: state.screen)
             }
             .scrollIndicators(.hidden)
             SidebarFooter()
@@ -87,19 +90,32 @@ struct WorkspaceSidebar: View {
             HStack(spacing: 10) {
                 Image(systemName: icon)
                     .font(.system(size: 17, weight: .regular))
+                    .contentTransition(motion.reduced ? .identity : .symbolEffect(.replace))
+                    .animation(motion.feedback, value: icon)
                     .foregroundStyle(active ? accent : Color.primary.opacity(0.75)).frame(width: 20).accessibilityHidden(true)
                 Text(screen.title).font(.system(size: 15, weight: active ? .medium : .regular)).lineLimit(1)
                 Spacer(minLength: 0)
                 if screen == .queue && !model.library.queued.isEmpty {
                     Text(model.library.queued.count.formatted()).font(.callout.monospacedDigit())
+                        .countChange(model.library.queued.count)
                         .foregroundStyle(.secondary)
+                        .transition(motion.badge)
                 }
             }
+            .animation(motion.feedback, value: screen == .queue && model.library.queued.isEmpty)
             .padding(.horizontal, 11)
             .frame(height: 36)
             .foregroundStyle(Color.primary)
-            .background(active ? accent.opacity(0.17) : .primary.opacity(hover == screen ? 0.065 : 0),
-                        in: RoundedRectangle(cornerRadius: 10, style: .continuous))
+            .background {
+                let shape = RoundedRectangle(cornerRadius: 10, style: .continuous)
+                shape.fill(.primary.opacity(!active && hover == screen ? 0.065 : 0))
+                    .animation(motion.hover, value: hover == screen)
+                if active {
+                    shape.fill(accent.opacity(0.17))
+                        .matchedGeometryEffect(id: "selection", in: selection)
+                        .transition(.identity)
+                }
+            }
             .contentShape(Rectangle())
         }
         .buttonStyle(.plain)

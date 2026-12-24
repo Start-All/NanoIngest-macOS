@@ -5,6 +5,8 @@ struct PreferencesView: View {
     @EnvironmentObject private var model: AppModel
     @EnvironmentObject private var state: LibraryState
 
+    @Environment(\.interfaceMotion) private var motion
+
     var body: some View {
         Form {
             if let issue = model.configurationIssue {
@@ -25,6 +27,8 @@ struct PreferencesView: View {
         }
         .formStyle(.grouped)
         .id(state.preference)
+        .transition(motion.reduced ? .identity : .opacity)
+        .animation(motion.feedback, value: state.preference)
         .safeAreaInset(edge: .top, spacing: 0) {
             VStack(spacing: 0) {
                 Picker("偏好设置", selection: $state.preference) {

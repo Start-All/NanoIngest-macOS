@@ -6,6 +6,7 @@ import NanoIngestCore
 struct ImportBrowser: View {
     @EnvironmentObject private var model: AppModel
     @EnvironmentObject private var state: LibraryState
+    @Environment(\.interfaceMotion) private var motion
     @StateObject private var results = BrowserResults()
     @State private var columns = TableColumnCustomization<LedgerProjection.Row>()
 
@@ -179,7 +180,7 @@ struct ImportBrowser: View {
                 PreferencesButton()
             }
             .help("更多操作")
-            Toggle("文件信息", systemImage: "sidebar.right", isOn: $state.inspector)
+            Toggle("文件信息", systemImage: "sidebar.right", isOn: $state.inspector.animation(motion.selection))
                 .help("文件信息")
                 .keyboardShortcut("i")
         }
@@ -192,7 +193,7 @@ struct ImportBrowser: View {
             Button("在访达中显示", systemImage: "magnifyingglass") { model.reveal(file) }
             Button("文件信息", systemImage: "info.circle") {
                 state.selected = ids
-                state.inspector = true
+                withAnimation(motion.selection) { state.inspector = true }
             }
             Divider()
         }
