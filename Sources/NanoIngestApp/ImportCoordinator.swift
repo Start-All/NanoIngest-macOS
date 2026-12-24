@@ -18,7 +18,7 @@ final class ImportCoordinator {
     }
 
     fileprivate enum Work {
-        case camera(VolumeDescriptor)
+        case camera(VolumeDescriptor, manual: Bool)
         case queue
     }
     private enum Callback {
@@ -54,24 +54,27 @@ final class ImportCoordinator {
     func configure(_ value: AppConfiguration) {
         guard configuration != value else { return }
         if configuration.profiles != value.profiles || configuration.stagingFolder != value.stagingFolder
-            || configuration.stagingLimitGB != value.stagingLimitGB {
+            || configuration.stagingLimitGB != value.stagingLimitGB || configuration.importOnConnect != value.importOnConnect {
+            if !value.importOnConnect {
+                jobs.removeAll { if case .camera(_, false) = $0 { return true }; return false }
+            }
             revision &+= 1
             cancelCountdown()
         }
         configuration = value
     }
 
-    func mounted(_ volume: VolumeDescriptor) {
+    func mounted(_ volume: VolumeDescriptor, manual: Bool = false) {
         let key = volume.id
         if let previous = mounted[key], previous != volume { unmounted(previous.mountURL) }
         mounted[key] = volume
         if idleDevice == key { cancelCountdown() }
-        guard !readyProfiles(for: volume).isEmpty else {
+        guard configuration.importOnConnect || manual, !readyProfiles(for: volume).isEmpty else {
             resume()
             return
         }
         guard activeDevice != key || transfer?.isCancelled == true, !jobs.contains(where: { $0.device == key }) else { return }
-        jobs.append(.camera(volume))
+        jobs.append(.camera(volume, manual: manual))
         startWorker()
     }
 
@@ -136,7 +139,8 @@ final class ImportCoordinator {
             let manual: Bool
             let camera: VolumeDescriptor?
             switch work {
-            case .camera(let volume):
+            case .camera(let volume, let explicit):
+                guard snapshot.importOnConnect || explicit else { continue }
                 let profiles = readyProfiles(for: volume)
                 guard mounted[volume.id] == volume, !profiles.isEmpty else { continue }
                 snapshot.profiles = profiles
@@ -233,7 +237,7 @@ final class ImportCoordinator {
 
 private extension ImportCoordinator.Work {
     var device: String? {
-        if case .camera(let camera) = self { return camera.id }
+        if case .camera(let camera, _) = self { return camera.id }
         return nil
     }
 }

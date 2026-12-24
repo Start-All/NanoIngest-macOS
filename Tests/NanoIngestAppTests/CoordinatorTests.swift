@@ -53,6 +53,51 @@ private final class TestRig {
 
 final class CoordinatorTests: XCTestCase {
     @MainActor
+    func testPausedAutomationStillDrainsTheQueueAndAllowsAnExplicitCheck() async throws {
+        let rig = try TestRig(clip: true)
+        rig.settings.importOnConnect = false
+        rig.coordinator.mounted(rig.camera)
+        await rig.coordinator.waitForWork()
+        XCTAssertTrue(rig.trace.isEmpty)
+        rig.coordinator.mounted(rig.camera, manual: true)
+        await rig.coordinator.waitForWork()
+        XCTAssertTrue(rig.trace.contains("staged"))
+        rig.trace = []
+        try rig.connectNAS()
+        rig.coordinator.mounted(rig.camera)
+        await rig.coordinator.waitForWork()
+        XCTAssertFalse(rig.trace.contains("scan"))
+        XCTAssertTrue(rig.trace.contains("imported"))
+        XCTAssertTrue(FileManager.default.fileExists(atPath: rig.nas.appendingPathComponent("tiny.MP4").path))
+        rig.coordinator.stop()
+    }
+
+    @MainActor
+    func testSwitchingOffBeforeTheWorkerStartsWithdrawsTheCameraJob() async throws {
+        let rig = try TestRig(clip: true)
+        rig.coordinator.mounted(rig.camera)
+        rig.settings.importOnConnect = false
+        rig.coordinator.configure(rig.settings)
+        await rig.coordinator.waitForWork()
+        XCTAssertTrue(rig.trace.isEmpty)
+        rig.settings.importOnConnect = true
+        rig.coordinator.configure(rig.settings)
+        rig.coordinator.mounted(rig.camera)
+        await rig.coordinator.waitForWork()
+        XCTAssertTrue(rig.trace.contains("scan"))
+        rig.coordinator.stop()
+    }
+
+    func testAutoImportDefaultsToOnForLegacySettingsAndKeepsTheUsersChoice() throws {
+        var old = try JSONDecoder().decode(AppConfiguration.self, from: Data("{}".utf8))
+        XCTAssertTrue(old.importOnConnect)
+        old.importOnConnect = false
+        let decoded = try JSONDecoder().decode(AppConfiguration.self, from: JSONEncoder().encode(old))
+        XCTAssertFalse(decoded.importOnConnect)
+        XCTAssertEqual(decoded.profiles, old.profiles)
+    }
+
+    @MainActor
     func testMountBurstCoalescesAndOneByteCopyReportsInOrder() async throws {
         let rig = try TestRig(clip: true)
         try rig.connectNAS()
@@ -86,13 +131,16 @@ final class CoordinatorTests: XCTestCase {
 
     @MainActor
     func testPendingEjectIsCancelledOnRemovalReconfigurationRescanAndStop() async throws {
-        for change in ["unmount", "setting", "stop", "rescan", "explicit", "unchanged"] {
+        for change in ["unmount", "setting", "pause", "stop", "rescan", "explicit", "unchanged"] {
             let rig = try TestRig(clip: false)
             rig.coordinator.mounted(rig.camera)
             await rig.coordinator.waitForWork()
             XCTAssertTrue(rig.trace.contains("delay"))
             switch change {
             case "unmount": rig.coordinator.unmounted(rig.camera.mountURL)
+            case "pause":
+                rig.settings.importOnConnect = false
+                rig.coordinator.configure(rig.settings)
             case "setting":
                 rig.settings.profiles[0].autoEjectWhenNoMedia = false
                 rig.coordinator.configure(rig.settings)

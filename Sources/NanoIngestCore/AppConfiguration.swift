@@ -77,6 +77,8 @@ public struct AppConfiguration: Codable, Hashable, Sendable {
     public var smbURL: String
     public var bonjourServiceName: String
     public var notificationsEnabled: Bool
+    /// Automatic camera checks can pause without blocking delivery of staged files.
+    public var importOnConnect: Bool
     public var launchAtLogin: Bool
     public var telegram: TelegramSettings
 
@@ -92,6 +94,7 @@ public struct AppConfiguration: Codable, Hashable, Sendable {
         smbURL: String = "",
         bonjourServiceName: String = "",
         notificationsEnabled: Bool = false,
+        importOnConnect: Bool = true,
         launchAtLogin: Bool = false,
         telegram: TelegramSettings = TelegramSettings()
     ) {
@@ -104,6 +107,7 @@ public struct AppConfiguration: Codable, Hashable, Sendable {
         self.smbURL = smbURL
         self.bonjourServiceName = bonjourServiceName
         self.notificationsEnabled = notificationsEnabled
+        self.importOnConnect = importOnConnect
         self.launchAtLogin = launchAtLogin
         self.telegram = telegram
     }
@@ -121,6 +125,7 @@ public struct AppConfiguration: Codable, Hashable, Sendable {
         smbURL = try fields.decodeIfPresent(String.self, forKey: .smbURL) ?? smbURL
         bonjourServiceName = try fields.decodeIfPresent(String.self, forKey: .bonjourServiceName) ?? bonjourServiceName
         notificationsEnabled = try fields.decodeIfPresent(Bool.self, forKey: .notificationsEnabled) ?? true
+        importOnConnect = try fields.decodeIfPresent(Bool.self, forKey: .importOnConnect) ?? importOnConnect
         launchAtLogin = try fields.decodeIfPresent(Bool.self, forKey: .launchAtLogin) ?? launchAtLogin
         telegram = try fields.decodeIfPresent(TelegramSettings.self, forKey: .telegram) ?? telegram
         if profiles.isEmpty { profiles = [IngestProfile()] }
