@@ -14,15 +14,14 @@ struct ImportBrowser: View {
     private var isLedger: Bool { state.screen == .history }
 
     private var input: BrowserInput {
-        BrowserInput(generation: model.library.generation, query: state.query,
-                     names: Dictionary(uniqueKeysWithValues: model.configuration.profiles.map { ($0.id, $0.name) }))
+        BrowserInput(model: model, state: state)
     }
     private var selection: LedgerProjection.Selection { results.snapshot.selection(for: state.selected) }
     private var selectedFile: ImportLedgerRecord? {
         guard state.selected.count == 1, case .file(let id) = state.selected.first else { return nil }
         return results.snapshot.record(id)
     }
-    private var editable: Bool { !results.updating && !model.isWorking && model.blockingIssue == nil }
+    private var editable: Bool { results.canEdit(model: model, state: state) }
 
     var body: some View {
         VStack(spacing: 0) {
@@ -41,7 +40,6 @@ struct ImportBrowser: View {
         .toolbar { tools }
         .searchable(text: $state.query.text, placement: .toolbar, prompt: Text("搜索"))
         .task(id: input) { await results.update(from: model, state: state, input: input) }
-        .onChange(of: results.ordering) { _, _ in results.sort(&state.query) }
         .alert(item: $results.confirmation) { change in
             results.confirm(change, model: model, state: state)
         }
@@ -49,7 +47,7 @@ struct ImportBrowser: View {
 
     private var table: some View {
         Table(results.snapshot.rows, children: \.children, selection: $state.selected,
-              sortOrder: $results.ordering, columnCustomization: $columns) {
+              sortOrder: $state.query.ordering, columnCustomization: $columns) {
             TableColumn("名称", value: \.name) { row in
                 HStack(spacing: 7) {
                     if row.record != nil {
@@ -103,7 +101,7 @@ struct ImportBrowser: View {
         }
         .onDeleteCommand {
             if editable, !selection.all.isEmpty {
-                results.confirmation = .init(ids: selection.all, remove: true)
+                results.confirmation = .init(ids: selection.all, remove: true, input: input)
             }
         }
     }
@@ -111,7 +109,7 @@ struct ImportBrowser: View {
     @ViewBuilder
     private var placeholder: some View {
         if results.snapshot.rows.isEmpty {
-            if results.updating {
+            if results.displayed != input {
                 ProgressView().controlSize(.small)
             } else if model.ledgerIssue != nil {
                 ContentUnavailableView("无法读取导入记录", systemImage: "exclamationmark.triangle")
@@ -163,7 +161,7 @@ struct ImportBrowser: View {
             Toggle("按文件夹分组", systemImage: "folder", isOn: Binding(
                 get: { state.query.order == .folders },
                 set: { grouped in
-                    results.ordering = grouped ? [] : [.init(\.updated, order: .reverse)]
+                    state.query.ordering = grouped ? [] : [.init(\.updated, order: .reverse)]
                 }
             ))
             .help("按文件夹分组")
@@ -205,7 +203,7 @@ struct ImportBrowser: View {
         }
         if !group.retry.isEmpty {
             Button("请求重传…", systemImage: "arrow.clockwise") {
-                results.confirmation = .init(ids: group.retry, remove: false)
+                results.confirmation = .init(ids: group.retry, remove: false, input: input)
             }
             .disabled(!editable)
         }
@@ -214,7 +212,7 @@ struct ImportBrowser: View {
                 .disabled(!editable)
         }
         Button("移除记录…", systemImage: "minus.circle", role: .destructive) {
-            results.confirmation = .init(ids: group.all, remove: true)
+            results.confirmation = .init(ids: group.all, remove: true, input: input)
         }
         .disabled(!editable || group.all.isEmpty)
     }

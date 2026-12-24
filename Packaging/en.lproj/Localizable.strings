@@ -519,3 +519,4 @@
 "已按规则删除 1 个原件" = "1 original removed by rule";
 "正在暂存" = "Saving locally";
 "正在补传" = "Resuming";
+"导入状态或列表已变化。请重新选择要处理的文件。" = "Import activity or the file list has changed. Select the files again.";

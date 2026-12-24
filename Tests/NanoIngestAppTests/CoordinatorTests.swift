@@ -113,7 +113,7 @@ final class CoordinatorTests: XCTestCase {
         try await awaitSnapshot(model)
         XCTAssertTrue(model.library.queued.isEmpty)
         XCTAssertFalse(model.canResume)
-        XCTAssertEqual(model.library.importedCount, 1)
+        XCTAssertEqual(model.ledgerRecords.map(\.status), [.imported])
         XCTAssertEqual(model.ledgerRecords.first?.id, staged.id)
         XCTAssertEqual(model.ledgerRecords.first?.contentSHA256, staged.contentSHA256)
         XCTAssertEqual(model.statistics.bytes, 1)

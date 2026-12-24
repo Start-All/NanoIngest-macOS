@@ -64,4 +64,16 @@ final class TransferStatisticsTests: XCTestCase {
         XCTAssertEqual(stats.matched, 1)
         XCTAssertTrue(stats.resuming)
     }
+
+    func testLateSampleWithinAnIntervalCannotRollBackOrInflateSpeed() {
+        var rate = TransferRate()
+        rate.observe(update(0), uptime: 10)
+        rate.observe(update(120), uptime: 10.3)
+        let stream = rate.stream
+        rate.observe(update(45), uptime: 10.1)
+        XCTAssertEqual(rate.lastProgress?.completedBytes, 120)
+        XCTAssertEqual(rate.stream, stream)
+        rate.observe(update(250), uptime: 10.5)
+        XCTAssertEqual(rate.current, 500)
+    }
 }

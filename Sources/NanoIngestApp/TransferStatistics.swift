@@ -27,6 +27,7 @@ struct TransferRate: Sendable {
     private(set) var stream = UUID()
     private(set) var current: Double?
     private var awaitingNextFile = false
+    private var lastUptime: TimeInterval?
     private var intervalStart: TimeInterval?
     private var accumulated = 0.0
     static let horizon: TimeInterval = 30
@@ -40,12 +41,13 @@ struct TransferRate: Sendable {
     }
 
     mutating func observe(_ update: TransferProgress, uptime: TimeInterval) {
+        guard uptime.isFinite, lastUptime.map({ uptime >= $0 }) ?? true else { return }
+        lastUptime = uptime
         guard let start = intervalStart, let old = lastProgress else {
             intervalStart = uptime
             lastProgress = update
             return
         }
-        guard uptime >= start else { return }
         samples.removeAll { uptime - $0.uptime > Self.horizon }
         let offset = update.readBackBytes ?? update.completedBytes
         let prior = old.readBackBytes ?? old.completedBytes
@@ -92,7 +94,6 @@ struct TransferStatistics: Sendable {
     private(set) var removedOriginals = 0
     private(set) var cleanupFailures = 0
     private(set) var bytes: Int64 = 0
-    private(set) var recent: [ImportLedgerRecord] = []
     var copies: Int { imported + staged }
 
     mutating func begin(profileID: UUID, resuming: Bool, date: Date = Date()) {
@@ -103,8 +104,8 @@ struct TransferStatistics: Sendable {
     }
 
     mutating func observe(_ update: TransferProgress, uptime: TimeInterval) {
-        profileID = update.profileID ?? profileID
         rate.observe(update, uptime: uptime)
+        profileID = rate.lastProgress?.profileID ?? profileID
     }
 
     /// Called after the ledger transaction succeeds, not on the final write
@@ -130,8 +131,6 @@ struct TransferStatistics: Sendable {
             let sum = bytes.addingReportingOverflow(record.sourceByteCount)
             bytes = sum.overflow ? Int64.max : sum.partialValue
         }
-        recent.insert(record, at: 0)
-        if recent.count > 5 { recent.removeLast() }
     }
 
     mutating func finish(_ events: [TransferEvent], date: Date = Date()) {

@@ -59,4 +59,80 @@ final class LedgerProjectionTests: XCTestCase {
         XCTAssertEqual(tree.rows.first?.children?.first?.children?.count, entries.count)
         XCTAssertEqual(tree.selected(tree.visible).retry.count, entries.count)
     }
+
+    func testNewestReceiptsWinWhenTimestampsHaveTheSameSecond() {
+        // The persisted time has second precision, so a burst often has identical dates.
+        let entries = (1...7).map { entry("Clip-\($0).mp4") }
+        XCTAssertEqual(LedgerSummary(entries).recent.map(\.id), entries.suffix(5).reversed().map(\.id))
+        let newest = LedgerProjection(records: entries, query: HistoryQuery(order: .newest))
+        XCTAssertEqual(newest.rows.map(\.id), entries.reversed().map { .file($0.id) })
+        let oldest = LedgerProjection(records: entries, query: HistoryQuery(order: .newest, ascending: true))
+        XCTAssertEqual(oldest.rows.map(\.id), entries.map { .file($0.id) })
+    }
+
+    @MainActor
+    func testSortingFollowsCurrentQueryAfterShowingAllOrRegrouping() {
+        let state = LibraryState()
+        state.show(.all)
+        state.query.ordering = [.init(\.bytes, order: .forward)]
+        XCTAssertEqual(state.query.order, .largest)
+        XCTAssertTrue(state.query.ascending)
+        state.query.ordering = []
+        XCTAssertEqual(state.query.order, .folders)
+        state.show(.all)
+        XCTAssertEqual(state.query.ordering, [.init(\.updated, order: .reverse)])
+        for order in [HistoryOrder.name, .status, .location, .newest, .largest] {
+            let original = HistoryQuery(order: order, ascending: true)
+            var copy = HistoryQuery()
+            copy.ordering = original.ordering
+            XCTAssertEqual(copy, original)
+        }
+    }
+
+    @MainActor
+    func testCannotEditOldResultsWhileSearchOrLedgerChanges() async {
+        let model = AppModel(preview: AppConfiguration(profiles: [profile]))
+        let a = entry("A.mp4")
+        let b = entry("B.mov")
+        model.ledgerRecords = [a, b]
+        let state = LibraryState()
+        state.show(.all)
+        let results = BrowserResults()
+        let original = BrowserInput(model: model, state: state)
+        await results.update(from: model, state: state, input: original)
+        XCTAssertTrue(results.canEdit(model: model, state: state))
+        state.selected = [.file(a.id), .file(b.id)]
+        state.query.text = "B.mov"
+        XCTAssertFalse(results.canEdit(model: model, state: state))
+        await results.update(from: model, state: state, input: BrowserInput(model: model, state: state))
+        XCTAssertEqual(state.selected, [.file(b.id)])
+        XCTAssertTrue(results.canEdit(model: model, state: state))
+        await results.update(from: model, state: state, input: original)
+        XCTAssertEqual(results.snapshot.visible, [b.id])
+        model.ledgerRecords = [a]
+        XCTAssertFalse(results.canEdit(model: model, state: state))
+        await results.update(from: model, state: state, input: BrowserInput(model: model, state: state))
+        XCTAssertTrue(state.selected.isEmpty)
+        state.navigate(.activity)
+        XCTAssertFalse(results.canEdit(model: model, state: state))
+    }
+
+    @MainActor
+    func testDeliveryInvalidatesPreviouslyOfferedRemovalEvenForSameID() async {
+        let model = AppModel(preview: AppConfiguration(profiles: [profile]))
+        var receipt = entry("Queued.mov", status: .staged)
+        model.ledgerRecords = [receipt]
+        let state = LibraryState()
+        state.show(.all)
+        let results = BrowserResults()
+        let input = BrowserInput(model: model, state: state)
+        await results.update(from: model, state: state, input: input)
+        let pending = BrowserResults.Change(ids: [receipt.id], remove: true, input: input)
+        XCTAssertTrue(results.validate(pending, model: model, state: state))
+        receipt.status = .imported
+        model.ledgerRecords = [receipt]
+        await results.update(from: model, state: state, input: BrowserInput(model: model, state: state))
+        XCTAssertFalse(results.validate(pending, model: model, state: state))
+        XCTAssertNotNil(model.presentedError)
+    }
 }

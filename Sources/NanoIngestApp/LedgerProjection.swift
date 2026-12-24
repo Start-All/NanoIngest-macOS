@@ -9,22 +9,18 @@ struct LedgerSummary {
     private(set) var recent = [ImportLedgerRecord]()
     private(set) var queuedBytes: Int64 = 0
     private(set) var cameraRetryCount = 0
-    private(set) var importedCount = 0
-    private(set) var skippedCount = 0
 
     init(_ records: [ImportLedgerRecord] = []) {
         for row in records {
-            switch row.status {
-            case .staged:
+            if row.status == .staged {
                 queued.append(row)
                 queuedBytes += row.sourceByteCount
-            case .imported: importedCount += 1
-            case .skipped: skippedCount += 1
-            case .failed: break
+            } else if row.canRequestRetryOrCancel && row.retryRequestedAt != nil {
+                cameraRetryCount += 1
             }
-            if row.status != .staged && row.retryRequestedAt != nil { cameraRetryCount += 1 }
-            if recent.count < 5 || row.updatedAt > recent[4].updatedAt {
-                let position = recent.firstIndex { $0.updatedAt < row.updatedAt } ?? recent.count
+            // Ledger dates have second precision. Prefer later entries for ties.
+            if recent.count < 5 || row.updatedAt >= recent[4].updatedAt {
+                let position = recent.firstIndex { $0.updatedAt <= row.updatedAt } ?? recent.count
                 recent.insert(row, at: position)
                 if recent.count > 5 { recent.removeLast() }
             }
@@ -46,7 +42,7 @@ enum HistoryFilter: CaseIterable, Hashable, Sendable {
     }
 }
 
-enum HistoryOrder: CaseIterable, Hashable, Sendable { case folders, newest, largest, name, location, status }
+enum HistoryOrder: Hashable, Sendable { case folders, newest, largest, name, location, status }
 
 struct HistoryQuery: Equatable, Sendable {
     var text = ""
@@ -115,7 +111,7 @@ struct LedgerProjection: Sendable {
     init(records: [ImportLedgerRecord] = [], profiles: [IngestProfile] = [], query: HistoryQuery = HistoryQuery()) {
         let names = Dictionary(profiles.map { ($0.id, $0.name) }, uniquingKeysWith: { first, _ in first })
         let text = query.text.trimmingCharacters(in: .whitespacesAndNewlines)
-        let matches = records.filter { record in
+        var matches = records.filter { record in
             guard query.filter.includes(record) else { return false }
             guard !text.isEmpty else { return true }
             return [record.destinationRelativePath, record.sourceRelativePath, record.destinationIdentity,
@@ -132,6 +128,8 @@ struct LedgerProjection: Sendable {
         } else {
             folders = [:]
             let comparison = query.order
+            // Stable sorting preserves ledger order within each second.
+            if comparison == .newest && !query.ascending { matches.reverse() }
             rows = matches.sorted { lhs, rhs in
                 let (a, b) = query.ascending ? (lhs, rhs) : (rhs, lhs)
                 switch comparison {
