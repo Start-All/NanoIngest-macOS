@@ -10,6 +10,8 @@
     <string>NanoIngest</string>
     <key>CFBundleIconFile</key>
     <string>NanoIngest</string>
+    <key>CFBundleIconName</key>
+    <string>NanoIngest</string>
     <key>CFBundleIdentifier</key>
     <string>io.github.start-all.NanoIngest</string>
     <key>CFBundleInfoDictionaryVersion</key>

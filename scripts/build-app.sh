@@ -5,8 +5,6 @@ PROJECT_ROOT="$(cd "$(dirname "$0")/.." && pwd)"
 PROJECT_BUILD="${NANOINGEST_BUILD_DIR:-$PROJECT_ROOT/.build-release}"
 PROJECT_CACHE="${NANOINGEST_MODULE_CACHE_DIR:-$PROJECT_ROOT/.module-cache-release}"
 PROJECT_DIST="${NANOINGEST_DIST_DIR:-$PROJECT_ROOT/dist}"
-PROJECT_ICON_BASE="$PROJECT_BUILD/NanoIngest-1024.png"
-PROJECT_ICONSET="$PROJECT_BUILD/NanoIngest.iconset"
 PROJECT_SIGNING_IDENTITY="${NANOINGEST_SIGNING_IDENTITY:--}"
 PROJECT_VERSION="$(/usr/libexec/PlistBuddy \
     -c "Print :CFBundleShortVersionString" \
@@ -46,25 +44,17 @@ for language in en zh-Hans; do
 done
 cp "$PROJECT_ROOT/LICENSE" "$PROJECT_APP/Contents/Resources/LICENSE"
 
-xcrun swift "$PROJECT_ROOT/Packaging/IconGenerator.swift" "$PROJECT_ICON_BASE"
-if [[ -d "$PROJECT_ICONSET" ]]; then
-    rm -rf "$PROJECT_ICONSET"
-fi
-mkdir -p "$PROJECT_ICONSET"
-sips -z 16 16 "$PROJECT_ICON_BASE" --out "$PROJECT_ICONSET/icon_16x16.png" >/dev/null
-sips -z 32 32 "$PROJECT_ICON_BASE" --out "$PROJECT_ICONSET/icon_16x16@2x.png" >/dev/null
-sips -z 32 32 "$PROJECT_ICON_BASE" --out "$PROJECT_ICONSET/icon_32x32.png" >/dev/null
-sips -z 64 64 "$PROJECT_ICON_BASE" --out "$PROJECT_ICONSET/icon_32x32@2x.png" >/dev/null
-sips -z 128 128 "$PROJECT_ICON_BASE" --out "$PROJECT_ICONSET/icon_128x128.png" >/dev/null
-sips -z 256 256 "$PROJECT_ICON_BASE" --out "$PROJECT_ICONSET/icon_128x128@2x.png" >/dev/null
-sips -z 256 256 "$PROJECT_ICON_BASE" --out "$PROJECT_ICONSET/icon_256x256.png" >/dev/null
-sips -z 512 512 "$PROJECT_ICON_BASE" --out "$PROJECT_ICONSET/icon_256x256@2x.png" >/dev/null
-sips -z 512 512 "$PROJECT_ICON_BASE" --out "$PROJECT_ICONSET/icon_512x512.png" >/dev/null
-cp "$PROJECT_ICON_BASE" "$PROJECT_ICONSET/icon_512x512@2x.png"
-xcrun swift \
-    "$PROJECT_ROOT/Packaging/ICNSBuilder.swift" \
-    "$PROJECT_ICONSET" \
-    "$PROJECT_APP/Contents/Resources/NanoIngest.icns"
+# Compile the layered icon and the compatibility ICNS from the same vectors.
+minimum_system="$(/usr/libexec/PlistBuddy -c "Print :LSMinimumSystemVersion" "$PROJECT_APP/Contents/Info.plist")"
+xcrun actool "$PROJECT_ROOT/Packaging/NanoIngest.icon" \
+    --compile "$PROJECT_APP/Contents/Resources" --app-icon NanoIngest \
+    --platform macosx --target-device mac --minimum-deployment-target "$minimum_system" \
+    --output-partial-info-plist "$PROJECT_PACKAGE_ROOT/icon.plist" \
+    --output-format human-readable-text --notices --warnings
+for key in CFBundleIconFile CFBundleIconName; do
+    [[ "$(/usr/libexec/PlistBuddy -c "Print :$key" "$PROJECT_PACKAGE_ROOT/icon.plist")" == \
+       "$(/usr/libexec/PlistBuddy -c "Print :$key" "$PROJECT_APP/Contents/Info.plist")" ]]
+done
 
 # Strip local debug paths before signing the distribution copy.
 xcrun strip -S "$PROJECT_APP/Contents/MacOS/NanoIngest"

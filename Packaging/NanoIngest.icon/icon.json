@@ -1,0 +1,60 @@
+{
+  "fill": {
+    "automatic-gradient": "srgb:0.00000,0.39608,0.96863,1.00000"
+  },
+  "groups": [
+    {
+      "layers": [
+        {
+          "image-name": "Import.svg",
+          "name": "Import"
+        }
+      ],
+      "shadow": {
+        "kind": "neutral",
+        "opacity": 0.65
+      },
+      "translucency": {
+        "enabled": true,
+        "value": 0.04
+      }
+    },
+    {
+      "layers": [
+        {
+          "image-name": "Clip.svg",
+          "name": "Clip"
+        }
+      ],
+      "shadow": {
+        "kind": "neutral",
+        "opacity": 0.5
+      },
+      "translucency": {
+        "enabled": true,
+        "value": 0.37
+      }
+    },
+    {
+      "layers": [
+        {
+          "image-name": "Archive.svg",
+          "name": "Archive"
+        }
+      ],
+      "shadow": {
+        "kind": "neutral",
+        "opacity": 0.48
+      },
+      "translucency": {
+        "enabled": true,
+        "value": 0.25
+      }
+    }
+  ],
+  "supported-platforms": {
+    "squares": [
+      "macOS"
+    ]
+  }
+}

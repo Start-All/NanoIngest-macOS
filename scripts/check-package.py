@@ -19,7 +19,7 @@ def check(path):
     root = "NanoIngest.app/Contents/"
     files = {
         "MacOS/NanoIngest", "Info.plist", "_CodeSignature/CodeResources",
-        "Resources/NanoIngest.icns", "Resources/LICENSE",
+        "Resources/NanoIngest.icns", "Resources/Assets.car", "Resources/LICENSE",
     }
     files.update(f"Resources/{lang}.lproj/{name}.strings"
                  for lang in ("en", "zh-Hans") for name in ("Localizable", "InfoPlist"))
@@ -53,10 +53,15 @@ def check(path):
                 require(package.read(root + "Resources/" + name) == (Path("Packaging") / name).read_bytes(),
                         "Unexpected localization data")
         binary = package.read(root + "MacOS/NanoIngest")
-        for text in (binary, binary.replace(b"\0", b"")):
-            require(not re.search(rb"/(?:Users|var/folders|private/tmp|home/runner)/", text),
-                    "Local build path in application binary")
-            require(not re.search(rb"smb://[^/\s\x00]+@", text, re.I), "SMB URL contains credentials")
+        icon = package.read(root + "Resources/NanoIngest.icns")
+        assets = package.read(root + "Resources/Assets.car")
+        require(icon[:4] == b"icns" and int.from_bytes(icon[4:8], "big") == len(icon), "Invalid ICNS")
+        require(assets.startswith(b"BOMStore") and b"NanoIngest" in assets, "Missing icon catalog")
+        for artifact in (binary, icon, assets):
+            for text in (artifact, artifact.replace(b"\0", b"")):
+                require(not re.search(rb"/(?:Users|var/folders|private/tmp|home/runner)/", text),
+                        "Local build path in application")
+                require(not re.search(rb"smb://[^/\s\x00]+@", text, re.I), "SMB URL contains credentials")
     print("ZIP verified. SHA-256", hashlib.sha256(raw).hexdigest())
 
 
