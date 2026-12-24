@@ -8,7 +8,7 @@ struct LedgerSummary {
     private(set) var queued = [ImportLedgerRecord]()
     private(set) var recent = [ImportLedgerRecord]()
     private(set) var queuedBytes: Int64 = 0
-    private(set) var retryCount = 0
+    private(set) var cameraRetryCount = 0
     private(set) var importedCount = 0
     private(set) var skippedCount = 0
 
@@ -22,7 +22,7 @@ struct LedgerSummary {
             case .skipped: skippedCount += 1
             case .failed: break
             }
-            if row.retryRequestedAt != nil { retryCount += 1 }
+            if row.status != .staged && row.retryRequestedAt != nil { cameraRetryCount += 1 }
             if recent.count < 5 || row.updatedAt > recent[4].updatedAt {
                 let position = recent.firstIndex { $0.updatedAt < row.updatedAt } ?? recent.count
                 recent.insert(row, at: position)

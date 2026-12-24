@@ -1,3 +1,4 @@
+import Combine
 import XCTest
 import NanoIngestCore
 @testable import NanoIngestApp
@@ -52,6 +53,108 @@ private final class TestRig {
 }
 
 final class CoordinatorTests: XCTestCase {
+    @MainActor
+    private func awaitSnapshot(_ model: AppModel) async throws {
+        await model.coordinator.waitForWork()
+        let until = ContinuousClock.now.advanced(by: .seconds(5))
+        while model.readingLedger && ContinuousClock.now < until {
+            try await Task.sleep(for: .milliseconds(5))
+        }
+        XCTAssertFalse(model.readingLedger)
+        XCTAssertFalse(model.showsTransfer)
+        XCTAssertNil(model.currentRoute)
+        XCTAssertFalse(model.isWorking)
+    }
+
+    @MainActor
+    func testLiveOverviewFollowsOfflineCopyAndResumeWithoutCamera() async throws {
+        let rig = try TestRig(clip: true)
+        rig.settings.profiles[0].autoEject = false
+        rig.settings.profiles[0].autoEjectWhenNoMedia = false
+        let model = AppModel(dataDirectory: rig.root.appendingPathComponent("State"), preview: rig.settings)
+        let navigation = LibraryState()
+        navigation.navigate(.history)
+        var routes: [String] = []
+        var checks = 0
+        let observer = model.$progress.compactMap { $0 }.sink { sample in
+            XCTAssertTrue(model.showsTransfer)
+            XCTAssertEqual(navigation.screen, .history)
+            if sample.readBackBytes != nil { checks += 1 }
+            if sample.completedBytes == 0 {
+                routes.append(sample.writingToQueue ? "queue" : model.statistics.resuming ? "resume" : "direct")
+            }
+        }
+        defer { observer.cancel(); model.coordinator.stop() }
+
+        model.coordinator.mounted(rig.camera)
+        try await awaitSnapshot(model)
+        let staged = try XCTUnwrap(model.library.queued.first)
+        XCTAssertEqual(model.library.queuedBytes, 1)
+        XCTAssertEqual(model.statistics.staged, 1)
+        XCTAssertEqual(model.statistics.verified, 1)
+        XCTAssertEqual(staged.copyCheck, .sha256)
+        XCTAssertEqual(model.activity, .staged)
+        XCTAssertEqual(routes, ["queue"])
+        XCTAssertTrue(model.canResume)
+        let queuedPath = try XCTUnwrap(staged.stagedRelativePath)
+        let queued = rig.root.appendingPathComponent("Queue").appendingPathComponent(queuedPath)
+        XCTAssertEqual(try Data(contentsOf: queued), Data([1]))
+        XCTAssertTrue(FileManager.default.fileExists(atPath: rig.camera.mountURL
+            .appendingPathComponent("DCIM/DJI_001/tiny.MP4").path))
+
+        model.coordinator.unmounted(rig.camera.mountURL)
+        try FileManager.default.removeItem(at: rig.camera.mountURL)
+        try rig.connectNAS()
+        model.coordinator.resume(manual: true)
+        try await awaitSnapshot(model)
+        XCTAssertTrue(model.library.queued.isEmpty)
+        XCTAssertFalse(model.canResume)
+        XCTAssertEqual(model.library.importedCount, 1)
+        XCTAssertEqual(model.ledgerRecords.first?.id, staged.id)
+        XCTAssertEqual(model.ledgerRecords.first?.contentSHA256, staged.contentSHA256)
+        XCTAssertEqual(model.statistics.bytes, 1)
+        XCTAssertTrue(model.statistics.resuming)
+        XCTAssertEqual(model.statistics.verified, 1)
+        XCTAssertEqual(model.activity, .complete)
+        XCTAssertTrue(model.detailText.contains("SHA-256"))
+        XCTAssertEqual(routes, ["queue", "resume"])
+        XCTAssertEqual(checks, 4)
+        XCTAssertFalse(FileManager.default.fileExists(atPath: queued.path))
+        XCTAssertEqual(try Data(contentsOf: rig.nas.appendingPathComponent("tiny.MP4")), Data([1]))
+    }
+
+    @MainActor
+    func testDirectCopyAndDedupeShowNoPhantomVerificationOrTransfer() async throws {
+        for mode in VerificationMode.allCases {
+            let rig = try TestRig(clip: true)
+            try rig.connectNAS()
+            rig.settings.profiles[0].autoEject = false
+            rig.settings.profiles[0].autoEjectWhenNoMedia = false
+            rig.settings.profiles[0].verification = mode
+            let model = AppModel(dataDirectory: rig.root.appendingPathComponent("State"), preview: rig.settings)
+            var openings = 0
+            let observer = model.$progress.compactMap { $0 }.sink { sample in
+                if sample.completedBytes == 0 { openings += 1 }
+                XCTAssertFalse(sample.writingToQueue)
+                XCTAssertTrue(model.showsTransfer)
+            }
+            defer { observer.cancel(); model.coordinator.stop() }
+            model.coordinator.mounted(rig.camera)
+            try await awaitSnapshot(model)
+            XCTAssertEqual(model.statistics.imported, 1)
+            XCTAssertEqual(model.detailText.contains("SHA-256"), mode == .sha256)
+            XCTAssertEqual(model.statistics.verified, mode == .sha256 ? 1 : 0)
+            XCTAssertEqual(model.statistics.sizeChecked, mode == .size ? 1 : 0)
+            XCTAssertEqual(model.statistics.unchecked, mode == .none ? 1 : 0)
+            model.coordinator.mounted(rig.camera, manual: true)
+            try await awaitSnapshot(model)
+            XCTAssertEqual(openings, 1)
+            XCTAssertEqual(model.activity, .idle)
+            XCTAssertEqual(model.ledgerRecords.count, 1)
+            XCTAssertEqual(try Data(contentsOf: rig.nas.appendingPathComponent("tiny.MP4")), Data([1]))
+        }
+    }
+
     @MainActor
     func testPausedAutomationStillDrainsTheQueueAndAllowsAnExplicitCheck() async throws {
         let rig = try TestRig(clip: true)

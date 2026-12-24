@@ -255,18 +255,15 @@ final class AppModel: ObservableObject {
         recentEvents = Array((events.reversed() + recentEvents).prefix(60))
         let reports = composer
         for notice in reports.results(events, resuming: resuming) { deliver(notice) }
-        if let failure = events.first(where: { $0.status == .failed }) {
+        if let failure = events.first(where: { $0.status == .failed || $0.sourceRemoval == .failed }) {
             activity = .issue
             statusText = String(localized: "处理完成，但有错误")
             detailText = failure.message
             sendNotification(title: String(localized: "NanoIngest 需要注意"), body: detailText)
         } else {
-            let imported = events.filter { $0.status == .imported }.count
-            let staged = events.filter { $0.status == .staged }.count
-            let skipped = events.filter { $0.status == .skipped }.count
-            activity = staged > 0 ? .staged : .complete
+            activity = statistics.staged > 0 ? .staged : .complete
             statusText = String(localized: "处理完成")
-            detailText = String(localized: "已导入 \(imported) 个，待传 \(staged) 个，跳过 \(skipped) 个")
+            detailText = statistics.completionSummary
             sendNotification(title: String(localized: "NanoIngest 处理完成"), body: detailText)
         }
         scheduleAccessCheck()
@@ -295,11 +292,13 @@ final class AppModel: ObservableObject {
             Task { @MainActor [weak self] in
                 if let error {
                     self?.presentedError = String(localized: "自动弹出失败：\(error)")
-                } else {
-                    self?.activity = .complete
-                    self?.statusText = String(localized: "设备已安全弹出")
-                    self?.detailText = descriptor.volumeName
-                    if let self { self.deliver(self.composer.ejected(descriptor, reason: telegramReason)) }
+                } else if let self, self.monitoringStarted {
+                    self.deliver(self.composer.ejected(descriptor, reason: telegramReason))
+                    // A delayed eject may finish during another import or a queue drain.
+                    guard !self.isWorking, self.activity != .issue, self.statistics.cleanupFailures == 0 else { return }
+                    self.activity = .complete
+                    self.statusText = String(localized: "设备已安全弹出")
+                    self.detailText = descriptor.volumeName
                 }
             }
         }

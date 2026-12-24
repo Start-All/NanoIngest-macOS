@@ -9,7 +9,7 @@ struct DevicePath: View {
     let profile: IngestProfile
     @Environment(\.compactOverview) private var compact
     private var fromMac: Bool { model.activity == .resuming }
-    private var toMac: Bool { model.progress?.writingToQueue == true }
+    private var toMac: Bool { model.currentRoute?.writingToQueue == true }
 
     var body: some View {
         HStack(spacing: 16) {
@@ -83,7 +83,7 @@ struct DestinationEndpoint: View {
             icon = volume?.isNetwork == true ? "server.rack" : "externaldrive"
         }
         let folder = parts.last.map(String.init) ?? ""
-        let path = ([folder] + (model.progress?.destinationSubfolder ?? "").split(separator: "/").map(String.init))
+        let path = ([folder] + (model.currentRoute?.destinationSubfolder ?? "").split(separator: "/").map(String.init))
             .filter { !$0.isEmpty }.joined(separator: " / ")
         return (icon, name, path)
     }

@@ -23,7 +23,9 @@ struct ImportBrowser: View {
     var body: some View {
         VStack(spacing: 0) {
             if state.screen == .queue { QueueHeading() }
-            table.overlay { placeholder }
+            table
+                .alternatingRowBackgrounds(results.snapshot.rows.isEmpty ? .disabled : .enabled)
+                .overlay { placeholder }
             footer
         }
         .inspector(isPresented: $state.inspector) {
@@ -107,6 +109,14 @@ struct ImportBrowser: View {
                 ProgressView().controlSize(.small)
             } else if model.ledgerIssue != nil {
                 ContentUnavailableView("无法读取导入记录", systemImage: "exclamationmark.triangle")
+            } else if state.screen == .queue && model.library.queued.isEmpty {
+                ContentUnavailableView {
+                    Label("没有等待补传的文件", systemImage: "tray")
+                } description: {
+                    Text("队列为空。目标离线时，可以先把文件暂存在此 Mac 上。")
+                } actions: {
+                    Button("存储设置…") { state.preferences(.storage) }
+                }
             } else if model.ledgerRecords.isEmpty {
                 ContentUnavailableView {
                     Label("等待导入", systemImage: "cable.connector")
@@ -119,7 +129,7 @@ struct ImportBrowser: View {
                 ContentUnavailableView {
                     Label("没有符合条件的文件", systemImage: "magnifyingglass")
                 } actions: {
-                    Button("显示所有文件") { state.show(.all) }
+                    Button("显示所有文件") { state.show(state.screen == .queue ? .staged : .all) }
                 }
             }
         }
@@ -130,12 +140,12 @@ struct ImportBrowser: View {
         ToolbarItem(placement: .principal) {
             if state.screen == .history {
                 Picker("筛选状态", selection: $state.query.filter) {
-                ForEach(HistoryFilter.allCases, id: \.self) { filter in
-                    Text(filter.title).tag(filter)
+                    ForEach(HistoryFilter.allCases, id: \.self) { filter in
+                        Text(filter.title).tag(filter)
+                    }
                 }
-            }
-            .pickerStyle(.menu)
-            .fixedSize()
+                .pickerStyle(.menu)
+                .fixedSize()
                 .help("筛选状态")
             }
         }

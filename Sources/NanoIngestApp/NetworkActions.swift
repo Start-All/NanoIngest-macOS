@@ -15,11 +15,11 @@ extension AppModel {
     func bonjourServiceAppeared(_ serviceName: String) {
         guard monitoringStarted, configuration.autoConnectSMB else { return }
         localNetworkAccess = .granted(String(localized: "Bonjour 已发现本地网络中的 SMB 服务"))
-        statusText = String(localized: "检测到 \(serviceName)")
-        detailText = String(localized: "SMB 服务已出现，正在处理待传任务")
-        if configuration.autoConnectSMB {
-            connectSMBIfNeeded()
+        if !isWorking && activity != .issue {
+            statusText = String(localized: "检测到 \(serviceName)")
+            detailText = String(localized: "SMB 服务已出现，正在处理待传任务")
         }
+        connectSMBIfNeeded()
         coordinator.resume()
         scheduleAccessCheck()
     }
@@ -72,13 +72,14 @@ extension AppModel {
             guard manual || (monitoringStarted && configuration.autoConnectSMB),
                   share == SMBShare(configuration.smbURL) else { return }
             guard connectionGate.request(share, manual: manual, mounted: mounted) else {
-                if manual && mounted {
+                if manual && mounted && !isWorking && activity != .issue {
                     statusText = String(localized: "NAS 已连接")
                     detailText = String(localized: "目标网络卷当前可用，不需要重新连接 SMB")
                 }
                 return
             }
             if NSWorkspace.shared.open(share.url) {
+                guard !isWorking, activity != .issue else { return }
                 statusText = String(localized: "正在请求连接 NAS")
                 detailText = String(localized: "如需登录，请在访达中完成")
             } else if manual {

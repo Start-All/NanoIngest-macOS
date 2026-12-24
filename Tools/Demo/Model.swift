@@ -94,7 +94,7 @@ enum Samples {
         } else {
             model.statusText = String(localized: "处理完成")
             model.activity = .complete
-            model.detailText = String(localized: "已导入 \(stats.imported) 个，待传 \(0) 个，跳过 \(stats.skipped) 个")
+            model.detailText = stats.completionSummary
         }
         switch scene {
         case "inspector":

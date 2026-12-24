@@ -50,12 +50,16 @@ final class TransferStatisticsTests: XCTestCase {
         receipt.status = .staged
         receipt.copyCheck = .size
         stats.stored(receipt)
+        receipt.copyCheck = .unchecked
+        stats.stored(receipt)
         receipt.status = .skipped
         receipt.copyCheck = .identical
         stats.stored(receipt)
-        XCTAssertEqual(stats.copies, 2)
-        XCTAssertEqual(stats.bytes, 1000)
+        XCTAssertEqual(stats.copies, 3)
+        XCTAssertEqual(stats.bytes, 1500)
         XCTAssertEqual(stats.verified, 1)
+        XCTAssertEqual(stats.sizeChecked, 1)
+        XCTAssertEqual(stats.unchecked, 1)
         XCTAssertEqual(stats.skipped, 1)
         XCTAssertEqual(stats.matched, 1)
         XCTAssertTrue(stats.resuming)

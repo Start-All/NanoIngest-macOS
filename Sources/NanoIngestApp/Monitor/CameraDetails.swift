@@ -22,10 +22,7 @@ struct CameraDetails: View {
                                 .foregroundStyle(.secondary)
                         }
                         Spacer()
-                        Button("编辑规则") {
-                            state.profileID = id
-                            state.navigate(.rules)
-                        }
+                        Button("编辑规则") { state.editRule(id) }
                     }.padding(.vertical, 6)
                     if let volume {
                         LabeledContent("卷名称", value: volume.volumeName)
@@ -44,7 +41,7 @@ struct CameraDetails: View {
                     }
                 }
                 Section("导入方式") {
-                    LabeledContent("自动导入", value: profile.enabled ? String(localized: "已开启") : String(localized: "已停用"))
+                    LabeledContent("自动导入", value: profile.enabled && profile.isPaired && model.configuration.importOnConnect ? String(localized: "已开启") : String(localized: "已停用"))
                     LabeledContent("工作方式", value: profile.transferMode.displayName)
                     LabeledContent("完整性校验", value: profile.verification.displayName)
                     LabeledContent("相机原件", value: profile.deleteSourceAfterVerifiedImport
@@ -52,13 +49,16 @@ struct CameraDetails: View {
                 }
             }
             .formStyle(.grouped)
-            .toolbar {
-                ToolbarItemGroup(placement: .primaryAction) {
+            .safeAreaInset(edge: .bottom, spacing: 0) {
+                HStack {
+                    Spacer()
                     Button("立即检查", systemImage: "arrow.clockwise", action: model.scanNow)
                         .disabled(!model.canScan).help("立即检查已挂载设备")
                     Button("检查访问权限…", systemImage: "checkmark.shield") { state.sheet = .access }
                         .help("检查访问权限…")
                 }
+                .padding(.horizontal, 18).padding(.vertical, 12)
+                .background(.bar)
             }
         }
     }

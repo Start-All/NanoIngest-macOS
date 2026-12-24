@@ -19,10 +19,16 @@ final class WorkspaceTests: XCTestCase {
         XCTAssertFalse(firstLaunch.showsTransfer)
         for resuming in [true, false] {
             statistics.begin(profileID: id, resuming: resuming)
+            let preparing = AppModel(preview: configuration, statistics: statistics)
+            preparing.activity = resuming ? .resuming : .importing
+            preparing.isWorking = true
+            XCTAssertFalse(preparing.showsTransfer, "A same-name skip should never open the transfer page")
+            statistics.observe(TransferProgress(profileName: "Camera", filename: "sample.MP4",
+                                                completedBytes: 0, totalBytes: 100), uptime: 1)
             let active = AppModel(preview: configuration, statistics: statistics)
             active.activity = resuming ? .resuming : .importing
             active.isWorking = true
-            XCTAssertTrue(active.showsTransfer, "A pass remains visible before the first byte and between files")
+            XCTAssertTrue(active.showsTransfer, "A pass becomes visible when the first stream opens")
             state.navigate(.rules)
             active.progress = TransferProgress(profileName: "Camera", filename: "sample.MP4",
                                                 completedBytes: 100, totalBytes: 100, readBackBytes: 23)

@@ -12,25 +12,25 @@ struct TransferRate: Sendable {
     }
 
     private(set) var samples: [Point] = []
-    private var previous: TransferProgress?
+    private(set) var lastProgress: TransferProgress?
     private var intervalStart: TimeInterval?
     private var accumulated = 0.0
     static let horizon: TimeInterval = 30
-    private var reading: Bool { previous?.readBackBytes != nil }
+    var reading: Bool { lastProgress?.readBackBytes != nil }
     var current: Double? { samples.last?.readBack == reading ? samples.last?.bytesPerSecond : nil }
     var series: [Point] { samples.filter { $0.readBack == reading } }
 
     mutating func observe(_ update: TransferProgress, uptime: TimeInterval) {
-        guard let start = intervalStart, let old = previous else {
+        guard let start = intervalStart, let old = lastProgress else {
             intervalStart = uptime
-            previous = update
+            lastProgress = update
             return
         }
         guard uptime >= start else { return }
         if (update.readBackBytes != nil) != reading {
             intervalStart = uptime
             accumulated = 0
-            previous = update
+            lastProgress = update
             return
         }
         if update.profileID == old.profileID && update.filename == old.filename &&
@@ -39,7 +39,7 @@ struct TransferRate: Sendable {
             let prior = old.readBackBytes ?? old.completedBytes
             if offset > prior { accumulated += Double(offset - prior) }
         }
-        previous = update
+        lastProgress = update
         let elapsed = uptime - start
         guard elapsed >= 0.4 else { return }
         samples.append(Point(uptime: uptime, bytesPerSecond: accumulated / elapsed, readBack: reading))
@@ -60,6 +60,8 @@ struct TransferStatistics: Sendable {
     private(set) var skipped = 0
     private(set) var matched = 0
     private(set) var verified = 0
+    private(set) var sizeChecked = 0
+    private(set) var unchecked = 0
     private(set) var failures = 0
     private(set) var removedOriginals = 0
     private(set) var cleanupFailures = 0
@@ -92,7 +94,12 @@ struct TransferStatistics: Sendable {
         case .failed: return
         }
         if record.status == .imported || record.status == .staged {
-            if record.copyCheck == .sha256 { verified += 1 }
+            switch record.copyCheck {
+            case .sha256: verified += 1
+            case .size: sizeChecked += 1
+            case .unchecked: unchecked += 1
+            default: break
+            }
             let sum = bytes.addingReportingOverflow(record.sourceByteCount)
             bytes = sum.overflow ? Int64.max : sum.partialValue
         }
@@ -109,5 +116,34 @@ struct TransferStatistics: Sendable {
         removedOriginals = events.filter { $0.sourceRemoval == .removed }.count
         cleanupFailures = events.filter { $0.sourceRemoval == .failed }.count
         finishedAt = date
+    }
+}
+
+extension TransferStatistics {
+    var verificationSummary: String {
+        guard copies > 0 else { return String(localized: "未写入新副本") }
+        if verified == copies {
+            return String(localized: "\(verified) / \(copies) 已通过 SHA-256")
+        }
+        var results: [String] = []
+        if verified > 0 { results.append(String(localized: "\(verified) 个通过 SHA-256")) }
+        if sizeChecked > 0 { results.append(String(localized: "\(sizeChecked) 个大小一致")) }
+        if unchecked > 0 { results.append(String(localized: "\(unchecked) 个未回读")) }
+        let unknown = copies - verified - sizeChecked - unchecked
+        if unknown > 0 { results.append(String(localized: "\(unknown) 个未记录")) }
+        return results.joined(separator: " · ")
+    }
+
+    var completionSummary: String {
+        var details: [String] = []
+        if imported > 0 {
+            details.append(resuming ? String(localized: "已补传 \(imported) 个文件")
+                                    : String(localized: "已导入 \(imported) 个文件"))
+        }
+        if staged > 0 { details.append(String(localized: "已暂存 \(staged) 个文件")) }
+        if skipped > 0 { details.append(String(localized: "已跳过 \(skipped) 个文件")) }
+        if copies > 0 { details.append(verificationSummary) }
+        if removedOriginals > 0 { details.append(String(localized: "已按规则删除 \(removedOriginals) 个原件")) }
+        return details.joined(separator: " · ")
     }
 }

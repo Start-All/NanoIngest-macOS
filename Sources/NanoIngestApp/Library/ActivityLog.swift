@@ -36,7 +36,6 @@ struct ActivityLog: View {
             .padding(.vertical, 7)
         }
         .listStyle(.inset)
-        .navigationSubtitle(String(localized: "本次启动以来最近的 60 项操作"))
         .overlay {
             if events.isEmpty {
                 ContentUnavailableView {
@@ -49,14 +48,25 @@ struct ActivityLog: View {
                 }
             }
         }
-        .searchable(text: $search, placement: .toolbar, prompt: Text("搜索"))
-        .toolbar {
-            ToolbarItemGroup(placement: .primaryAction) {
-                Toggle("只看问题", systemImage: "exclamationmark.triangle", isOn: $issuesOnly)
-                    .help("只看问题")
-                Button("重新检查", systemImage: "arrow.clockwise", action: model.scanNow)
-                    .disabled(!model.canScan).help("重新检查")
-            }
+        .safeAreaInset(edge: .top, spacing: 0) {
+            VStack(spacing: 0) {
+                HStack(spacing: 14) {
+                    TextField("搜索", text: $search)
+                        .textFieldStyle(.roundedBorder)
+                        .accessibilityLabel("搜索")
+                    Toggle("只看问题", isOn: $issuesOnly).toggleStyle(.checkbox)
+                    Button("重新检查", systemImage: "arrow.clockwise", action: model.scanNow)
+                        .disabled(!model.canScan).help("立即检查已挂载设备")
+                }
+                .padding(.horizontal, 18).padding(.vertical, 12)
+                Divider()
+            }.background(.bar)
+        }
+        .safeAreaInset(edge: .bottom, spacing: 0) {
+            Text("本次启动以来最近的 60 项操作")
+                .font(.callout).foregroundStyle(.secondary)
+                .frame(maxWidth: .infinity, minHeight: 32)
+                .background(.bar)
         }
     }
 

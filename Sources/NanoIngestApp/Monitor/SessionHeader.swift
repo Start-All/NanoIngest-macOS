@@ -7,6 +7,11 @@ struct SessionHeader: View {
     @Environment(\.compactOverview) private var short
     private var sample: TransferProgress? { model.progress }
 
+    private var headline: String {
+        if let sample { return sample.headline(resuming: model.statistics.resuming) }
+        return model.statistics.resuming ? String(localized: "正在从这台 Mac 补传") : String(localized: "正在导入")
+    }
+
     var body: some View {
         GeometryReader { box in
             let compact = box.size.width < 750
@@ -18,7 +23,7 @@ struct SessionHeader: View {
                     ProgressView().controlSize(.large).frame(width: diameter + 12, height: diameter + 12)
                 }
                 VStack(alignment: .leading, spacing: compact ? 9 : 12) {
-                    Text(sample?.headline(resuming: model.activity == .resuming) ?? String(localized: "正在导入"))
+                    Text(headline)
                         .font(.system(size: compact ? 21 : 27, weight: .bold))
                         .lineLimit(2).minimumScaleFactor(0.78)
                         .accessibilityAddTraits(.isHeader)
@@ -32,12 +37,12 @@ struct SessionHeader: View {
                             .foregroundStyle(.secondary).monospacedDigit()
                             .lineLimit(1).minimumScaleFactor(0.8)
                     } else {
-                        Text(model.statusText).lineLimit(2).truncationMode(.middle).foregroundStyle(.secondary)
+                        Text("正在更新导入账本").foregroundStyle(.secondary)
                     }
                 }
                 .frame(maxWidth: .infinity, alignment: .leading)
                 Divider()
-                RatePlot(rate: model.statistics.rate, checking: sample?.readBackBytes != nil)
+                RatePlot(rate: model.statistics.rate)
                     .frame(width: box.size.width * (compact ? 0.385 : 0.482))
             }
         }
@@ -81,7 +86,7 @@ private struct FileGauge: View {
 private struct RatePlot: View {
     @Environment(\.compactOverview) private var short
     let rate: TransferRate
-    let checking: Bool
+    private var checking: Bool { rate.reading }
 
     var body: some View {
         let points = rate.series

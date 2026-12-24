@@ -44,7 +44,8 @@ final class LedgerProjectionTests: XCTestCase {
         let waiting = LedgerProjection(records: rows, query: HistoryQuery(filter: .retry))
         XCTAssertEqual(waiting.visible, [rows[2].id])
         let counts = LedgerSummary(rows)
-        XCTAssertEqual(counts.retryCount, 1)
+        XCTAssertEqual(counts.cameraRetryCount, 0, "Queued retries already have a local copy")
+        XCTAssertEqual(LedgerSummary(rows + [entry("d", retry: true)]).cameraRetryCount, 1)
         XCTAssertEqual(counts.queuedBytes, 20)
         XCTAssertEqual(counts.recent.map(\.id), [rows[0].id, rows[2].id, rows[1].id])
     }

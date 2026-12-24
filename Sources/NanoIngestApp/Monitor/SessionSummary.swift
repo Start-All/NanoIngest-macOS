@@ -11,21 +11,14 @@ struct SessionSummary: View {
         VStack(alignment: .leading, spacing: compact ? 9 : 15) {
             SectionHeading(title: title, link: String(localized: "查看记录")) { state.show(.all) }
             SummaryBlock {
-                if stats.startedAt != nil {
-                    SummaryLabel(symbol: stats.resuming ? "arrow.up" : "arrow.down", title: filedLabel, value: filedValue)
+                SummaryLabel(symbol: stats.resuming ? "arrow.up" : "arrow.down", title: filedLabel, value: filedValue)
+                Divider()
+                SummaryLabel(symbol: "checkmark.shield", color: verificationColor,
+                             title: String(localized: "完整性校验"), value: verification)
+                if stats.skipped > 0 {
                     Divider()
-                    SummaryLabel(symbol: "checkmark.shield", color: verificationColor,
-                                 title: String(localized: "完整性校验"), value: verification)
-                    if stats.skipped > 0 {
-                        Divider()
-                        SummaryLabel(symbol: "forward.end", color: .secondary, title: String(localized: "已跳过"),
-                                     value: String(localized: "\(stats.skipped) 个文件，\(stats.matched) 个内容相同"))
-                    }
-                } else if let rule = model.primaryProfile {
-                    SummaryLabel(symbol: "folder", title: String(localized: "文件夹规则"), value: folderExample(rule))
-                    Divider()
-                    SummaryLabel(symbol: "checkmark.shield", color: rule.verification == .sha256 ? .green : .secondary,
-                                 title: String(localized: "完整性校验"), value: rule.verification.displayName)
+                    SummaryLabel(symbol: "forward.end", color: .secondary, title: String(localized: "已跳过"),
+                                 value: String(localized: "\(stats.skipped) 个文件，\(stats.matched) 个内容相同"))
                 }
                 Divider()
                 SummaryLabel(symbol: "camera", color: sourceWarning ? .orange : .secondary,
@@ -35,8 +28,6 @@ struct SessionSummary: View {
     }
 
     private var title: String {
-        if stats.startedAt == nil { return String(localized: "导入方式") }
-        if stats.finishedAt != nil { return String(localized: "上次处理") }
         return stats.resuming ? String(localized: "本次补传") : String(localized: "本次导入")
     }
 
@@ -59,31 +50,21 @@ struct SessionSummary: View {
             if stats.skipped > 0 { return String(localized: "未写入新副本") }
             return model.primaryProfile?.verification.displayName ?? "—"
         }
-        return String(localized: "\(stats.verified) / \(stats.copies) 已通过 SHA-256")
+        return stats.verificationSummary
     }
 
     private var verificationColor: Color {
-        if stats.copies == 0 { return .secondary }
-        return stats.verified == stats.copies ? .green : .orange
+        stats.copies > 0 && stats.verified == stats.copies ? .green : .secondary
     }
+
     private var sourceWarning: Bool {
-        stats.removedOriginals > 0 || stats.cleanupFailures > 0 ||
-            model.primaryProfile?.deleteSourceAfterVerifiedImport == true
+        !stats.resuming && model.primaryProfile?.deleteSourceAfterVerifiedImport == true
     }
 
     private var retention: String {
         if stats.resuming { return String(localized: "补传不修改相机") }
-        if stats.removedOriginals > 0 { return String(localized: "已按规则删除 \(stats.removedOriginals) 个原件") }
-        if stats.finishedAt != nil { return String(localized: "已保留原件") }
-        if model.primaryProfile?.deleteSourceAfterVerifiedImport == true {
-            return String(localized: "直传校验通过后删除")
-        }
+        if sourceWarning { return String(localized: "直传校验通过后删除") }
         return String(localized: "保留原件")
-    }
-
-    private func folderExample(_ rule: IngestProfile) -> String {
-        TemplateRenderer.previewPath(folderTemplate: rule.folderTemplate, filenameTemplate: rule.filenameTemplate,
-                                     date: Date(), sourceFilename: "DJI_0001.MP4", timeZoneIdentifier: rule.timeZoneIdentifier)
     }
 }
 
@@ -121,15 +102,15 @@ struct AttentionList: View {
                         Button("查看队列") { state.navigate(.queue) }
                     }
                 }
-                if model.library.retryCount > 0 {
+                if model.library.cameraRetryCount > 0 {
                     if failures || count > 0 || model.automaticRules.isEmpty || model.blockingIssue != nil { Divider() }
-                    action("arrow.clockwise", String(localized: "\(model.library.retryCount) 个文件等待重传"),
+                    action("arrow.clockwise", String(localized: "\(model.library.cameraRetryCount) 个文件等待重传"),
                            String(localized: "重新连接原相机后，会替换对应的目标文件。")) {
                         Button("查看记录") { state.show(.retry) }
                     }
                 }
                 if !failures && model.blockingIssue == nil && !model.automaticRules.isEmpty &&
-                    count == 0 && model.library.retryCount == 0 {
+                    count == 0 && model.library.cameraRetryCount == 0 {
                     SummaryLabel(symbol: "checkmark.circle", color: .green,
                                  title: String(localized: "没有待处理项目"), value: "")
                 }

@@ -14,8 +14,10 @@ extension AppModel {
     /// Keep this page stable between files in the same pass.
     var showsTransfer: Bool {
         isWorking && (activity == .importing || activity == .resuming)
-            && statistics.startedAt != nil && statistics.finishedAt == nil
+            && statistics.rate.lastProgress != nil && statistics.finishedAt == nil
     }
+
+    var currentRoute: TransferProgress? { progress ?? (showsTransfer ? statistics.rate.lastProgress : nil) }
 
     var blockingIssue: String? { configurationIssue ?? ledgerIssue }
     var automaticRules: [IngestProfile] { configuration.profiles.filter { $0.enabled && $0.isPaired } }
