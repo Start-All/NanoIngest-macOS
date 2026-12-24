@@ -196,7 +196,7 @@ private struct SidebarFooter: View {
     @State private var hovering = false
 
     var body: some View {
-        HStack(spacing: 6) {
+        HStack(spacing: 0) {
             Button {
                 state.preferences(.general)
             } label: {
@@ -211,17 +211,9 @@ private struct SidebarFooter: View {
                 }
                 .padding(.horizontal, 11)
                 .frame(maxWidth: .infinity, minHeight: 39, alignment: .leading)
-                .background {
-                    RoundedRectangle(cornerRadius: 10, style: .continuous)
-                        .fill(state.settingsSelected ? Color.accentColor.opacity(0.17)
-                              : Color.primary.opacity(hovering ? 0.065 : 0))
-                        .animation(motion.hover, value: hovering)
-                        .animation(motion.feedback, value: state.settingsSelected)
-                }
                 .contentShape(Rectangle())
             }
             .buttonStyle(.plain)
-            .onHover { hovering = $0 }
             .accessibilityAddTraits(state.settingsSelected ? .isSelected : [])
             .help("偏好设置")
             Button {
@@ -237,6 +229,15 @@ private struct SidebarFooter: View {
             .help("帮助与权限")
             .keyboardShortcut("/", modifiers: .command)
         }
+        // Both buttons share the row highlight but keep separate click and keyboard actions.
+        .background {
+            RoundedRectangle(cornerRadius: 10, style: .continuous)
+                .fill(state.settingsSelected ? Color.accentColor.opacity(0.17)
+                      : Color.primary.opacity(hovering ? 0.065 : 0))
+                .animation(motion.hover, value: hovering)
+                .animation(motion.feedback, value: state.settingsSelected)
+        }
+        .onHover { hovering = $0 }
         .padding(.bottom, 17)
     }
 }
