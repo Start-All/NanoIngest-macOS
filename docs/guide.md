@@ -2,7 +2,7 @@
 
 [返回首页](../README.zh-Hans.md) · [English](guide.en.md) · [动效演示](demo.md#简体中文) · [更新日志](../CHANGELOG.md#简体中文)
 
-本指南适用于 **0.2.1（Build 18）**。使用其他版本时，请查阅 [0.2.0 指南](https://github.com/Start-All/NanoIngest-macOS/blob/0.2.0/docs/guide.md)、[0.1.1 指南](https://github.com/Start-All/NanoIngest-macOS/blob/0.1.1/README.md) 或 [0.1.2 预览版指南](https://github.com/Start-All/NanoIngest-macOS/blob/0.1.2-preview.1/README.md)。
+本指南适用于 **0.2.1（Build 23）**。使用其他版本时，请查阅 [0.2.0 指南](https://github.com/Start-All/NanoIngest-macOS/blob/0.2.0/docs/guide.md)、[0.1.1 指南](https://github.com/Start-All/NanoIngest-macOS/blob/0.1.1/README.md) 或 [0.1.2 预览版指南](https://github.com/Start-All/NanoIngest-macOS/blob/0.1.2-preview.1/README.md)。
 
 [第一次导入](#第一次导入) · [概览和队列](#概览和队列) · [读懂导入账本](#读懂导入账本) · [导入规则](#导入规则) · [常见问题](#常见问题) · [设置和隐私](#设置和隐私) · [从源码构建](#从源码构建)
 
@@ -10,20 +10,22 @@
 
 安装包适用于配备 Apple Silicon 且运行 macOS 14 或更高版本的 Mac。应用采用临时签名，未经 Apple 公证，macOS 可能阻止打开。也可[从源码构建](#从源码构建)。
 
-**如果已装过 NanoIngest**，请在切换版本前完成以下操作。
+**Build 23 已替换 0.2.1 标签下的 Build 18。** 两个安装包使用相同的文件名。请按下方命令核对 SHA-256，避免误装旧包。若本地 Git 仓库已有旧标签，更新前请核对 GitHub 上的新提交。
+
+**支持直接升级**的范围包括 0.2.0 和 0.2.1（Build 18）正式版保存的设置和待传文件。更早的版本和预览版不支持直接迁移，请在原版本中完成补传并单独备份。若无法读取设置，新版会暂停自动导入并保留原文件。请恢复受支持的备份，或在妥善备份数据后重新设置。
 
 1. 让旧版完成所有待传任务，从菜单栏退出应用。仅关闭窗口时，应用仍在运行。
 2. 备份 `~/Library/Application Support/NanoIngest/` 和实际使用的待传目录。导出设置不会备份账本或视频。
 3. 各版共用本地设置和账本。请勿同时运行两个版本。连接相机前，先核对原有的删除、覆盖和通知选项，升级后这些选项仍会生效。
 
-从 [0.2.1 发布页](https://github.com/Start-All/NanoIngest-macOS/releases/tag/0.2.1)下载 `NanoIngest-0.2.1.zip`。按下方命令核对安装包后解压，将 NanoIngest 移到「应用程序」。启动后在「设置 → 通用」确认版本为 `0.2.1 (18)`。
+从 [0.2.1 发布页](https://github.com/Start-All/NanoIngest-macOS/releases/tag/0.2.1)下载 `NanoIngest-0.2.1.zip`。按下方命令核对安装包后解压，将 NanoIngest 移到「应用程序」。启动后在「设置 → 通用」确认版本为 `0.2.1 (23)`。
 
-### 核对 Build 18 安装包的 SHA-256
+### 核对 Build 23 安装包的 SHA-256
 
 保留原文件名，在 ZIP 所在目录运行以下命令。校验成功会显示 `NanoIngest-0.2.1.zip: OK`。如果校验失败，请停止安装并从[发布页](https://github.com/Start-All/NanoIngest-macOS/releases/tag/0.2.1)重新下载。
 
 ```sh
-echo 'b53310426feae4168474464a4eaf9494b346367bb12c828661b223e16799ba67  NanoIngest-0.2.1.zip' | shasum -a 256 -c -
+echo '2baf5f3b06e331b7d88ada5d8c6581e5998e1eb358646416f71cc8fcb3e785e6  NanoIngest-0.2.1.zip' | shasum -a 256 -c -
 ```
 
 ## 第一次导入
@@ -94,13 +96,16 @@ echo 'b53310426feae4168474464a4eaf9494b346367bb12c828661b223e16799ba67  NanoInge
 | --- | --- |
 | 没找到相机 | 先确认访达能看到设备，再查「导入规则 → 设备匹配与扫描范围」中的卷名、UUID、可移除设备、USB 和相对目录。用「帮助与权限」测试读取。 |
 | 目标离线 | 在「存储与网络」检查本地待传区和上限。只直传模式不会暂存。目标恢复后若仍未补传，确认原规则已启用，且原目标和待传目录都可访问。 |
+| 缺少源文件 SHA-256 | 应用会保留暂存副本。移除任何记录前，请先用相机原件或其他可信副本核对文件。 |
 | 希望自动连接 NAS | 挂载共享后启用「需要时请求连接 SMB」。可指定 `smb://nas.example/Media`，请在访达完成认证。Bonjour 默认使用主机名，可填写实际广播的服务名称。 |
 | 传输或校验失败 | 保留相机原件和待传副本。从菜单栏选择「NanoIngest → 运行日志」，查看本次启动以来最近 60 项操作。设置或账本无法读取时，请先备份原文件。 |
 | 更换应用语言 | 在 macOS 的「系统设置 → 通用 → 语言与地区 → 应用程序」选择 NanoIngest，指定简体中文或英文后重启应用。 |
 
 ## 设置和隐私
 
-关闭窗口后应用仍在菜单栏运行。可在「偏好设置」管理登录启动、系统通知和 Telegram。Build 18 按选定目录检查权限，无需预先授予完全磁盘访问权限。
+「设置 → 通用 → 使用 macOS 原生样式」默认开启。关闭后使用 0.2.0 的「雾蓝」样式，侧边栏呈浅蓝色并带有圆角，标题更大。切换不会中断传输，这台 Mac 会记住你的选择。
+
+关闭窗口后应用仍在菜单栏运行。可在「偏好设置」管理登录启动、系统通知和 Telegram。Build 23 按选定目录检查权限，无需预先授予完全磁盘访问权限。
 
 - **Telegram 默认关闭。** 启用后可分别选择设备连接、开始传输、完成、暂存、失败、补传和弹出通知。消息可能包含设备名、规则名、日期、文件名或错误信息。在发送测试消息前确认机器人和收件人。
 - 令牌和聊天 ID 以明文保存在本机配置中。设置导出默认排除这两项，仍含路径、文件夹书签和网络位置。只导入可信备份。备份不含账本或素材。
@@ -116,7 +121,7 @@ echo 'b53310426feae4168474464a4eaf9494b346367bb12c828661b223e16799ba67  NanoInge
 
 ## 从源码构建
 
-请在 `main` 分支的仓库根目录运行以下命令。如需构建发布时的代码，请使用 [Build 18 源码](https://github.com/Start-All/NanoIngest-macOS/tree/0.2.1)。
+请在 `main` 分支的仓库根目录运行以下命令。如需构建发布时的代码，请使用 [Build 23 源码](https://github.com/Start-All/NanoIngest-macOS/tree/0.2.1)。
 
 [![主分支构建与测试](https://github.com/Start-All/NanoIngest-macOS/actions/workflows/ci.yml/badge.svg?branch=main)](https://github.com/Start-All/NanoIngest-macOS/actions/workflows/ci.yml?query=branch%3Amain)
 
@@ -130,6 +135,6 @@ zsh scripts/build-app.sh
 python3 scripts/check-package.py dist/NanoIngest-0.2.1.zip
 ```
 
-Build 18 在本地通过了 160 项单元测试、14 项自测、双语资源检查和打包检查。自动化测试未覆盖实体相机、真实 SMB 共享、Telegram 实际送达或 macOS 14 真机。自行构建的 ZIP 摘要可能与发布附件不同。
+Build 23 在本地通过了 168 项单元测试、14 项自测、双语资源检查和打包检查。自动化测试未覆盖实体相机、真实 SMB 共享、Telegram 实际送达或 macOS 14 真机。自行构建的 ZIP 摘要可能与发布附件不同。
 
 由 [@Start-All](https://github.com/Start-All) 维护。欢迎通过[贡献指南](../CONTRIBUTING.md#简体中文)参与开发。[实现说明](architecture.md#简体中文)介绍文件校验、队列恢复和原件清理。源码采用 [MIT 许可证](../LICENSE)。

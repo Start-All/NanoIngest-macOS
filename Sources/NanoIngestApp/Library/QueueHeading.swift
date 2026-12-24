@@ -2,6 +2,7 @@ import SwiftUI
 import NanoIngestCore
 
 struct QueueHeading: View {
+    @Environment(\.interfaceStyle) private var style
     @EnvironmentObject private var model: AppModel
     @Environment(\.interfaceMotion) private var motion
 
@@ -56,15 +57,15 @@ struct QueueHeading: View {
             Image(systemName: model.library.queued.isEmpty ? "tray.fill" : "tray.full.fill")
                 .contentTransition(motion.reduced ? .identity : .symbolEffect(.replace))
                 .animation(motion.feedback, value: model.library.queued.isEmpty)
-                .font(.largeTitle).symbolRenderingMode(.hierarchical)
+                .font(style == .classic ? .system(size: 31) : .largeTitle).symbolRenderingMode(.hierarchical)
                 .frame(width: 40, height: 40)
                 .foregroundStyle(.tint).accessibilityHidden(true)
             VStack(alignment: .leading, spacing: 4) {
                 QueueUsage()
                 if transfer == nil {
                     Text(detail)
-                        .font(.body).foregroundStyle(.secondary)
-                        .lineLimit(4)
+                        .font(style == .classic && !compact ? .system(size: 14) : .body)
+                        .foregroundStyle(.secondary).lineLimit(4)
                 }
             }
         }
@@ -73,7 +74,7 @@ struct QueueHeading: View {
     @ViewBuilder private var buttons: some View {
         Button("打开待传区") { model.reveal(model.configuration.stagingFolder) }
         Button("立即补传", action: model.retryStagingNow)
-            .buttonStyle(.borderedProminent)
+            .primaryImportAction(style)
             .disabled(!model.canResume)
     }
 }
@@ -90,8 +91,9 @@ struct QueueAmount: View {
 }
 
 struct QueueUsage: View {
+    @Environment(\.interfaceStyle) private var style
     var body: some View {
-        let title = Text("本地待传区").font(.title3.weight(.semibold))
+        let title = Text("本地待传区").font((style == .classic ? Font.title2 : .title3).weight(.semibold))
         let amount = QueueAmount().font(.body).foregroundStyle(.secondary)
         ViewThatFits(in: .horizontal) {
             HStack { title; amount }

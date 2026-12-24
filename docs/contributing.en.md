@@ -21,7 +21,7 @@ Use fictional paths. Exclude real footage, folder bookmarks, network names, devi
 | Notification order or missing details | [TelegramComposer](../Sources/NanoIngestApp/TelegramComposer.swift), [TelegramOutbox](../Sources/NanoIngestApp/TelegramOutbox.swift) | Separate device connection from transfer start. Ejection must not wait for the network. |
 | Wrong workspace or counters | [ImportMonitor](../Sources/NanoIngestApp/Monitor/ImportMonitor.swift), [TransferStatistics](../Sources/NanoIngestApp/TransferStatistics.swift), [LedgerProjection](../Sources/NanoIngestApp/LedgerProjection.swift) | Empty scans, write and read-back transitions, rollback, selection under a filter |
 
-Branch from `main`. The `preview/0.2.0` branch tracks the 0.2 preview work, including the changes shipped in 0.2.1. The archive branch is for historical reference. Add a temporary-file case to the [core](../Tests/NanoIngestCoreTests) or [app](../Tests/NanoIngestAppTests) suite and keep the existing [NanoIngestSelfTest](../Sources/NanoIngestSelfTest/main.swift) cases. Explain the original behavior, the fix, your checks and any untested hardware scenarios.
+Branch from `main`. The `preview/0.2.0` and `preview/0.2.2` branches preserve the development history. Base upgrade tests on stable releases starting at 0.2.0. The archive branch is for historical reference. Add a temporary-file case to the [core](../Tests/NanoIngestCoreTests) or [app](../Tests/NanoIngestAppTests) suite and keep the existing [NanoIngestSelfTest](../Sources/NanoIngestSelfTest/main.swift) cases. Explain the original behavior, the fix, your checks and any untested hardware scenarios.
 
 ## Build and check locally
 
@@ -42,7 +42,7 @@ zsh scripts/build-app.sh
 python3 scripts/check-package.py dist/NanoIngest-0.2.1.zip
 ```
 
-Build 18 includes 160 XCTest unit tests and 14 self-tests. A failing test exits with a nonzero status. The packaging script reads [Info.plist](../Packaging/Info.plist), builds the icon, copies both language folders and the license, strips local paths and validates the ZIP members and executable permissions, then checks the signature again after unpacking. The new ZIP replaces the previous package only after all checks pass. By default it uses ad hoc signing. A developer with an installed signing identity can set `NANOINGEST_SIGNING_IDENTITY`. Check notarization separately.
+Build 23 includes 168 XCTest unit tests and 14 self-tests. A failing test exits with a nonzero status. The packaging script reads [Info.plist](../Packaging/Info.plist), builds the icon, copies both language folders and the license, strips local paths and validates the ZIP members and executable permissions, then checks the signature again after unpacking. The new ZIP replaces the previous package only after all checks pass. By default it uses ad hoc signing. A developer with an installed signing identity can set `NANOINGEST_SIGNING_IDENTITY`. Check notarization separately.
 
 For a new message, use `String(localized:)` and add matching entries under [en.lproj](../Packaging/en.lproj) and [zh-Hans.lproj](../Packaging/zh-Hans.lproj). Preserve interpolation arguments. Render [sample screens](demo.md#english) to check text fit. Keep compiler output local because it can include source paths.
 

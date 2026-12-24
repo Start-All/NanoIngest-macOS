@@ -101,6 +101,18 @@ final class RecoveryTests: XCTestCase {
         XCTAssertEqual(Set(result.map(\.id)), [rows[0].id, rows[2].id])
     }
 
+    func testResetLeavesUnrelatedFilesInTheDatabaseFolderAlone() async throws {
+        let f = try ImportFixture()
+        try await f.database.upsert(f.record("clip.MP4"))
+        let other = f.store.appendingPathComponent("history.json")
+        let preserved = Data("separate history".utf8)
+        try preserved.write(to: other)
+
+        try await f.database.reset()
+        XCTAssertFalse(FileManager.default.fileExists(atPath: f.store.appendingPathComponent("ledger.json").path))
+        XCTAssertEqual(try Data(contentsOf: other), preserved)
+    }
+
     func testResetCannotDeleteDirectoryOrMediaAtLedgerPath() async throws {
         let f = try ImportFixture()
         let folder = f.store.appendingPathComponent("ledger.json")

@@ -2,7 +2,7 @@ import SwiftUI
 import NanoIngestCore
 
 struct OverviewHeading: View {
-    @Environment(\.overviewColumns) private var columns
+    @Environment(\.overviewLayout) private var metrics
     @EnvironmentObject private var model: AppModel
     @Environment(\.interfaceMotion) private var motion
     @EnvironmentObject private var state: LibraryState
@@ -11,13 +11,13 @@ struct OverviewHeading: View {
         VStack(alignment: .leading, spacing: 7) {
             HStack(spacing: 10) {
                 Text(title)
-                    .font(columns == .single ? .title.bold() : .largeTitle.bold())
+                    .font(.system(size: metrics.compact ? 26 : 30, weight: .bold))
                     .lineLimit(1).minimumScaleFactor(0.8).truncationMode(.middle).help(title)
                     .accessibilityAddTraits(.isHeader)
                     .immediateTitle()
                 if model.showsVerifiedCompletion {
                     Image(systemName: "checkmark.circle.fill")
-                        .font(.title.weight(.medium))
+                        .font(.system(size: metrics.compact ? 23 : 27, weight: .medium))
                         .foregroundStyle(.green)
                         .accessibilityHidden(true)
                         .transition(completionTransition.animation(motion.selection))
@@ -25,15 +25,15 @@ struct OverviewHeading: View {
                 Spacer(minLength: 0)
                 actions.fixedSize()
             }
-            .frame(minHeight: 32, alignment: .leading)
-            Text(detail).font(.workspaceBody)
+            .frame(minHeight: metrics.compact ? 32 : 37, alignment: .leading)
+            Text(detail).font(metrics.detail)
                 .foregroundStyle(.secondary)
                 .lineLimit(2, reservesSpace: true)
                 .fixedSize(horizontal: false, vertical: true).help(detail)
                 .immediateTitle()
         }
         // The two reserved lines keep the next panel still during connection checks.
-        .padding(.bottom, 10)
+        .padding(.bottom, metrics.compact ? 10 : 14)
     }
 
     private var completionTransition: AnyTransition {
@@ -56,9 +56,9 @@ struct OverviewHeading: View {
         } else if model.scanFeedback != nil {
             Button("帮助与权限") { state.sheet = .access }
         } else if model.needsPairing {
-            if columns == .single {
+            if metrics.columns == .single {
                 Button("如何连接相机？", systemImage: "questionmark.circle") { state.sheet = .access }
-                    .labelStyle(.iconOnly).imageScale(.large).buttonStyle(.link)
+                    .labelStyle(.iconOnly).buttonStyle(.link)
                     .help("如何连接相机？")
             } else {
                 Button("如何连接相机？") { state.sheet = .access }.buttonStyle(.link)

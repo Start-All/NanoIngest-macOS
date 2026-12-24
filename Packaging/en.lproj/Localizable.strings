@@ -146,8 +146,6 @@
 "媒体拍摄时间优先" = "Prefer capture date";
 "文件创建时间优先" = "Prefer file creation date";
 "文件修改时间" = "File modification date";
-"简单" = "Simple";
-"高级" = "Advanced";
 "尚未选择文件夹" = "No folder selected";
 "模板无效：%@" = "Invalid template (%@)";
 "目标不可用：%@" = "Destination unavailable (%@)";
@@ -187,6 +185,7 @@
 "没有找到配置的素材目录：%@" = "Configured media folders were not found (%@)";
 "文件大小不同" = "File sizes differ";
 "SHA-256 不一致" = "SHA-256 mismatch";
+"待传记录缺少源文件的 SHA-256，已保留本地副本。" = "The queue entry has no source SHA-256. The local copy was kept.";
 "尚未选择目标文件夹" = "Choose a destination folder";
 "%@ 存在，但 NanoIngest 没有写入权限" = "NanoIngest cannot write to %@";
 "无法创建磁盘引用" = "Cannot create a disk reference";
@@ -439,6 +438,7 @@
 "清空设置和导入账本" = "Clear Settings and Ledger";
 "清空设置和导入账本？" = "Clear settings and the import ledger?";
 "现在连接" = "Connect Now";
+"使用 macOS 原生样式" = "Use native macOS style";
 "登录时启动" = "Launch at login";
 "目录模板" = "Folder template";
 "直传校验通过后删除" = "Delete after verified direct copy";

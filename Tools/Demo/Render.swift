@@ -19,7 +19,8 @@ struct RenderImports {
     /// deliberately absent from cacheDisplay when the window is offscreen.
     private static func exportPane<Content: View>(_ view: Content, rect: CGRect, frame: NSView,
                                                   bitmap: NSBitmapImageRep, model: AppModel,
-                                                  state: LibraryState, language: String, dark: Bool) {
+                                                  state: LibraryState, language: String, dark: Bool,
+                                                  classicSidebar: Bool = false) {
         guard rect.width > 0, rect.height > 0 else { return }
         let pane = view
             .environmentObject(model)
@@ -28,7 +29,9 @@ struct RenderImports {
             .environment(\.controlActiveState, .key)
             .environment(\.colorScheme, dark ? .dark : .light)
             .frame(width: rect.width, height: rect.height)
-            .background(Color(nsColor: .windowBackgroundColor))
+            .background(Color(nsColor: classicSidebar ? .textBackgroundColor : .windowBackgroundColor))
+            .clipShape(UnevenRoundedRectangle(bottomTrailingRadius: classicSidebar ? 18 : 0))
+            .transaction { $0.disablesAnimations = true }
         let content = NSHostingView(rootView: pane)
         let holder = SampleWindow(contentRect: CGRect(origin: .zero, size: rect.size), styleMask: .borderless,
                                   backing: .buffered, defer: false)
@@ -52,8 +55,13 @@ struct RenderImports {
             }
             view.subviews.forEach(prepare)
         }
-        prepare(content)
         content.layoutSubtreeIfNeeded()
+        prepare(content)
+        // Changing the selection style can invalidate the outline's hosted
+        // cells. Let AppKit finish replacing them before caching the pane.
+        RunLoop.current.run(until: Date(timeIntervalSinceNow: 0.08))
+        content.layoutSubtreeIfNeeded()
+        content.displayIfNeeded()
         guard let layer = content.bitmapImageRepForCachingDisplay(in: content.bounds),
               let graphics = NSGraphicsContext(bitmapImageRep: bitmap) else { return }
         content.cacheDisplay(in: content.bounds, to: layer)
@@ -74,6 +82,10 @@ struct RenderImports {
         let app = NSApplication.shared
         app.setActivationPolicy(.prohibited)
         let dark = env["DARK_MODE"] == "1"
+        let style = InterfaceStyle(rawValue: env["DEMO_STYLE"] ?? "") ?? .native
+        // Keep the demo independent of the user's saved appearance.
+        let defaults = UserDefaults(suiteName: "NanoIngest.Demo." + UUID().uuidString)!
+        defaults.register(defaults: [InterfaceStyle.storageKey: style.rawValue])
         app.appearance = NSAppearance(named: dark ? .darkAqua : .aqua)
 
         func capture(_ scene: String, percent: Int? = nil, pending: Int = 0) -> CGImage {
@@ -87,6 +99,7 @@ struct RenderImports {
             }
             let sampleLabel = english ? "Sample data" : "模拟数据"
             let root = SampleContent(scene: scene, sampleLabel: sampleLabel)
+                .defaultAppStorage(defaults)
                 .environmentObject(model)
                 .environmentObject(state)
                 .environment(\.controlActiveState, .key)
@@ -97,7 +110,9 @@ struct RenderImports {
             let window = SampleWindow(contentViewController: host)
             window.styleMask = [.titled, .closable, .miniaturizable, .resizable, .fullSizeContentView]
             window.toolbarStyle = .unified
-            window.titleVisibility = .hidden
+            if #unavailable(macOS 15) {
+                window.titleVisibility = style == .classic ? .hidden : .visible
+            }
             window.title = state.screen.displayTitle(transferring: model.showsTransfer)
             window.appearance = app.appearance
             let width = Double(env["DEMO_WIDTH"] ?? "") ?? (state.inspector ? 1312 : 1120)
@@ -111,8 +126,7 @@ struct RenderImports {
             defer { window.close() }
             RunLoop.current.run(until: Date(timeIntervalSinceNow: 0.34))
 
-            window.title += " — " + sampleLabel
-            window.subtitle = ""
+            if style == .native { window.subtitle = sampleLabel }
             RunLoop.current.run(until: Date(timeIntervalSinceNow: 0.08))
             let surface = window.contentView!.superview!
             surface.layoutSubtreeIfNeeded()
@@ -128,8 +142,9 @@ struct RenderImports {
                         for view in split.arrangedSubviews where !split.isSubviewCollapsed(view) {
                             let pane = view.convert(view.bounds, to: surface).intersection(window.contentLayoutRect)
                             if pane.minX == 0 && pane.width < 320 {
-                                exportPane(WorkspaceSidebar(), rect: pane, frame: surface,
-                                           bitmap: bitmap, model: model, state: state, language: language, dark: dark)
+                                exportPane(WorkspaceSidebar().environment(\.interfaceStyle, style),
+                                           rect: pane, frame: surface, bitmap: bitmap, model: model,
+                                           state: state, language: language, dark: dark, classicSidebar: style == .classic)
                             } else if pane.maxX > rect.width - 30 && pane.width < 450 && state.inspector,
                                       let file = model.ledgerRecords.first(where: { state.selected.contains(.file($0.id)) }) {
                                 exportPane(ImportInspector(file: file, count: 1), rect: pane, frame: surface,

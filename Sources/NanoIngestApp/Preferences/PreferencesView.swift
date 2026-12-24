@@ -2,6 +2,7 @@ import SwiftUI
 import NanoIngestCore
 
 struct PreferencesView: View {
+    @Binding var interfaceStyle: InterfaceStyle
     @EnvironmentObject private var model: AppModel
     @EnvironmentObject private var state: LibraryState
 
@@ -19,7 +20,7 @@ struct PreferencesView: View {
                 }
             }
             switch state.preference {
-            case .general: GeneralSettings()
+            case .general: GeneralSettings(interfaceStyle: $interfaceStyle)
             case .storage: StorageSettings()
             case .notifications: NotificationSettings()
             case .data: DataSettings()
@@ -58,15 +59,14 @@ struct PreferencesView: View {
 }
 
 private struct GeneralSettings: View {
+    @Binding var interfaceStyle: InterfaceStyle
     @EnvironmentObject private var model: AppModel
     @EnvironmentObject private var state: LibraryState
     private var version: String {
         let info = Bundle.main.infoDictionary ?? [:]
         let version = info["CFBundleShortVersionString"] as? String ?? "0.2.1"
-        let build = info["CFBundleVersion"] as? String ?? "18"
-        let prerelease = info["NanoIngestPrerelease"] as? String
-        let suffix = prerelease.map { "-\($0)" } ?? ""
-        return "NanoIngest \(version)\(suffix) (\(build))"
+        let build = info["CFBundleVersion"] as? String ?? "23"
+        return "NanoIngest \(version) (\(build))"
     }
 
     var body: some View {
@@ -87,6 +87,9 @@ private struct GeneralSettings: View {
                 }
                 .frame(maxWidth: .infinity, alignment: .leading)
             }.padding(.vertical, 5)
+            Toggle("使用 macOS 原生样式", isOn: $interfaceStyle.usesNativeStyle)
+                .toggleStyle(.switch)
+                .accessibilityIdentifier("interfaceStyle")
             Toggle("登录时启动", isOn: Binding(get: { model.configuration.launchAtLogin }, set: { model.setLaunchAtLogin($0) }))
                 .disabled(model.configurationIssue != nil)
         }

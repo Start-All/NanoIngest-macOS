@@ -58,8 +58,8 @@ public struct TransferEvent: Codable, Identifiable, Hashable, Sendable {
     }
 }
 
-/// Evidence about the stored copy at the time of the operation. Old records
-/// lack this value. The input checksum alone cannot establish a read-back.
+/// Evidence about the stored copy at the time of the operation. A missing
+/// check means unknown. The input checksum alone cannot establish a read-back.
 public enum CopyCheck: String, Codable, Sendable {
     case sha256, size, unchecked, identical, nameOnly
 }

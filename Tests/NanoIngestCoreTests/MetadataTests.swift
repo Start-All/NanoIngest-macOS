@@ -69,14 +69,7 @@ final class MetadataTests: XCTestCase {
         XCTAssertEqual(preview, expected)
     }
 
-    func testOlderPartialConfigurationInheritsDefaultsAndRoundTripsAllOptions() throws {
-        let data = Data(#"{"profiles":[{"source":{"volumeName":"Test"}}]}"#.utf8)
-        let old = try JSONDecoder().decode(AppConfiguration.self, from: data)
-        XCTAssertEqual(old.interfaceMode, .advanced)
-        XCTAssertTrue(old.notificationsEnabled)
-        XCTAssertEqual(old.profiles.first?.source.fileExtensions, ["mp4", "mov"])
-        XCTAssertEqual(old.profiles.first?.source.volumeName, "Test")
-        XCTAssertEqual(old.profiles.first?.verification, .sha256)
+    func testCompleteConfigurationRoundTripsAndRejectsDuplicateRules() throws {
         var settings = AppConfiguration()
         settings.profiles[0].autoEjectWhenNoMedia = true
         settings.profiles.append(IngestProfile(name: "Second", transferMode: .directOnly, conflictPolicy: .skip))

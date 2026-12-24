@@ -3,7 +3,7 @@ import Charts
 import NanoIngestCore
 
 struct SessionHeader: View {
-    @Environment(\.overviewColumns) private var columns
+    @Environment(\.overviewLayout) private var metrics
     @Environment(\.interfaceMotion) private var motion
     let sample: TransferProgress
     let rate: TransferRate
@@ -15,10 +15,10 @@ struct SessionHeader: View {
     }
 
     var body: some View {
-        let stacked = columns == .single
+        let stacked = metrics.columns == .single
         GeometryReader { box in
-            let compact = columns != .splitAll
-            let diameter: CGFloat = stacked ? 86 : compact ? 102 : 128
+            let compact = metrics.compact
+            let diameter: CGFloat = stacked ? 86 : compact ? 102 : 142
             let layout = stacked ? AnyLayout(VStackLayout(alignment: .leading, spacing: 12))
                                  : AnyLayout(HStackLayout(spacing: compact ? 13 : 17))
             layout {
@@ -28,17 +28,17 @@ struct SessionHeader: View {
                         VStack(alignment: .leading, spacing: compact ? 9 : 10) {
                             Text(headline)
                                 .immediateTitle()
-                                .font(compact ? .title.bold() : .largeTitle.bold())
+                                .font(.system(size: compact ? 23 : 31, weight: .bold))
                                 .lineLimit(1).minimumScaleFactor(0.72).allowsTightening(true)
-                                .frame(minHeight: compact ? 26 : 32, alignment: .leading)
+                                .frame(minHeight: compact ? 28 : 38, alignment: .leading)
                                 .help(headline)
                                 .accessibilityAddTraits(.isHeader)
                             Text(sample.filename)
-                                .font(.workspaceBody).lineLimit(1)
+                                .font(.system(size: compact ? 14 : 18)).lineLimit(1)
                                 .minimumScaleFactor(0.88).truncationMode(.middle).help(sample.filename)
                             let done = FileSize.text(bytes)
                             Text("\(done) / \(FileSize.text(sample.totalBytes))")
-                                .font(.workspaceBody)
+                                .font(.system(size: compact ? 14 : 18))
                                 .foregroundStyle(.secondary).monospacedDigit()
                                 .lineLimit(1).minimumScaleFactor(0.8)
                         }
@@ -55,7 +55,7 @@ struct SessionHeader: View {
                     .frame(width: stacked ? box.size.width : box.size.width * (compact ? 0.385 : 0.478))
             }
         }
-        .frame(height: stacked ? 172 : columns == .splitRoute ? 120 : 146)
+        .frame(height: stacked ? 172 : metrics.compact ? 120 : 158)
         .padding(.leading, stacked ? 0 : 10)
     }
 }
@@ -90,7 +90,7 @@ private struct FileGauge: View {
 }
 
 private struct RatePlot: View {
-    @Environment(\.overviewColumns) private var columns
+    @Environment(\.overviewLayout) private var metrics
     @Environment(\.interfaceMotion) private var motion
     let rate: TransferRate
     let measuring: Bool
@@ -102,16 +102,16 @@ private struct RatePlot: View {
         let end = points.last?.uptime ?? 0
         let start = max(end - TransferRate.horizon, min(end - 4, points.first?.uptime ?? end - 4))
         let maxRate = max(1, points.map(\.bytesPerSecond).max() ?? 1)
-        let stacked = columns == .single
+        let stacked = metrics.columns == .single
         let layout = stacked ? AnyLayout(HStackLayout(spacing: 12))
                              : AnyLayout(VStackLayout(alignment: .leading, spacing: 5))
         layout {
             VStack(alignment: .leading, spacing: 5) {
                 Text(checking ? String(localized: "校验速度") : String(localized: "写入速度"))
-                    .font(.body).foregroundStyle(.secondary)
+                    .font(metrics.detail).foregroundStyle(.secondary)
                 let speed = measuring ? rate.current : nil
                 Text(speed.map(Self.formatted) ?? "—")
-                    .font(columns == .splitAll ? .largeTitle.bold() : .title.bold())
+                    .font(.system(size: metrics.compact ? 23 : 29, weight: .bold))
                     .monospacedDigit().lineLimit(1).minimumScaleFactor(0.8)
             }
             .frame(width: stacked ? 148 : nil, alignment: .leading)
@@ -135,7 +135,7 @@ private struct RatePlot: View {
                         .foregroundStyle(Color.secondary.opacity(0.24))
                 }
             }
-            .frame(height: columns == .splitAll ? 84 : 60)
+            .frame(height: metrics.compact ? 60 : 90)
             .animation(motion.progress, value: points.last?.uptime)
             .accessibilityHidden(true)
         }

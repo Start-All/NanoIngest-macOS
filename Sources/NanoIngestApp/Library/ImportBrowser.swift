@@ -42,6 +42,9 @@ enum BrowserPresentation: Equatable {
 /// A single, resizable browser with the same file selection for keyboard,
 /// context menu and inspector. Folders are native disclosure rows.
 struct ImportBrowser: View {
+    @Environment(\.interfaceStyle) private var style
+    @Environment(\.defaultMinListRowHeight) private var rowHeight
+    @Environment(\.controlSize) private var controlSize
     @EnvironmentObject private var model: AppModel
     @EnvironmentObject private var state: LibraryState
     @Environment(\.interfaceMotion) private var motion
@@ -80,8 +83,8 @@ struct ImportBrowser: View {
                     // Only rebuild at a change of columns, never on each pixel.
                     .id(layout)
                     .frame(width: space.size.width, height: space.size.height)
-                    .font(.workspaceBody)
-                    .environment(\.defaultMinListRowHeight, 28)
+                    .font(style == .classic ? .system(size: 14) : nil)
+                    .environment(\.defaultMinListRowHeight, style == .classic ? max(28, rowHeight) : rowHeight)
                     .alternatingRowBackgrounds(snapshot.rows.isEmpty ? .disabled : .enabled)
                     .overlay { placeholder }
             }
@@ -209,20 +212,11 @@ struct ImportBrowser: View {
 
     @ToolbarContentBuilder
     private var tools: some ToolbarContent {
-        // Keep the shared actions in their own group. Inserting a filter into
-        // that group or the principal slot makes AppKit rebuild or shift them.
-        if isLedger {
-            ToolbarItem(placement: compact ? .navigation : .primaryAction) {
-                if compact {
-                    Menu("筛选状态", systemImage: state.query.filter == .all
-                         ? "line.3.horizontal.decrease.circle" : "line.3.horizontal.decrease.circle.fill") {
-                        filterPicker.pickerStyle(.inline)
-                    }
-                    .menuIndicator(.hidden)
-                    .help(state.query.filter.title)
-                } else {
-                    filterPicker.pickerStyle(.menu).fixedSize().help("筛选状态")
-                }
+        // Keep the shared actions in their own group. In a compact window
+        // the filter sits by the count so switching pages can't resize search.
+        if isLedger && !compact {
+            ToolbarItem(placement: .primaryAction) {
+                filterMenu
             }
         }
         ToolbarItemGroup(placement: .primaryAction) {
@@ -248,7 +242,7 @@ struct ImportBrowser: View {
                 Button("运行日志", systemImage: "waveform.path.ecg") { state.sheet = .activity }
                 PreferencesButton()
             }
-            .menuIndicator(.hidden)
+            .menuIndicator(style == .classic ? .hidden : .automatic)
             .help("更多操作")
             Toggle("文件信息", systemImage: "sidebar.right", isOn: $state.inspector.animation(motion.selection))
                 .help("文件信息")
@@ -256,12 +250,22 @@ struct ImportBrowser: View {
         }
     }
 
-    private var filterPicker: some View {
-        Picker("筛选状态", selection: $state.query.filter) {
-            ForEach(HistoryFilter.allCases, id: \.self) { filter in
-                Text(filter.title).tag(filter)
+    private var filterMenu: some View {
+        // A fixed-width symbol keeps the search field still when the ledger
+        // appears, even with long localized filter names.
+        Menu("筛选状态", systemImage: state.query.filter == .all
+             ? "line.3.horizontal.decrease.circle" : "line.3.horizontal.decrease.circle.fill") {
+            Picker("筛选状态", selection: $state.query.filter) {
+                ForEach(HistoryFilter.allCases, id: \.self) { filter in
+                    Text(filter.title).tag(filter)
+                }
             }
+            .pickerStyle(.inline)
         }
+        .labelStyle(.iconOnly)
+        .fixedSize()
+        .accessibilityValue(state.query.filter.title)
+        .help(state.query.filter.title)
     }
 
     @ViewBuilder private var browserCommands: some View {
@@ -308,6 +312,7 @@ struct ImportBrowser: View {
 
     private var footer: some View {
         HStack(spacing: compact ? 8 : 12) {
+            if isLedger && compact { filterMenu }
             Group {
                 if selection.all.isEmpty {
                     Text(FileCount.text(snapshot.visible.count))
@@ -316,8 +321,10 @@ struct ImportBrowser: View {
                 }
             }
             .lineLimit(1).layoutPriority(1)
+            .foregroundStyle(.secondary)
             if let file = selectedFile {
                 Text(file.checkDescription).lineLimit(1).help(file.checkDescription)
+                    .foregroundStyle(.secondary)
                 Spacer(minLength: 0)
                 Button("在访达中显示") { model.reveal(file) }
                     .keyboardShortcut("r", modifiers: [.command, .shift])
@@ -331,15 +338,13 @@ struct ImportBrowser: View {
                 if !model.isWorking {
                     Text(model.allQueueDestinationsOffline
                          ? String(localized: "目标离线") : model.statusText).lineLimit(1).truncationMode(.middle)
-                        .help(model.detailText)
+                        .foregroundStyle(.secondary).help(model.detailText)
                 }
             }
         }
-        .foregroundStyle(.secondary)
-        .font(.body)
-        .controlSize(.small)
+        .controlSize(style == .classic ? .small : controlSize)
         .padding(.horizontal, 16)
-        .frame(height: 36)
+        .frame(minHeight: 36)
         .overlay(alignment: .top) { Divider() }
     }
 }

@@ -2,18 +2,23 @@
 
 [English guide](guide.en.md) · [Contributing](contributing.en.md) · [中文开发历程](../CHANGELOG.md#简体中文)
 
-**[0.2.1 · Build 18](https://github.com/Start-All/NanoIngest-macOS/releases/tag/0.2.1) is the latest stable release.** The 1.x tags describe earlier experiments. The release version changed to 0.1.1 while the internal build number continued.
+**[0.2.1 · Build 23](https://github.com/Start-All/NanoIngest-macOS/releases/tag/0.2.1) is the latest stable release.** The 1.x tags describe earlier experiments. The release version changed to 0.1.1 while the internal build number continued.
 
-## 0.2.1 stable · Build 18
+## 0.2.1 stable · Build 23
 
 [Stable release](https://github.com/Start-All/NanoIngest-macOS/releases/tag/0.2.1) · [Compare 0.2.0 and 0.2.1](https://github.com/Start-All/NanoIngest-macOS/compare/0.2.0...0.2.1) · [Install or upgrade](guide.en.md#install-or-upgrade)
 
+Build 23 replaces the original 0.2.1 package (Build 18). The tag and download links now point to this build. Verify the new ZIP checksum in the [upgrade guide](guide.en.md#install-or-upgrade).
+
+- Use the default native appearance or turn off **Use native macOS style** in **Settings → General** for the pale blue sidebar and larger headings from 0.2.0.
+- Keep the search field still when switching between the queue and ledger, including at intermediate window widths in English. The filter icon fills when a status filter is active.
+- A queued file missing its original SHA-256 stays on this Mac. Other valid transfers can continue.
 - Resize the sidebar or hide it with the toolbar button. Narrowing the window hides it automatically. Widening the window restores it if you hadn’t hidden it yourself. The minimum window size is now 680 × 470 points.
 - Overview, Transfer Queue, Import Rules and Settings adapt to the available space. In narrow windows, open **More Actions** for **Check Now** and **Group by Folder** in the ledger or queue. **File Info** opens in a separate sheet.
 - Switching between Import Ledger and Transfer Queue keeps the search field and shared toolbar buttons in place. Each page shows only its own records while loading.
 - The original drive icon with a cloud badge returns when the menu bar app is idle. Transfer, warning and queued-file icons stay the same.
 
-The import engine and data formats are unchanged from 0.2.0. Build 18 passed 160 unit tests and 14 self-tests.
+Direct upgrades support stable 0.2.0 and 0.2.1 data. Removed migrations for older settings and retired interface modes. Previews are outside the supported upgrade path. Build 23 passed 168 unit tests and 14 self-tests.
 
 ## 0.2.0 stable · Build 17
 

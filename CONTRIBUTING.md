@@ -35,7 +35,7 @@ We welcome reports and pull requests in English or Simplified Chinese.
 | 通知乱序或内容缺失 | [TelegramComposer](Sources/NanoIngestApp/TelegramComposer.swift) · [TelegramOutbox](Sources/NanoIngestApp/TelegramOutbox.swift) | 设备挂载和任务开始分开验证，网络延迟不应阻塞弹出 |
 | 界面切换或数字不一致 | [ImportMonitor](Sources/NanoIngestApp/Monitor/ImportMonitor.swift) · [TransferStatistics](Sources/NanoIngestApp/TransferStatistics.swift) · [LedgerProjection](Sources/NanoIngestApp/LedgerProjection.swift) | 空扫描、写入与回读切换、失败回退、筛选中的批量操作 |
 
-请从 `main` 建立分支。`preview/0.2.0` 保留了 0.2 系列预览版和 0.2.1 的开发记录。`archive/2026-07-25` 用于查阅历史。在[核心测试](Tests/NanoIngestCoreTests)或[应用测试](Tests/NanoIngestAppTests)加入使用临时目录的最小复现，并保留原有 [NanoIngestSelfTest](Sources/NanoIngestSelfTest/main.swift) 用例。提交时说明原有行为、改动后的结果和没有验证的硬件场景。
+请从 `main` 建立分支。`preview/0.2.0` 和 `preview/0.2.2` 保留了 0.2 系列的预览开发记录。升级测试以 0.2.0 起的正式版为基准。`archive/2026-07-25` 用于查阅历史。在[核心测试](Tests/NanoIngestCoreTests)或[应用测试](Tests/NanoIngestAppTests)加入使用临时目录的最小复现，并保留原有 [NanoIngestSelfTest](Sources/NanoIngestSelfTest/main.swift) 用例。提交时说明原有行为、改动后的结果和没有验证的硬件场景。
 
 ## 本地验证
 
@@ -57,7 +57,7 @@ zsh scripts/build-app.sh
 python3 scripts/check-package.py dist/NanoIngest-0.2.1.zip
 ```
 
-Build 18 包含 160 项 XCTest 单元测试和 14 项自测。测试进程失败时会返回非零退出码。打包脚本读取 [Info.plist](Packaging/Info.plist) 中的版本，生成图标，检查 ZIP 条目、资源与主程序权限，解压后再次验签。所有检查通过后才替换上一次构建的 ZIP。签名前脚本会移除调试符号并拦截常见的本地构建路径。默认采用临时签名。已安装 Developer ID Application 证书时，可通过环境变量 `NANOINGEST_SIGNING_IDENTITY` 指定签名身份。是否完成公证需要单独核实。
+Build 23 包含 168 项 XCTest 单元测试和 14 项自测。测试进程失败时会返回非零退出码。打包脚本读取 [Info.plist](Packaging/Info.plist) 中的版本，生成图标，检查 ZIP 条目、资源与主程序权限，解压后再次验签。所有检查通过后才替换上一次构建的 ZIP。签名前脚本会移除调试符号并拦截常见的本地构建路径。默认采用临时签名。已安装 Developer ID Application 证书时，可通过环境变量 `NANOINGEST_SIGNING_IDENTITY` 指定签名身份。是否完成公证需要单独核实。
 
 [GitHub Actions](.github/workflows/ci.yml) 会检查 `main` 和 `preview/**` 的推送，以及面向 `main` 的拉取请求。新增界面文字请用 `String(localized:)`，同步更新 [英文](Packaging/en.lproj) 和 [简体中文](Packaging/zh-Hans.lproj) 资源。保留格式参数。查看[模拟演示生成方法](docs/demo.md#简体中文)可以检查文字排版。编译器导出的 `.stringsdata` 可能带有本地源码路径，请勿上传。
 

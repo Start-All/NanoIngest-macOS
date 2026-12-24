@@ -6,7 +6,7 @@ struct SampleContent: View {
     var body: some View {
         switch scene {
         case "access": AccessView()
-        default: ImportWindow(subtitle: sampleLabel)
+        default: ImportWindow(sampleLabel: sampleLabel)
         }
     }
 }

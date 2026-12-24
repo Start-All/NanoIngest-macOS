@@ -4,14 +4,14 @@
 
 [Home](../README.md) · [User guide](guide.en.md) · [0.1.1 design notes](design.en.md) · [Contributing](contributing.en.md) · [简体中文](#简体中文)
 
-This guide covers import and recovery in [0.2.1 · Build 18](changelog.en.md). NanoIngest finds new clips, organizes them, records the evidence for each copy and keeps offline work recoverable. Mounting, writing, verification, persistence and ejection have separate outcomes.
+This guide covers import and recovery in [0.2.1 · Build 23](changelog.en.md). NanoIngest finds new clips, organizes them, records the evidence for each copy and keeps offline work recoverable. Mounting, writing, verification, persistence and ejection have separate outcomes.
 
 ## From connection to copy
 
 1. [VolumeMonitor](../Sources/NanoIngestApp/VolumeMonitor.swift) merges Disk Arbitration and workspace events. [VolumeProbe](../Sources/NanoIngestApp/VolumeProbe.swift) reads device metadata off the main thread. Unmounting cancels the corresponding work. Startup and manual scans also find attached cameras.
 2. [ImportCoordinator](../Sources/NanoIngestApp/ImportCoordinator.swift) separates camera scans from queue delivery. Turning off automatic camera checks still allows explicit scans and delivery for enabled rules. Each pass takes a settings snapshot. Idle monitoring uses events without a polling loop.
 3. [MediaScanner](../Sources/NanoIngestCore/MediaScanner.swift) matches rules against the volume, then enumerates the authorized folder. Read failures are distinct from an empty scan and block automatic ejection for that pass.
-4. [ImportPlan](../Sources/NanoIngestCore/ImportPlan.swift) resolves dates and renders the path. The duplicate key preserves Build 11 field order and timestamp precision across the rule, device, relative source path, size, modification time, destination and requested path. Explicit retries use the actual recorded path, including a collision suffix. If a digest was recorded, the retry must match it even when the filename, size and modification time are unchanged.
+4. [ImportPlan](../Sources/NanoIngestCore/ImportPlan.swift) resolves dates and renders the path. The duplicate key preserves the 0.2.0 field order and timestamp precision across the rule, device, relative source path, size, modification time, destination and requested path. Explicit retries use the actual recorded path, including a collision suffix. If a digest was recorded, the retry must match it even when the filename, size and modification time are unchanged.
 5. [TransferEngine](../Sources/NanoIngestCore/TransferEngine.swift) chooses the direct or staged route. [FileTransaction](../Sources/NanoIngestCore/FileTransaction.swift) streams bounded chunks into a temporary sibling, checks the written length and publishes by renaming. The rule selects read-back for ordinary copies. Replacements, queue deliveries and direct writes before automatic original removal require SHA-256 read-back. [MediaStorage](../Sources/NanoIngestCore/MediaStorage.swift) anchors operations to open directory descriptors and rejects unsafe components and symlinks below them. A new file appearing during a normal copy cannot silently be overwritten.
 
 ## What can be removed
@@ -20,13 +20,15 @@ This guide covers import and recovery in [0.2.1 · Build 18](changelog.en.md). N
 | --- | --- |
 | Direct camera import | Originals stay by default. With deletion selected, [SourceCleanup](../Sources/NanoIngestCore/SourceCleanup.swift) waits for the pass to finish. Each participating rule must permit deletion, write a new file, pass mandatory SHA-256 read-back and persist its record. The original and copies are checked again before removal. |
 | Offline destination | The default rule gives each pending job its own subdirectory. Staging records the original destination, relative path and digest. The camera can disconnect. |
-| Queue delivery | [QueueRoute](../Sources/NanoIngestCore/QueueRoute.swift) checks the rule and destination. Delivery checks the recorded digest and rechecks the target after saving the record. If the target changed, the app attempts to restore the pending record, keeps the local file and reports a failure. |
+| Queue delivery | [QueueRoute](../Sources/NanoIngestCore/QueueRoute.swift) checks the rule and destination. Without the original digest, the local copy stays queued. Delivery checks the recorded digest and rechecks the target after saving the record. If the target changed, the app attempts to restore the pending record, keeps the local file and reports a failure. |
 | Name conflict | Identical content and a name-only skip have distinct evidence. After a name-only skip, find the retained local file in File Info. |
 | Write or verification failure | The source stays in place. Completed files retain individual records. An interrupted file starts again from the beginning. |
 
 [FolderReference](../Sources/NanoIngestCore/FolderReference.swift) checks the resolved bookmark against the selected path. A moved bookmark cannot silently redirect a rule. Destination checks cover rendered template paths and existing parents of a new queue. Before removing originals or queued copies, the engine checks the open roots, file identities and status-change timestamps again.
 
 [ImportDatabase](../Sources/NanoIngestCore/ImportDatabase.swift) serializes whole passes, retries, removals and resets across suspension points within the app process. [LedgerIndex](../Sources/NanoIngestCore/LedgerIndex.swift) indexes IDs and duplicate keys, preserving queue order. The stored format remains a JSON array with ISO 8601 dates. The in-memory index changes after successful replacement. Older records without verification evidence show that the result was not recorded.
+
+[SettingsFile](../Sources/NanoIngestCore/SettingsFile.swift) reads complete schema 4 settings as written by stable 0.2.0 and 0.2.1. Required fields include the automatic import choice and rule identifiers. Missing files start a new configuration. Unreadable files pause automatic import and remain untouched.
 
 Media and ledger commits are separate. Power loss can leave a partial file or a published copy without a receipt. Preserve the camera, queue and app data before recovery and check the destination first. Run only one build at a time. Clearing the ledger leaves any orphaned staged copies for manual recovery.
 
@@ -56,14 +58,14 @@ Both automatic eject options start off. An empty scan starts a ten-second countd
 
 [English](#english) · [中文首页](../README.zh-Hans.md) · [使用指南](guide.md) · [0.1.1 设计记录](../NanoIngest-0.1.1-design.md) · [开发指南](../CONTRIBUTING.md#简体中文)
 
-本文介绍 [0.2.1 · Build 18](../CHANGELOG.md#简体中文) 的导入与恢复流程。用户选好相机和目标后，应用要能识别新素材、按规则归档、说明副本是否可用，并在目标离线时保留可恢复的任务。设备挂载、写入完成、校验通过、账本保存和安全弹出各有独立的结果。
+本文介绍 [0.2.1 · Build 23](../CHANGELOG.md#简体中文) 的导入与恢复流程。用户选好相机和目标后，应用要能识别新素材、按规则归档、说明副本是否可用，并在目标离线时保留可恢复的任务。设备挂载、写入完成、校验通过、账本保存和安全弹出各有独立的结果。
 
 ## 从接入到写入
 
 1. [VolumeMonitor](../Sources/NanoIngestApp/VolumeMonitor.swift) 汇总 Disk Arbitration 和系统工作区的挂载、卸载与唤醒事件。[VolumeProbe](../Sources/NanoIngestApp/VolumeProbe.swift) 在后台读取设备描述。重复通知会合并，卸载会取消对应工作。应用启动和手动检查也能发现已经连接的相机。
 2. [ImportCoordinator](../Sources/NanoIngestApp/ImportCoordinator.swift) 区分相机扫描和本地队列补传。关闭自动导入后仍可手动扫描，已启用规则的待传文件仍能送达。每次操作采用启动时的规则快照。空闲时无需定时轮询。
 3. [MediaScanner](../Sources/NanoIngestCore/MediaScanner.swift) 用卷信息匹配规则，在授权目录内枚举素材。无法读取与扫描为空会得到不同结果。每次扫描失败都会阻止这轮自动弹出。
-4. [ImportPlan](../Sources/NanoIngestCore/ImportPlan.swift) 读取文件日期并渲染路径。去重键沿用 Build 11 的字段、顺序与时间精度，包含规则、设备、来源相对路径、大小、修改时间、目标和预期路径。重传沿用账本中的实际路径，包括同名冲突时追加的编号。账本已有内容摘要时，即使文件名、大小和修改时间均未变化，重传也要核对摘要。
+4. [ImportPlan](../Sources/NanoIngestCore/ImportPlan.swift) 读取文件日期并渲染路径。去重键沿用 0.2.0 正式版的字段、顺序与时间精度，包含规则、设备、来源相对路径、大小、修改时间、目标和预期路径。重传沿用账本中的实际路径，包括同名冲突时追加的编号。账本已有内容摘要时，即使文件名、大小和修改时间均未变化，重传也要核对摘要。
 5. [TransferEngine](../Sources/NanoIngestCore/TransferEngine.swift) 按规则选择直传或暂存。[FileTransaction](../Sources/NanoIngestCore/FileTransaction.swift) 分块读取，在目标同目录创建独立临时文件，在改名前检查写入字节数。普通新副本按规则回读，覆盖、补传和准备自动删除原件的直传强制执行 SHA-256 回读。[MediaStorage](../Sources/NanoIngestCore/MediaStorage.swift) 通过已打开的目录操作子路径，拒绝越界组件和符号链接。普通写入不会覆盖临时出现的同名文件。
 
 ## 哪一份能被清理
@@ -72,13 +74,15 @@ Both automatic eject options start off. An empty scan starts a ten-second countd
 | --- | --- |
 | 相机直传 | 默认保留原件。选择删除后，[SourceCleanup](../Sources/NanoIngestCore/SourceCleanup.swift) 会等整轮扫描结束，要求涉及该文件的规则都允许删除、已写入新副本、通过强制 SHA-256 回读并完成记账。清理前再检查原件和目标是否变化。 |
 | 目标离线 | 默认规则为每项任务分配独立的本地子目录。暂存成功后记下原目标、相对路径和摘要。相机可以断开。 |
-| 补传 | [QueueRoute](../Sources/NanoIngestCore/QueueRoute.swift) 核对规则与目标。补传时比对已记录的摘要。记账后再检查目标，确认无变化才清理本地副本。如果此时目标已被替换，应用尝试恢复原待传记录，保留副本并报告失败。 |
+| 补传 | [QueueRoute](../Sources/NanoIngestCore/QueueRoute.swift) 核对规则与目标。缺少源文件摘要时保留本地副本和待传记录。补传时比对已记录的摘要。记账后再检查目标，确认无变化才清理本地副本。如果此时目标已被替换，应用尝试恢复原待传记录，保留副本并报告失败。 |
 | 同名文件 | 已比对出相同内容和仅按名称跳过有不同标记。仅按名称跳过时，保留本地文件，在账本的文件信息里可找到它。 |
 | 写入或校验失败 | 保留来源。已完成的文件有各自的记录，下次只需重新处理未完成项。中途取消的文件从头复制。 |
 
 [FolderReference](../Sources/NanoIngestCore/FolderReference.swift) 核对授权书签和所选路径，拒绝将移动后的书签直接用于其他目录。目标检查覆盖模板展开后的路径和待传目录已存在的上级目录。清理原件或待传副本前还会核对打开的目录、文件标识及其状态变更时间。
 
 [ImportDatabase](../Sources/NanoIngestCore/ImportDatabase.swift) 在同一应用进程内串行处理导入、补传、重传、移除和重置，跨异步等待保持互斥。[LedgerIndex](../Sources/NanoIngestCore/LedgerIndex.swift) 索引记录 ID 和去重键，保留队列顺序。仍以 ISO 8601 日期写入 JSON 数组。文件替换成功后才更新内存索引。旧记录缺少校验依据时，界面会如实标为未记录。
+
+[SettingsFile](../Sources/NanoIngestCore/SettingsFile.swift) 读取 0.2.0 和 0.2.1 正式版写出的完整第 4 版配置，必填项包括自动导入选项和规则标识。文件不存在时使用新配置，无法读取时暂停自动导入并保留原文件。
 
 文件系统和账本分别提交。突然断电可能留下临时文件或尚未记账的目标副本。遇到异常先保留相机、待传目录和应用数据，并检查目标。不要并行运行多个版本。选择清空账本后，孤立的暂存文件需要人工处理。
 

@@ -34,7 +34,7 @@ final class CopyCheckTests: XCTestCase {
         XCTAssertEqual(final.first?.status, .imported)
     }
 
-    func testOldRecordsDoNotAcquireVerificationByInference() throws {
+    func testDigestAloneDoesNotImplyReadBack() throws {
         let f = try ImportFixture()
         var record = f.record("clip.MP4")
         record.contentSHA256 = String(repeating: "f", count: 64)

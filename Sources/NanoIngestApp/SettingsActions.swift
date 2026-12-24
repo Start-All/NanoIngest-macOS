@@ -47,6 +47,7 @@ extension AppModel {
                 let initialConfiguration = AppConfiguration()
                 try await settings.reset(to: initialConfiguration, database: database)
                 applySavedSettings(initialConfiguration)
+                UserDefaults.standard.removeObject(forKey: InterfaceStyle.storageKey)
                 ledgerRecords = []
                 mountedVolumes = []
                 telegramNotifiedMountPaths.removeAll()
@@ -92,7 +93,7 @@ extension AppModel {
         let directory = url.deletingLastPathComponent().standardizedFileURL.resolvingSymlinksInPath()
         let state = supportURL.standardizedFileURL.resolvingSymlinksInPath()
         if directory.path.caseInsensitiveCompare(state.path) == .orderedSame,
-           ["configuration.json", "ledger.json", "history.json"].contains(url.lastPathComponent.lowercased()) {
+           ["configuration.json", "ledger.json"].contains(url.lastPathComponent.lowercased()) {
             presentedError = String(localized: "请选择其他备份位置，不能覆盖应用正在使用的设置或账本。")
             return
         }

@@ -231,13 +231,13 @@ final class CoordinatorTests: XCTestCase {
         rig.coordinator.stop()
     }
 
-    func testAutoImportDefaultsToOnForLegacySettingsAndKeepsTheUsersChoice() throws {
-        var old = try JSONDecoder().decode(AppConfiguration.self, from: Data("{}".utf8))
-        XCTAssertTrue(old.importOnConnect)
-        old.importOnConnect = false
-        let decoded = try JSONDecoder().decode(AppConfiguration.self, from: JSONEncoder().encode(old))
+    func testAutoImportDefaultsToOnAndKeepsTheUsersChoice() throws {
+        var settings = AppConfiguration()
+        XCTAssertTrue(settings.importOnConnect)
+        settings.importOnConnect = false
+        let decoded = try JSONDecoder().decode(AppConfiguration.self, from: JSONEncoder().encode(settings))
         XCTAssertFalse(decoded.importOnConnect)
-        XCTAssertEqual(decoded.profiles, old.profiles)
+        XCTAssertEqual(decoded.profiles, settings.profiles)
     }
 
     @MainActor

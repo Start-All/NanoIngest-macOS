@@ -1,11 +1,6 @@
 import SwiftUI
 import NanoIngestCore
 
-extension Font {
-    // Keep filenames and transfer details at the same reading size as the ledger.
-    static let workspaceBody = Font.system(size: 14)
-}
-
 enum ImportWindowLayout {
     static let minimum = CGSize(width: 680, height: 470)
     static let preferred = CGSize(width: 1120, height: 744)
@@ -58,10 +53,14 @@ struct SidebarPresentation {
 struct ImportWindow: View {
     @EnvironmentObject private var model: AppModel
     @EnvironmentObject private var state: LibraryState
+    @AppStorage(InterfaceStyle.storageKey) private var style = InterfaceStyle.defaultValue
+    @Environment(\.displayScale) private var displayScale
     @State private var sidebar = SidebarPresentation()
     @State private var browserPresentation: BrowserPresentation?
 
-    var subtitle: String? = nil
+    var sampleLabel: String?
+    // The Sonoma host predates toolbar(removing: .title).
+    var legacyTitleVisibility: ((NSWindow.TitleVisibility) -> Void)?
 
     private var title: String {
         state.screen.displayTitle(transferring: model.showsTransfer)
@@ -72,7 +71,10 @@ struct ImportWindow: View {
             get: { sidebar.visibility }, set: { sidebar.select($0) }
         )) {
             WorkspaceSidebar()
-                .navigationSplitViewColumnWidth(min: 176, ideal: 215, max: 280)
+                // Leave room for the selected “Storage & Network” label at
+                // the standard sidebar size without replacing the system font.
+                .navigationSplitViewColumnWidth(min: 192, ideal: 215, max: 280)
+                .anchorPreference(key: SidebarBounds.self, value: .bounds) { style == .classic ? $0 : nil }
         } detail: {
             // Keep measuring the whole detail pane, even on non-browser pages.
             // The toolbar then has the right layout before the ledger appears.
@@ -81,7 +83,12 @@ struct ImportWindow: View {
                 .onGeometryChange(for: BrowserPresentation?.self) {
                     BrowserPresentation(width: $0.size.width, previous: browserPresentation)
                 } action: { if let value = $0 { browserPresentation = value } }
-                .navigationTitle(title)
+                // Keep the title change local to the native title bar. Transfers
+                // and the inspector keep their own animation transactions.
+                .transaction({ $0.animation = nil }) {
+                    $0.navigationTitle(title)
+                }
+                .toolbar(removing: removedTitle)
                 .toolbar {
                     if #unavailable(macOS 15) {
                         // The Sonoma window uses NSHostingController without the SwiftUI scene commands.
@@ -96,14 +103,34 @@ struct ImportWindow: View {
                             .keyboardShortcut("s", modifiers: [.command, .control])
                         }
                     }
-                    if #available(macOS 26, *) {
-                        ToolbarItem(placement: .navigation) { windowHeading }
-                            .sharedBackgroundVisibility(.hidden)
-                    } else {
-                        ToolbarItem(placement: .navigation) { windowHeading }
+                    if style == .classic {
+                        if #available(macOS 26, *) {
+                            ToolbarItem(placement: .navigation) { classicHeading }
+                                .sharedBackgroundVisibility(.hidden)
+                        } else {
+                            ToolbarItem(placement: .navigation) { classicHeading }
+                        }
+                        ToolbarItem(placement: .navigation) { Spacer() }
                     }
-                    ToolbarItem(placement: .navigation) { Spacer() }
                 }
+        }
+        .overlayPreferenceValue(SidebarBounds.self) { bounds in
+            if style == .classic, let bounds {
+                GeometryReader { proxy in
+                    let edge = proxy[bounds].maxX
+                    if edge > 0 && proxy[bounds].width > 0 {
+                        // Round the inner edge only. The native divider and
+                        // toolbar toggle remain accessible at every width.
+                        let panel = UnevenRoundedRectangle(bottomTrailingRadius: 18, topTrailingRadius: 18)
+                        Rectangle().subtracting(panel)
+                            .fill(Color(nsColor: .textBackgroundColor))
+                            .frame(width: edge + 1 / displayScale)
+                    }
+                }
+                .ignoresSafeArea()
+                .allowsHitTesting(false)
+                .accessibilityHidden(true)
+            }
         }
         .frame(minWidth: ImportWindowLayout.minimum.width, minHeight: ImportWindowLayout.minimum.height)
         .onGeometryChange(for: SidebarPresentation.Width.self) {
@@ -119,28 +146,36 @@ struct ImportWindow: View {
             }
         }
         .modifier(ErrorAlert())
+        .environment(\.interfaceStyle, style)
+        .onChange(of: style, initial: true) {
+            legacyTitleVisibility?(style == .classic ? .hidden : .visible)
+        }
     }
 
-    private var windowHeading: some View {
+    private var removedTitle: ToolbarDefaultItemKind? {
+        if #available(macOS 15, *), style == .classic { return .title }
+        return nil
+    }
+
+    private var classicTitleInset: CGFloat {
+        guard sidebar.visibility != .detailOnly else { return 0 }
+        // Without trailing actions AppKit places the title at the divider.
+        if case .preferences = state.screen { return 28 }
+        return 13
+    }
+
+    private var classicHeading: some View {
         HStack(spacing: 8) {
-            ZStack(alignment: .leading) {
-                if state.screen == .queue && browserPresentation == .compact {
-                    // Reserve the localized ledger heading plus its filter
-                    // (36 pt button and 4 pt gap) so search needn't expand.
-                    Text(Workspace.history.title)
-                        .padding(.trailing, 40)
-                        .hidden()
-                }
-                Text(title).accessibilityAddTraits(.isHeader)
-            }
-            .font(.title2.weight(.semibold))
-            .layoutPriority(1)
-            if let subtitle {
-                Text(subtitle).font(.callout).foregroundStyle(.secondary)
+            Text(title)
+                .font(browserPresentation == .compact ? .title2.bold() : .system(size: 23, weight: .bold))
+                .accessibilityAddTraits(.isHeader)
+            if let sampleLabel {
+                Text(sampleLabel).font(.callout).foregroundStyle(.secondary)
             }
         }
         .lineLimit(1)
-        .padding(.leading, sidebar.visibility == .detailOnly ? 0 : 16)
+        .fixedSize(horizontal: sampleLabel != nil, vertical: false)
+        .padding(.leading, classicTitleInset)
         .immediateTitle()
     }
 
@@ -149,12 +184,30 @@ struct ImportWindow: View {
         case .monitor: ImportMonitor()
         case .queue, .history: ImportBrowser(presentation: browserPresentation)
         case .rules: RuleSettings()
-        case .preferences: PreferencesView()
+        case .preferences: PreferencesView(interfaceStyle: $style)
         }
     }
 }
 
+private struct SidebarBounds: PreferenceKey {
+    static let defaultValue: Anchor<CGRect>? = nil
+    static func reduce(value: inout Anchor<CGRect>?, nextValue: () -> Anchor<CGRect>?) {
+        value = nextValue() ?? value
+    }
+}
+
 struct WorkspaceSidebar: View {
+    @Environment(\.interfaceStyle) private var style
+
+    var body: some View {
+        switch style {
+        case .native: NativeSidebar()
+        case .classic: ClassicSidebar()
+        }
+    }
+}
+
+private struct NativeSidebar: View {
     @EnvironmentObject private var state: LibraryState
     @EnvironmentObject private var model: AppModel
 

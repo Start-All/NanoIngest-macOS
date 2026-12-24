@@ -32,20 +32,6 @@ public struct SourceMatcher: Codable, Hashable, Sendable {
         self.relativeFolders = relativeFolders
         self.fileExtensions = fileExtensions
     }
-
-    public init(from decoder: Decoder) throws {
-        self.init()
-        let fields = try decoder.container(keyedBy: CodingKeys.self)
-        volumeName = try fields.decodeIfPresent(String.self, forKey: .volumeName) ?? volumeName
-        volumeUUID = try fields.decodeIfPresent(String.self, forKey: .volumeUUID) ?? volumeUUID
-        deviceVendor = try fields.decodeIfPresent(String.self, forKey: .deviceVendor) ?? deviceVendor
-        deviceModel = try fields.decodeIfPresent(String.self, forKey: .deviceModel) ?? deviceModel
-        requireRemovable = try fields.decodeIfPresent(Bool.self, forKey: .requireRemovable) ?? requireRemovable
-        requireUSB = try fields.decodeIfPresent(Bool.self, forKey: .requireUSB) ?? requireUSB
-        authorizationFolder = try fields.decodeIfPresent(FolderReference.self, forKey: .authorizationFolder) ?? authorizationFolder
-        relativeFolders = try fields.decodeIfPresent([String].self, forKey: .relativeFolders) ?? relativeFolders
-        fileExtensions = try fields.decodeIfPresent([String].self, forKey: .fileExtensions) ?? fileExtensions
-    }
 }
 
 public struct IngestProfile: Codable, Identifiable, Hashable, Sendable {
@@ -97,25 +83,5 @@ public struct IngestProfile: Codable, Identifiable, Hashable, Sendable {
         self.autoEject = autoEject
         self.autoEjectWhenNoMedia = autoEjectWhenNoMedia
         self.deleteSourceAfterVerifiedImport = deleteSourceAfterVerifiedImport
-    }
-
-    public init(from decoder: Decoder) throws {
-        self.init()
-        let fields = try decoder.container(keyedBy: CodingKeys.self)
-        id = try fields.decodeIfPresent(UUID.self, forKey: .id) ?? id
-        name = try fields.decodeIfPresent(String.self, forKey: .name) ?? name
-        enabled = try fields.decodeIfPresent(Bool.self, forKey: .enabled) ?? enabled
-        source = try fields.decodeIfPresent(SourceMatcher.self, forKey: .source) ?? source
-        destination = try fields.decodeIfPresent(FolderReference.self, forKey: .destination) ?? destination
-        folderTemplate = try fields.decodeIfPresent(String.self, forKey: .folderTemplate) ?? folderTemplate
-        filenameTemplate = try fields.decodeIfPresent(String.self, forKey: .filenameTemplate) ?? filenameTemplate
-        timeZoneIdentifier = try fields.decodeIfPresent(String.self, forKey: .timeZoneIdentifier) ?? timeZoneIdentifier
-        dateStrategy = try fields.decodeIfPresent(FileDateStrategy.self, forKey: .dateStrategy) ?? dateStrategy
-        transferMode = try fields.decodeIfPresent(TransferMode.self, forKey: .transferMode) ?? transferMode
-        verification = try fields.decodeIfPresent(VerificationMode.self, forKey: .verification) ?? verification
-        conflictPolicy = try fields.decodeIfPresent(ConflictPolicy.self, forKey: .conflictPolicy) ?? conflictPolicy
-        autoEject = try fields.decodeIfPresent(Bool.self, forKey: .autoEject) ?? autoEject
-        autoEjectWhenNoMedia = try fields.decodeIfPresent(Bool.self, forKey: .autoEjectWhenNoMedia) ?? autoEjectWhenNoMedia
-        deleteSourceAfterVerifiedImport = try fields.decodeIfPresent(Bool.self, forKey: .deleteSourceAfterVerifiedImport) ?? deleteSourceAfterVerifiedImport
     }
 }

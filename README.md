@@ -12,7 +12,7 @@ NanoIngest runs in the menu bar and skips clips you’ve already imported. By de
 
 ![NanoIngest copying sample clips from a camera to a NAS, with progress, speed and verification results](docs/media/transfer-en.png)
 
-*0.2.1 stable · Build 18 · Sample data* · [Reconnection, import and verification timeline](docs/demo.md#english)
+*0.2.1 stable · Build 23 · Sample data* · [Reconnection, import and verification timeline](docs/demo.md#english)
 
 <details>
 <summary>Watch queued clips transfer when the NAS comes back online</summary>
@@ -31,7 +31,9 @@ NanoIngest runs in the menu bar and skips clips you’ve already imported. By de
 
 Grant access to the camera and destination folders you select. The app is ad hoc signed. Apple hasn’t notarized it, so macOS may block it from opening.
 
-**Upgrading from an older release or a preview?** Finish pending transfers, quit the old app from the menu bar and [back up your settings, ledger and queued files](docs/guide.en.md#install-or-upgrade). All versions share local data. Existing deletion and replacement rules still apply. Run only one version at a time.
+**Build 23 replaces Build 18 under the same 0.2.1 tag.** Check **Settings → General** for `0.2.1 (23)`. Direct upgrades are supported from stable 0.2.0 and 0.2.1. For earlier releases or previews, [review the upgrade guide](docs/guide.en.md#install-or-upgrade) first.
+
+Prefer the pale blue sidebar from 0.2.0? Turn off **Use native macOS style** in **Settings → General**.
 
 <a name="第一次导入"></a>
 
