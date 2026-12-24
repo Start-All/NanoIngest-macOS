@@ -79,7 +79,6 @@ struct ImportWindow: View {
         switch state.screen {
         case .monitor: ImportMonitor()
         case .queue, .history: ImportBrowser().id(state.screen)
-        case .activity: ActivityLog()
         case .rules: RuleSettings()
         case .preferences: PreferencesView()
         }

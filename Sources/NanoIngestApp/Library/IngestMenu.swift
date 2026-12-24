@@ -53,7 +53,7 @@ struct IngestMenu: View {
             show()
         }
         Button("运行日志") {
-            state.navigate(.activity)
+            state.sheet = .activity
             show()
         }
         Button("偏好设置…") {

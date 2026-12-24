@@ -113,7 +113,7 @@ final class LedgerProjectionTests: XCTestCase {
         XCTAssertFalse(results.canEdit(model: model, state: state))
         await results.update(from: model, state: state, input: BrowserInput(model: model, state: state))
         XCTAssertTrue(state.selected.isEmpty)
-        state.navigate(.activity)
+        state.navigate(.monitor)
         XCTAssertFalse(results.canEdit(model: model, state: state))
     }
 

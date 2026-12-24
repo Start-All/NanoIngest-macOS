@@ -6,9 +6,9 @@ enum PreferencePane: Hashable {
 }
 
 enum Workspace: Hashable {
-    case monitor, queue, history, activity, rules, preferences(PreferencePane)
+    case monitor, queue, history, rules, preferences(PreferencePane)
 
-    static let workItems: [Self] = [.monitor, .queue, .history, .activity]
+    static let workItems: [Self] = [.monitor, .queue, .history]
     static let managementItems: [Self] = [.rules, .preferences(.storage)]
 
     func displayTitle(transferring: Bool) -> String {
@@ -20,7 +20,6 @@ enum Workspace: Hashable {
         case .monitor: return String(localized: "概览")
         case .history: return String(localized: "导入账本")
         case .queue: return String(localized: "待传队列")
-        case .activity: return String(localized: "运行日志")
         case .rules: return String(localized: "导入规则")
         case .preferences(.storage): return String(localized: "存储与网络")
         case .preferences: return String(localized: "偏好设置")
@@ -32,7 +31,6 @@ enum Workspace: Hashable {
         case .monitor: return "square.grid.2x2"
         case .history: return "clock.arrow.circlepath"
         case .queue: return "tray.full"
-        case .activity: return "list.bullet.rectangle.portrait"
         case .rules: return "slider.horizontal.3"
         case .preferences(.storage): return "cylinder.split.1x2"
         case .preferences: return "gearshape"

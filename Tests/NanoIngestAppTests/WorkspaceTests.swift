@@ -5,7 +5,7 @@ import NanoIngestCore
 final class WorkspaceTests: XCTestCase {
     @MainActor
     func testSidebarGroupsAndLiveTitle() {
-        XCTAssertEqual(Workspace.workItems, [.monitor, .queue, .history, .activity])
+        XCTAssertEqual(Workspace.workItems, [.monitor, .queue, .history])
         XCTAssertEqual(Workspace.managementItems, [.rules, .preferences(.storage)])
         XCTAssertEqual(Workspace.monitor.displayTitle(transferring: false), Workspace.monitor.title)
         XCTAssertEqual(Workspace.monitor.displayTitle(transferring: true), String(localized: "自动导入"))
@@ -28,13 +28,13 @@ final class WorkspaceTests: XCTestCase {
         XCTAssertFalse(state.settingsSelected)
         state.preference = .notifications
         XCTAssertTrue(state.settingsSelected)
-        state.sheet = .access
-        state.navigate(.activity)
-        XCTAssertEqual(state.screen, .activity)
-        XCTAssertNil(state.sheet)
-        XCTAssertFalse(state.settingsSelected)
+        state.sheet = .activity
+        XCTAssertEqual(state.screen, .preferences(.notifications))
+        XCTAssertTrue(state.settingsSelected)
         state.show(.all)
         XCTAssertEqual(state.screen, .history)
+        XCTAssertNil(state.sheet)
+        XCTAssertFalse(state.settingsSelected)
     }
 
     @MainActor

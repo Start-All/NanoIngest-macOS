@@ -14,7 +14,7 @@
 
 The source and destination move below the progress ring during a transfer, then return to their original positions. Blue tracks writing and green tracks read-back. Check the Import Ledger for the verification result. To update progress directly and stop the sidebar highlight from sliding, turn on **System Settings → Accessibility → Display → Reduce motion**.
 
-The screenshots show Build 15. **Workspace** lists Overview, Transfer Queue, Import Ledger and Activity Log. Overview reads **Auto Import** during a transfer. **Manage** opens Import Rules and Storage & Network. At the bottom, **Settings** opens General preferences and the question mark opens Help & Access. Both videos show the earlier Build 14 sidebar.
+The screenshots show Build 15. **Workspace** lists Overview, Transfer Queue and Import Ledger. Overview reads **Auto Import** during a transfer. **Manage** opens Import Rules and Storage & Network. At the bottom, **Settings** opens General preferences and the question mark opens Help & Access. Both videos show the earlier Build 14 sidebar.
 
 ## Choose a build
 
@@ -85,7 +85,7 @@ The default templates are `{yyyy}/{yyyy-MM-dd}` and `{originalName}`. Preview th
 | Camera not found | Check Finder, then **Import Rules → Device matching and scan scope**. Review volume name, UUID, removable and USB filters and the relative directory. Test read access under **Help & Access**. |
 | Destination offline | Review the local queue and limit in **Storage & Network**. Direct-only mode cannot stage files. If delivery stalls, check that the original rule is enabled and both the original destination and queue are accessible. |
 | Automatically connect to a NAS | Mount the share, then enable **Connect to SMB when needed**. Use a URL such as `smb://nas.example/Media`. Authenticate in Finder. Bonjour defaults to the hostname. Enter the advertised service name if it differs. |
-| Transfer or verification failed | Keep camera originals and staged copies. Open **Activity Log** in Workspace for the last 60 events since launch. Back up unreadable settings or ledger files before attempting recovery. |
+| Transfer or verification failed | Keep camera originals and staged copies. Choose **NanoIngest → Activity Log** in the menu bar to see the last 60 events since launch. Back up unreadable settings or ledger files before attempting recovery. |
 | Change language | In **System Settings → General → Language & Region → Applications**, select NanoIngest and choose English or Simplified Chinese. Quit and reopen the app. |
 
 ## Settings and privacy
