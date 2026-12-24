@@ -334,6 +334,7 @@
 "使用系统时区" = "Use System Time Zone";
 "保存地址" = "Save Address";
 "保留原件" = "Keep originals";
+"设置" = "Settings";
 "偏好设置" = "Preferences";
 "偏好设置…" = "Preferences…";
 "允许删除" = "Allow Deletion";
@@ -381,7 +382,6 @@
 "已导入 %lld 个，已暂存 %lld 个 · %@" = "%lld imported, %lld queued · %@";
 "已开启" = "On";
 "已开启永久删除。直传时将强制执行 SHA-256 校验。" = "Permanent deletion is on. Direct copies require SHA-256 verification.";
-"已暂停" = "Paused";
 "已暂存" = "Queued";
 "已暂存在此 Mac · %@" = "Stored on this Mac · %@";
 "已补传" = "Delivered";
@@ -450,11 +450,9 @@
 "移除机器人令牌？" = "Remove the bot token?";
 "等待相机连接" = "Waiting for Camera";
 "等待补传" = "Waiting to transfer";
-"等待设置" = "Setup needed";
 "管理" = "MANAGE";
 "编辑规则" = "Edit Rule";
 "网络共享" = "Network Share";
-"自动导入已开启" = "Auto Import on";
 "自动导入已开启。在相机上选择文件传输即可开始。" = "Auto Import is on. Select File Transfer on your camera to begin.";
 "自定义…" = "Custom…";
 "自定义命名与日期" = "Custom naming and dates";

@@ -35,7 +35,7 @@ struct NanoIngestApplication: App {
                 }
                 CommandGroup(replacing: .appSettings) {
                     Button("偏好设置…") {
-                        delegate.library.navigate(.preferences)
+                        delegate.library.preferences(.general)
                         delegate.show()
                     }.keyboardShortcut(",")
                 }

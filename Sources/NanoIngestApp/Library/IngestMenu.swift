@@ -53,11 +53,11 @@ struct IngestMenu: View {
             show()
         }
         Button("运行日志") {
-            state.sheet = .activity
+            state.navigate(.activity)
             show()
         }
         Button("偏好设置…") {
-            state.navigate(.preferences)
+            state.preferences(.general)
             show()
         }
         .keyboardShortcut(",")

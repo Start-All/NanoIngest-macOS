@@ -14,6 +14,8 @@
 
 The source and destination move below the progress ring during a transfer, then return to their original positions. Blue tracks writing and green tracks read-back. Check the Import Ledger for the verification result. To update progress directly and stop the sidebar highlight from sliding, turn on **System Settings → Accessibility → Display → Reduce motion**.
 
+The screenshots show the current preview branch. **Workspace** lists Overview, Transfer Queue, Import Ledger and Activity Log. Overview reads **Auto Import** during a transfer. **Manage** opens Import Rules and Storage & Network. At the bottom, **Settings** opens General preferences and the question mark opens Help & Access. The Build 14 download and videos use an earlier sidebar layout.
+
 ## Choose a build
 
 This guide covers **0.2.0-preview.2 · Build 14** in English and Simplified Chinese. The download requires **Apple Silicon and macOS 14 or later**. It has an ad hoc signature and no Apple notarization. macOS may block it. You can [build from source](#build-and-test). The release page lists the SHA-256 digest of the ZIP.

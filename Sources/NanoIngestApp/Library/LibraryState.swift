@@ -5,15 +5,24 @@ enum PreferencePane: Hashable {
     case general, storage, notifications, data
 }
 
-enum Workspace: Hashable, CaseIterable {
-    case monitor, history, queue, rules, preferences
+enum Workspace: Hashable {
+    case monitor, queue, history, activity, rules, preferences(PreferencePane)
+
+    static let workItems: [Self] = [.monitor, .queue, .history, .activity]
+    static let managementItems: [Self] = [.rules, .preferences(.storage)]
+
+    func displayTitle(transferring: Bool) -> String {
+        self == .monitor && transferring ? String(localized: "自动导入") : title
+    }
 
     var title: String {
         switch self {
         case .monitor: return String(localized: "概览")
         case .history: return String(localized: "导入账本")
         case .queue: return String(localized: "待传队列")
+        case .activity: return String(localized: "运行日志")
         case .rules: return String(localized: "导入规则")
+        case .preferences(.storage): return String(localized: "存储与网络")
         case .preferences: return String(localized: "偏好设置")
         }
     }
@@ -23,7 +32,9 @@ enum Workspace: Hashable, CaseIterable {
         case .monitor: return "square.grid.2x2"
         case .history: return "clock.arrow.circlepath"
         case .queue: return "tray.full"
+        case .activity: return "list.bullet.rectangle.portrait"
         case .rules: return "slider.horizontal.3"
+        case .preferences(.storage): return "cylinder.split.1x2"
         case .preferences: return "gearshape"
         }
     }
@@ -42,9 +53,22 @@ final class LibraryState: ObservableObject {
     @Published var query = HistoryQuery(order: .newest)
     @Published var inspector = false
     @Published var sheet: ImportSheet?
-    @Published var preference: PreferencePane = .general
     @Published var profileID: UUID?
     @Published var selected = Set<LedgerProjection.Item.ID>()
+
+    // Sidebar shortcuts and the segmented picker share one selection.
+    var preference: PreferencePane {
+        get {
+            if case .preferences(let pane) = screen { return pane }
+            return .general
+        }
+        set { preferences(newValue) }
+    }
+
+    var settingsSelected: Bool {
+        if case .preferences(let pane) = screen { return pane != .storage }
+        return false
+    }
 
     func navigate(_ screen: Workspace) {
         sheet = nil
@@ -70,8 +94,7 @@ final class LibraryState: ObservableObject {
     }
 
     func preferences(_ pane: PreferencePane) {
-        preference = pane
-        navigate(.preferences)
+        navigate(.preferences(pane))
     }
 
     func show(_ filter: HistoryFilter) {

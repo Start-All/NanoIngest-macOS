@@ -9,7 +9,7 @@ struct ImportWindow: View {
     var subtitle: String? = nil
 
     private var title: String {
-        state.screen == .monitor && model.showsTransfer ? String(localized: "自动导入") : state.screen.title
+        state.screen.displayTitle(transferring: model.showsTransfer)
     }
 
     var body: some View {
@@ -79,6 +79,7 @@ struct ImportWindow: View {
         switch state.screen {
         case .monitor: ImportMonitor()
         case .queue, .history: ImportBrowser().id(state.screen)
+        case .activity: ActivityLog()
         case .rules: RuleSettings()
         case .preferences: PreferencesView()
         }
@@ -108,12 +109,9 @@ struct WorkspaceSidebar: View {
             ScrollView {
                 VStack(alignment: .leading, spacing: 3) {
                     heading(String(localized: "工作区"))
-                    item(.monitor)
-                    item(.history)
-                    item(.queue)
+                    ForEach(Workspace.workItems, id: \.self) { item($0) }
                     heading(String(localized: "管理")).padding(.top, 16)
-                    item(.rules)
-                    item(.preferences)
+                    ForEach(Workspace.managementItems, id: \.self) { item($0) }
                 }
                 .backgroundPreferenceValue(SidebarBounds<Workspace>.self) { selected in
                     GeometryReader { proxy in
@@ -162,7 +160,7 @@ struct WorkspaceSidebar: View {
                     .foregroundStyle(active ? accent : Color.primary.opacity(0.75)).frame(width: 24)
                     .padding(.trailing, 12)
                     .accessibilityHidden(true)
-                Text(screen.title)
+                Text(screen.displayTitle(transferring: model.showsTransfer))
                     .font(.system(size: 17, weight: active ? .medium : .regular))
                     .allowsTightening(true)
                     .lineLimit(1).minimumScaleFactor(0.8)
@@ -193,49 +191,53 @@ struct WorkspaceSidebar: View {
 }
 
 private struct SidebarFooter: View {
-    @EnvironmentObject private var model: AppModel
     @EnvironmentObject private var state: LibraryState
+    @Environment(\.interfaceMotion) private var motion
+    @State private var hovering = false
 
     var body: some View {
-        VStack(alignment: .leading, spacing: 16) {
+        HStack(spacing: 6) {
+            Button {
+                state.preferences(.general)
+            } label: {
+                HStack(spacing: 12) {
+                    Image(systemName: "gearshape")
+                        .font(.system(size: 20))
+                        .foregroundStyle(state.settingsSelected ? Color.accentColor : .primary.opacity(0.75))
+                        .frame(width: 24)
+                        .accessibilityHidden(true)
+                    Text("设置")
+                        .font(.system(size: 17, weight: state.settingsSelected ? .medium : .regular))
+                }
+                .padding(.horizontal, 11)
+                .frame(maxWidth: .infinity, minHeight: 39, alignment: .leading)
+                .background {
+                    RoundedRectangle(cornerRadius: 10, style: .continuous)
+                        .fill(state.settingsSelected ? Color.accentColor.opacity(0.17)
+                              : Color.primary.opacity(hovering ? 0.065 : 0))
+                        .animation(motion.hover, value: hovering)
+                        .animation(motion.feedback, value: state.settingsSelected)
+                }
+                .contentShape(Rectangle())
+            }
+            .buttonStyle(.plain)
+            .onHover { hovering = $0 }
+            .accessibilityAddTraits(state.settingsSelected ? .isSelected : [])
+            .help("偏好设置")
             Button {
                 state.sheet = .access
             } label: {
-                Label("帮助与权限", systemImage: "questionmark.circle")
-                    .font(.system(size: 16))
-                    .frame(maxWidth: .infinity, alignment: .leading)
+                Image(systemName: "questionmark.circle")
+                    .font(.system(size: 20))
+                    .frame(width: 39, height: 39)
                     .contentShape(Rectangle())
             }
             .buttonStyle(.plain)
+            .accessibilityLabel("帮助与权限")
+            .help("帮助与权限")
             .keyboardShortcut("/", modifiers: .command)
-            Divider()
-            HStack(alignment: .firstTextBaseline, spacing: 9) {
-                Circle().fill(status.1).frame(width: 7, height: 7)
-                    .alignmentGuide(.firstTextBaseline) { $0[VerticalAlignment.center] + 4 }
-                    .accessibilityHidden(true)
-                VStack(alignment: .leading, spacing: 4) {
-                    Text(status.0).font(.system(size: 14, weight: .medium)).lineLimit(2)
-                    Text(verbatim: "v\(version)  ·  Preview")
-                        .font(.system(size: 12))
-                        .foregroundStyle(.secondary)
-                }
-            }
         }
-        .padding(.horizontal, 10)
-        .padding(.vertical, 20)
-    }
-
-    private var version: String {
-        Bundle.main.object(forInfoDictionaryKey: "CFBundleShortVersionString") as? String ?? "0.2.0"
-    }
-
-    private var status: (String, Color) {
-        if model.blockingIssue != nil || model.activity == .issue { return (String(localized: "需要处理"), .orange) }
-        if model.isWorking { return (model.menuStatus, .accentColor) }
-        if model.needsPairing { return (String(localized: "等待设置"), .orange) }
-        if !model.configuration.importOnConnect || model.automaticRules.isEmpty { return (String(localized: "已暂停"), .secondary) }
-        if !model.library.queued.isEmpty { return (String(localized: "等待补传"), .orange) }
-        return (String(localized: "自动导入已开启"), .green)
+        .padding(.bottom, 17)
     }
 }
 

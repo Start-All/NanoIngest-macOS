@@ -85,7 +85,7 @@ struct RenderImports {
             window.styleMask = [.titled, .closable, .miniaturizable, .resizable, .fullSizeContentView]
             window.toolbarStyle = .unified
             window.titleVisibility = .hidden
-            window.title = model.showsTransfer ? String(localized: "自动导入") : state.screen.title
+            window.title = state.screen.displayTitle(transferring: model.showsTransfer)
             window.appearance = app.appearance
             let width = Double(env["DEMO_WIDTH"] ?? "") ?? (state.inspector ? 1312 : 1120)
             let height = Double(env["DEMO_HEIGHT"] ?? "") ?? (state.inspector ? 764 : 744)

@@ -4,9 +4,42 @@ import NanoIngestCore
 
 final class WorkspaceTests: XCTestCase {
     @MainActor
+    func testSidebarGroupsAndLiveTitle() {
+        XCTAssertEqual(Workspace.workItems, [.monitor, .queue, .history, .activity])
+        XCTAssertEqual(Workspace.managementItems, [.rules, .preferences(.storage)])
+        XCTAssertEqual(Workspace.monitor.displayTitle(transferring: false), Workspace.monitor.title)
+        XCTAssertEqual(Workspace.monitor.displayTitle(transferring: true), String(localized: "自动导入"))
+        for page in Workspace.workItems.dropFirst() + Workspace.managementItems {
+            XCTAssertEqual(page.displayTitle(transferring: true), page.title)
+        }
+    }
+
+    @MainActor
+    func testStorageShortcutAndSettingsPickerShareSelection() {
+        let state = LibraryState()
+        state.navigate(.preferences(.storage))
+        XCTAssertEqual(state.preference, .storage)
+        XCTAssertFalse(state.settingsSelected)
+        state.preferences(.general)
+        XCTAssertTrue(state.settingsSelected)
+        XCTAssertEqual(state.preference, .general)
+        state.preference = .storage
+        XCTAssertEqual(state.screen, .preferences(.storage))
+        XCTAssertFalse(state.settingsSelected)
+        state.preference = .notifications
+        XCTAssertTrue(state.settingsSelected)
+        state.sheet = .access
+        state.navigate(.activity)
+        XCTAssertEqual(state.screen, .activity)
+        XCTAssertNil(state.sheet)
+        XCTAssertFalse(state.settingsSelected)
+        state.show(.all)
+        XCTAssertEqual(state.screen, .history)
+    }
+
+    @MainActor
     func testOnlyTheOverviewChangesBetweenIdleAndTransferring() {
         let state = LibraryState()
-        XCTAssertEqual(Workspace.allCases, [.monitor, .history, .queue, .rules, .preferences])
         XCTAssertEqual(state.screen, .monitor)
         let configuration = AppConfiguration()
         let id = configuration.profiles[0].id
@@ -62,7 +95,7 @@ final class WorkspaceTests: XCTestCase {
         XCTAssertTrue(state.inspector)
         state.preferences(.storage)
         XCTAssertEqual(state.preference, .storage)
-        XCTAssertEqual(state.screen, .preferences)
+        XCTAssertEqual(state.screen, .preferences(.storage))
         XCTAssertFalse(state.inspector)
         XCTAssertTrue(state.selected.isEmpty)
         state.sheet = .access
