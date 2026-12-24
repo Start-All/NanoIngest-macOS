@@ -14,13 +14,13 @@ func require(_ condition: Bool, _ reason: String) {
 }
 
 let root = URL(fileURLWithPath: CommandLine.arguments.dropFirst().first ?? "docs/media", isDirectory: true)
-let names = ["overview", "setup", "transfer", "ledger", "offline"]
+let names = ["overview", "setup", "transfer", "ledger", "import", "offline"]
 let languages = ["en", "zh-Hans"]
 var expected = Set<String>()
 var frames = 0
 
 for scene in names {
-    let animated = scene == "offline"
+    let animated = scene == "import" || scene == "offline"
     var reference: [Double]?
     for language in languages {
         let name = scene + "-" + language + (animated ? ".gif" : ".png")

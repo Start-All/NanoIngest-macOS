@@ -4,20 +4,26 @@
 
 [Home](../README.md) · [User guide](guide.en.md) · [简体中文](#简体中文)
 
-The screenshots and animation show **0.2.1 in Blue Mist**. To match this view, open **Settings → General** and turn off **Use native macOS style**.
+The screenshots and animations show **0.2.1 in Blue Mist**. To match this view, open **Settings → General** and turn off **Use native macOS style**.
 
-## Offline transfers
+## Automatic camera import
 
 [First setup](media/setup-en.png) · [Overview](media/overview-en.png) · [Direct import](media/transfer-en.png) · [Import Ledger](media/ledger-en.png)
 
 <picture>
   <source media="(prefers-reduced-motion: reduce)" srcset="media/transfer-en.png">
-  <img src="media/offline-en.gif" alt="Two sample clips transfer from the Mac and pass verification in the Blue Mist interface.">
+  <img src="media/import-en.gif" alt="NanoIngest 0.2.1 in Blue Mist. A sample clip imports directly from Osmo Nano to the NAS, passes read-back verification and appears in Import Ledger.">
 </picture>
+
+When the Osmo Nano connects, NanoIngest scans for new clips. The blue ring tracks the direct copy to the NAS. The green ring tracks read-back verification. Once the check passes, the 1.48 GB clip appears in Recent Files and Import Ledger. The local queue stays empty.
+
+## Offline transfers
+
+[Watch the offline transfer demo](media/offline-en.gif) · [How the queue works](guide.en.md#overview-and-transfer-queue)
 
 The camera is already disconnected. Two files totaling 2.35 GB are waiting on the Mac. When the destination comes online, the 870 MB file transfers first, followed by the 1.48 GB file. Blue shows the write phase. Green shows read-back verification. Each file leaves the queue after it finishes. Overview then reports two successful SHA-256 checks.
 
-The videos, screenshots and GIF use [fictional devices, permissions, paths and transfer samples](../Tools/Demo/Model.swift). Offscreen rendering gives some system controls their inactive appearance.
+The videos, screenshots and GIFs use [fictional devices, permissions, paths and transfer samples](../Tools/Demo/Model.swift). Offscreen rendering gives some system controls their inactive appearance.
 
 [See the stable 0.1.2 interface](https://github.com/Start-All/NanoIngest-macOS/blob/0.1.2/docs/demo.md#english)
 
@@ -61,14 +67,20 @@ The script builds an isolated entry point with an empty data directory per langu
 
 截图和动图展示的是 **0.2.1 实验版的雾蓝样式**。在「设置 → 通用」中关闭「使用 macOS 原生样式」即可切换到图中的界面。
 
-### 离线补传
+### 相机自动导入
 
 [第一次设置](media/setup-zh-Hans.png) · [日常概览](media/overview-zh-Hans.png) · [相机直传](media/transfer-zh-Hans.png) · [导入账本](media/ledger-zh-Hans.png)
 
 <picture>
   <source media="(prefers-reduced-motion: reduce)" srcset="media/transfer-zh-Hans.png">
-  <img src="media/offline-zh-Hans.gif" alt="雾蓝样式下，Mac 补传并校验两段模拟视频。">
+  <img src="media/import-zh-Hans.gif" alt="0.2.1 雾蓝界面。接入 Osmo Nano 后，应用自动把一段模拟视频直传到 NAS，回读校验并写入导入账本。">
 </picture>
+
+Osmo Nano 接入后，应用会扫描新素材。蓝色圆环显示从相机直传到 NAS 的写入进度，绿色圆环显示回读校验进度。校验通过后，这段 1.48 GB 的视频才会出现在「最近文件」和「导入账本」里。整个过程无需本地暂存。
+
+### 离线补传
+
+[查看离线补传动图](media/offline-zh-Hans.gif) · [了解待传队列](guide.md#概览和队列)
 
 示例中的相机已经断开。两段文件共 2.35 GB，暂存在 Mac 上。目标上线后，先传输 870 MB 的文件，再传输 1.48 GB 的文件。蓝色圆环表示写入，绿色圆环表示回读校验。每个文件完成后，待传计数才会减少。最后概览显示两份副本都通过了 SHA-256 校验。
 

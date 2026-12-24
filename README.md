@@ -27,10 +27,10 @@
   <a href="docs/demo.md#english">
     <picture>
       <source media="(prefers-reduced-motion: reduce)" srcset="docs/media/transfer-en.png">
-      <img src="docs/media/offline-en.gif" width="820" alt="NanoIngest 0.2.1 in Blue Mist. Two sample clips transfer from the Mac and pass verification after the NAS reconnects.">
+      <img src="docs/media/import-en.gif" width="820" alt="NanoIngest 0.2.1 in Blue Mist. A sample clip imports directly from Osmo Nano to the NAS, passes read-back verification and appears in Import Ledger.">
     </picture>
   </a><br>
-  <sub><a href="https://github.com/Start-All/NanoIngest-macOS/releases/tag/0.2.1"><strong>0.2.1 Experimental</strong></a> &nbsp;·&nbsp; Blue Mist &nbsp;·&nbsp; Sample data</sub>
+  <sub><a href="https://github.com/Start-All/NanoIngest-macOS/releases/tag/0.2.1"><strong>0.2.1 Experimental</strong></a> &nbsp;·&nbsp; Blue Mist &nbsp;·&nbsp; Auto Import</sub>
 </p>
 
 ## Where your clips go
@@ -104,7 +104,7 @@ Choose a folder and naming template for each destination. You can also request a
 
 To use **Blue Mist** as shown above, turn off **Use native macOS style** under **Settings → General** in 0.2.1.
 
-[0.2.1 guide](docs/guide.en.md) · [Offline demo](docs/demo.md#english) · [Overview](docs/media/overview-en.png) · [Import Ledger](docs/media/ledger-en.png)
+[0.2.1 guide](docs/guide.en.md) · [Auto Import demo](docs/demo.md#english) · [Overview](docs/media/overview-en.png) · [Import Ledger](docs/media/ledger-en.png)
 
 <details>
 <summary><strong>Preview a direct import</strong> · 0.2.1 Blue Mist · Sample data</summary>

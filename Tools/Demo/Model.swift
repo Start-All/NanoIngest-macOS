@@ -37,26 +37,33 @@ enum Samples {
                 status: i < pending ? .staged : (same ? .skipped : .imported),
                 mediaDate: time, mediaTimeZoneIdentifier: "Etc/UTC", updatedAt: updated)
         }
+        // The newest clip moves from the camera to the ledger only after read-back.
+        let cameraClip = files[0]
+        let beforeCommit = ["waiting", "scanning", "direct", "verify"].contains(scene)
+        let afterCommit = ["recorded", "imported", "receipt"].contains(scene)
+        let cameraImport = beforeCommit || afterCommit
+        if cameraImport { precondition(pending == 0) }
         let resuming = ["resume", "resumeCheck", "complete", "queueInspector", "queueTransfer"].contains(scene)
         var stats = TransferStatistics()
         stats.begin(profileID: profile.id, resuming: resuming, date: now.addingTimeInterval(-260))
-        let delivered = files.filter { $0.status == .imported }
-        for file in delivered.prefix(resuming ? 2 - pending : 8).reversed() { stats.stored(file) }
+        if !cameraImport {
+            let delivered = files.filter { $0.status == .imported }
+            for file in delivered.prefix(resuming ? 2 - pending : 8).reversed() { stats.stored(file) }
+        }
         var sample: TransferProgress?
         if let percent {
             let index = max(0, pending - 1)
-            let bytes = resuming ? sizes[index] * 1_000_000 : 2_480_000_000
+            let bytes = cameraImport ? cameraClip.sourceByteCount : (resuming ? sizes[index] * 1_000_000 : 2_480_000_000)
             let position = bytes * Int64(percent) / 100
-            let reading = scene == "verify" || scene == "resumeCheck"
-            // Shift the rate trace forward as the file advances. The direct
-            // still uses a fixed reference point at 67 percent.
+            let reading = ["verify", "recorded", "resumeCheck"].contains(scene)
+            // Advance the rolling trace with the byte counter for each phase.
             let speed = reading ? 92.0 : (pending == 2 ? 39.0 : 46.0)
             let tick = Double(position) / (speed * 500_000)
             var cursor = position
             var samples = [TransferProgress]()
             for indexInTime in (0...60).reversed() {
                 var item = TransferProgress(profileName: profile.name,
-                    filename: resuming ? name(index) : "DJI_20260117_143802.MP4",
+                    filename: cameraImport ? cameraClip.name : (resuming ? name(index) : "DJI_20260117_143802.MP4"),
                     completedBytes: reading ? bytes : cursor, totalBytes: bytes, profileID: profile.id,
                     writingToQueue: scene == "staging", readBackBytes: reading ? cursor : nil)
                 item.destinationSubfolder = "2026-01-17"
@@ -64,7 +71,7 @@ enum Samples {
                 let phase = Double(indexInTime)
                 let slope = min(1, phase / 10) * 11 + phase * 0.19
                 let rate = 15.0 + slope + 6 * sin((phase - 6) / 4.2) + 2 * cos(phase / 1.8) + 2 * sin(phase * 2.33)
-                if resuming {
+                if resuming || cameraImport {
                     let t = tick + phase - 60
                     let motion = 1 + 0.13 * sin(t / 3.5) + 0.06 * cos(t / 1.8) + 0.04 * sin(t * 2.35)
                     cursor -= Int64(speed * motion * 500_000)
@@ -75,13 +82,15 @@ enum Samples {
             }
             for (index, item) in samples.reversed().enumerated() { stats.observe(item, uptime: Double(index) * 0.5) }
             sample = samples.first
-        } else { stats.finish([], date: now) }
+        }
+        if afterCommit { stats.stored(cameraClip) }
+        if sample == nil { stats.finish([], date: now) }
         let model = AppModel(preview: configuration, statistics: stats)
-        model.ledgerRecords = files
+        model.ledgerRecords = beforeCommit ? Array(files.dropFirst()) : files
         let camera = VolumeDescriptor(mountURL: URL(fileURLWithPath: "/Volumes/CameraDemo", isDirectory: true),
             volumeName: "Osmo Nano", deviceVendor: "DJI", deviceModel: "Osmo Nano", deviceProtocol: "USB", isRemovable: true)
         let offline = scene == "offline" || scene == "staging"
-        let attached = !resuming && !["offline", "idle", "queue"].contains(scene)
+        let attached = !resuming && !["offline", "idle", "waiting", "queue"].contains(scene)
         let target = VolumeDescriptor(mountURL: URL(fileURLWithPath: "/Volumes/ExampleNAS", isDirectory: true),
                                       volumeName: "ExampleNAS", isNetwork: true)
         model.mountedVolumes = (attached ? [camera] : []) + (offline ? [] : [target])
@@ -92,13 +101,19 @@ enum Samples {
         model.stagingAccess = .granted(String(localized: "本地待传文件夹存在且系统报告为可写"))
         model.ruleAccess[profile.id] = RuleAccess(source: sourceAccess, destination: destinationAccess)
         model.notificationAccess = .notConfigured(String(localized: "未启用 macOS 通知"))
-        if scene == "idle" {
+        if scene == "idle" || scene == "waiting" {
             model.activity = .idle
             model.resetStatistics()
+        } else if scene == "scanning" {
+            model.resetStatistics()
+            model.isWorking = true
+            model.activity = .scanning
+            model.statusText = String(localized: "正在检查 \(camera.volumeName)")
+            model.detailText = String(localized: "确认是否存在需要传输的新素材")
         } else if let sample {
             model.isWorking = true
             model.activity = resuming ? .resuming : .importing
-            model.progress = sample
+            model.progress = scene == "recorded" ? nil : sample
         } else if pending > 0 {
             model.statusText = scene == "offline" ? String(localized: "目标离线") : String(localized: "等待补传")
             model.activity = .staged
@@ -106,6 +121,9 @@ enum Samples {
             model.presentImportResult()
         }
         switch scene {
+        case "receipt":
+            state.navigate(.history)
+            state.selected = [.file(cameraClip.id)]
         case "inspector":
             state.navigate(.history)
             state.selected = [.file(model.ledgerRecords[2].id)]

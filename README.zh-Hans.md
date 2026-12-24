@@ -26,10 +26,10 @@
   <a href="docs/demo.md#简体中文">
     <picture>
       <source media="(prefers-reduced-motion: reduce)" srcset="docs/media/transfer-zh-Hans.png">
-      <img src="docs/media/offline-zh-Hans.gif" width="820" alt="0.2.1 雾蓝界面。NAS 恢复连接后，Mac 依次补传并校验两段模拟视频。">
+      <img src="docs/media/import-zh-Hans.gif" width="820" alt="0.2.1 雾蓝界面。接入 Osmo Nano 后，应用自动把一段模拟视频直传到 NAS，回读校验并写入导入账本。">
     </picture>
   </a><br>
-  <sub><a href="https://github.com/Start-All/NanoIngest-macOS/releases/tag/0.2.1"><strong>0.2.1 实验版</strong></a> &nbsp;·&nbsp; 雾蓝 &nbsp;·&nbsp; 模拟数据</sub>
+  <sub><a href="https://github.com/Start-All/NanoIngest-macOS/releases/tag/0.2.1"><strong>0.2.1 实验版</strong></a> &nbsp;·&nbsp; 雾蓝 &nbsp;·&nbsp; 自动导入 &nbsp;·&nbsp; 模拟数据</sub>
 </p>
 
 ## 素材会存到哪里
@@ -101,7 +101,7 @@
 
 要使用首页展示的**雾蓝**样式，请在 0.2.1 的「设置 → 通用」中关闭「使用 macOS 原生样式」。
 
-[0.2.1 指南](docs/guide.md) · [补传演示](docs/demo.md#简体中文) · [概览](docs/media/overview-zh-Hans.png) · [导入账本](docs/media/ledger-zh-Hans.png)
+[0.2.1 指南](docs/guide.md) · [自动导入演示](docs/demo.md#简体中文) · [概览](docs/media/overview-zh-Hans.png) · [导入账本](docs/media/ledger-zh-Hans.png)
 
 <details>
 <summary><strong>查看相机直传界面</strong> · 0.2.1 雾蓝 · 模拟数据</summary>

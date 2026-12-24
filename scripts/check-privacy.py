@@ -43,8 +43,8 @@ IP = re.compile(
 
 # Match the output of Tools/Demo/Render.swift, not arbitrary files with an image signature.
 DEMOS = {
-    f"docs/media/{scene}-{language}." + ("gif" if scene == "offline" else "png")
-    for scene in ("setup", "overview", "transfer", "ledger", "offline")
+    f"docs/media/{scene}-{language}." + ("gif" if scene in ("import", "offline") else "png")
+    for scene in ("setup", "overview", "transfer", "ledger", "import", "offline")
     for language in ("en", "zh-Hans")
 }
 PNG = b"\x89PNG\r\n\x1a\n"

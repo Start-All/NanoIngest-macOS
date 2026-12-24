@@ -95,6 +95,20 @@ struct RenderImports {
                 precondition(model.library.queuedBytes == [0, 1_480_000_000, 2_350_000_000][pending])
                 if scene != "offline" { precondition(model.statistics.verified == 2 - pending) }
             }
+            if ["waiting", "scanning", "direct", "verify", "recorded", "imported", "receipt"].contains(scene) {
+                let committed = ["recorded", "imported", "receipt"].contains(scene)
+                let clip = "DJI_20260117_143529.MP4"
+                precondition(model.mountedVolumes.contains { !$0.isNetwork } == (scene != "waiting"))
+                precondition(model.mountedVolumes.contains { $0.isNetwork })
+                precondition(!model.statistics.resuming && model.library.queued.isEmpty)
+                precondition(model.ledgerRecords.contains { $0.name == clip } == committed)
+                precondition(model.statistics.verified == (committed ? 1 : 0))
+                if let route = model.currentRoute {
+                    precondition(route.filename == clip && !route.writingToQueue)
+                    precondition((route.readBackBytes != nil) == (scene != "direct"))
+                }
+                if scene == "imported" { precondition(model.showsVerifiedCompletion) }
+            }
             let sampleLabel = english ? "Sample data" : "模拟数据"
             let root = SampleContent(scene: scene, sampleLabel: sampleLabel)
                 .defaultAppStorage(defaults)
@@ -175,30 +189,9 @@ struct RenderImports {
             precondition(CGImageDestinationFinalize(png))
         }
 
-        if let selection = env["DEMO_VIEWS"] {
-            for scene in selection.split(separator: ",").map(String.init) {
-                precondition(!scene.isEmpty && scene.allSatisfy { $0.isASCII && $0.isLetter })
-                let moving = ["direct", "resume", "resumeCheck", "staging", "verify", "queueTransfer", "queueInspector"].contains(scene)
-                let queued = ["direct", "verify", "resume", "resumeCheck", "offline", "storage", "inspector",
-                              "queue", "queueTransfer", "queueInspector"].contains(scene)
-                save(scene, capture(scene, percent: moving ? 67 : nil, pending: queued ? 2 : 0))
-            }
-        } else {
-            save("setup", capture("setup"))
-            save("overview", capture("idle"))
-            save("transfer", capture("direct", percent: 67, pending: 2))
-            save("ledger", capture("inspector", pending: 2))
-            var timeline: [(String, Int, Int?, Double)] = [("offline", 2, nil, 2.6)]
-            for pending in [2, 1] {
-                for value in [8, 16, 24, 32, 41, 49, 58, 67, 76, 85, 94, 100] {
-                    timeline.append(("resume", pending, value, 0.2))
-                }
-                for value in [14, 31, 48, 67, 84, 98] {
-                    timeline.append(("resumeCheck", pending, value, 0.25))
-                }
-            }
-            timeline.append(("complete", 0, nil, 3))
-            let url = output.appendingPathComponent("offline-\(language).gif")
+        typealias Frame = (scene: String, queued: Int, percent: Int?, seconds: Double)
+        func saveAnimation(_ name: String, _ timeline: [Frame]) {
+            let url = output.appendingPathComponent("\(name)-\(language).gif")
             let gif = CGImageDestinationCreateWithURL(url as CFURL, UTType.gif.identifier as CFString, timeline.count, nil)!
             CGImageDestinationSetProperties(gif, [
                 kCGImagePropertyGIFDictionary: [kCGImagePropertyGIFLoopCount: 0]
@@ -218,6 +211,44 @@ struct RenderImports {
                 }
             }
             precondition(CGImageDestinationFinalize(gif))
+        }
+
+        if let selection = env["DEMO_VIEWS"] {
+            for scene in selection.split(separator: ",").map(String.init) {
+                precondition(!scene.isEmpty && scene.allSatisfy { $0.isASCII && $0.isLetter })
+                let moving = ["direct", "resume", "resumeCheck", "staging", "verify", "queueTransfer", "queueInspector"].contains(scene)
+                let queued = ["resume", "resumeCheck", "offline", "storage", "inspector",
+                              "queue", "queueTransfer", "queueInspector"].contains(scene)
+                save(scene, capture(scene, percent: moving ? 67 : nil, pending: queued ? 2 : 0))
+            }
+        } else {
+            save("setup", capture("setup"))
+            save("overview", capture("idle"))
+            save("transfer", capture("direct", percent: 67))
+            save("ledger", capture("inspector", pending: 2))
+            var camera: [Frame] = [("waiting", 0, nil, 0.8), ("scanning", 0, nil, 1)]
+            for value in stride(from: 2, through: 100, by: 2) {
+                camera.append(("direct", 0, value, 0.08))
+            }
+            for value in stride(from: 3, through: 99, by: 3) {
+                camera.append(("verify", 0, value, 0.08))
+            }
+            camera.append(("recorded", 0, 100, 0.8))
+            camera.append(("imported", 0, nil, 1.6))
+            camera.append(("receipt", 0, nil, 2))
+            saveAnimation("import", camera)
+
+            var timeline: [Frame] = [("offline", 2, nil, 2.6)]
+            for pending in [2, 1] {
+                for value in [8, 16, 24, 32, 41, 49, 58, 67, 76, 85, 94, 100] {
+                    timeline.append(("resume", pending, value, 0.2))
+                }
+                for value in [14, 31, 48, 67, 84, 98] {
+                    timeline.append(("resumeCheck", pending, value, 0.25))
+                }
+            }
+            timeline.append(("complete", 0, nil, 3))
+            saveAnimation("offline", timeline)
         }
         let after = try FileManager.default.contentsOfDirectory(atPath: path)
         precondition(after.isEmpty)
