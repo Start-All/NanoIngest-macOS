@@ -1,8 +1,8 @@
 # NanoIngest 使用指南
 
-[返回首页](../README.md) · [English](guide.en.md) · [动效演示](demo.md) · [更新日志](https://github.com/Start-All/NanoIngest-macOS/blob/0.2.0-preview.3/CHANGELOG.md)
+[返回首页](../README.md) · [English](guide.en.md) · [动效演示](demo.md) · [更新日志](https://github.com/Start-All/NanoIngest-macOS/blob/0.2.0-preview.4/CHANGELOG.md)
 
-本指南适用于 **0.2.0-preview.3（Build 15）**。使用其他版本时，请查阅 [0.1.1 正式版指南](https://github.com/Start-All/NanoIngest-macOS/blob/0.1.1/README.md) 或 [0.1.2 预览版指南](https://github.com/Start-All/NanoIngest-macOS/blob/0.1.2-preview.1/README.md)。
+本指南适用于 **0.2.0-preview.4（Build 16）**。使用其他版本时，请查阅 [0.1.1 正式版指南](https://github.com/Start-All/NanoIngest-macOS/blob/0.1.1/README.md) 或 [0.1.2 预览版指南](https://github.com/Start-All/NanoIngest-macOS/blob/0.1.2-preview.1/README.md)。
 
 [第一次导入](#第一次导入) · [概览和队列](#概览和队列) · [读懂导入账本](#读懂导入账本) · [导入规则](#导入规则) · [常见问题](#常见问题) · [设置和隐私](#设置和隐私) · [从源码构建](#从源码构建)
 
@@ -16,14 +16,14 @@
 2. 备份 `~/Library/Application Support/NanoIngest/` 和实际使用的待传目录。导出设置不会备份账本或视频。
 3. 各版共用本地设置和账本。请勿同时运行两个版本。连接相机前，先核对原有的删除、覆盖和通知选项，升级后这些选项仍会生效。
 
-从[预览版发布页](https://github.com/Start-All/NanoIngest-macOS/releases/tag/0.2.0-preview.3)下载 `NanoIngest-0.2.0.zip`。按下方命令核对安装包后解压，将 NanoIngest 移到「应用程序」。启动后在「设置 → 通用」确认版本为 `0.2.0-preview.3 (15)`。
+从[预览版发布页](https://github.com/Start-All/NanoIngest-macOS/releases/tag/0.2.0-preview.4)下载 `NanoIngest-0.2.0.zip`。按下方命令核对安装包后解压，将 NanoIngest 移到「应用程序」。启动后在「设置 → 通用」确认版本为 `0.2.0-preview.4 (16)`。
 
-### 核对 Build 15 安装包的 SHA-256
+### 核对 Build 16 安装包的 SHA-256
 
-保留原文件名，在 ZIP 所在目录运行以下命令。校验成功会显示 `NanoIngest-0.2.0.zip: OK`。如果校验失败，请停止安装并从[发布页](https://github.com/Start-All/NanoIngest-macOS/releases/tag/0.2.0-preview.3)重新下载。
+保留原文件名，在 ZIP 所在目录运行以下命令。校验成功会显示 `NanoIngest-0.2.0.zip: OK`。如果校验失败，请停止安装并从[发布页](https://github.com/Start-All/NanoIngest-macOS/releases/tag/0.2.0-preview.4)重新下载。
 
 ```sh
-echo '0755153e0c8d0cb5a9380f127e2e6a389404259e290ac44a75978d3a9b746712  NanoIngest-0.2.0.zip' | shasum -a 256 -c -
+echo '05596658e0e80c3a1c3277e1be4cee232073c0e1936a1d56c9d9e45ebea40012  NanoIngest-0.2.0.zip' | shasum -a 256 -c -
 ```
 
 ## 第一次导入
@@ -33,7 +33,7 @@ echo '0755153e0c8d0cb5a9380f127e2e6a389404259e290ac44a75978d3a9b746712  NanoInge
 3. 按 macOS 提示授权选定目录，在「帮助与权限」测试读写。开启「自动导入」后，应用会在配对完成时检查已连接的相机。若已关闭，点「立即检查」会按已启用的规则实际导入匹配的视频。
 4. 在「导入账本」选中文件，打开「文件信息」，核对最终路径和「副本校验」。用访达打开目标文件，确认可以播放。
 
-[首次设置](https://raw.githubusercontent.com/Start-All/NanoIngest-macOS/0.2.0-preview.3/docs/media/setup-zh-Hans.png) · [日常概览](https://raw.githubusercontent.com/Start-All/NanoIngest-macOS/0.2.0-preview.3/docs/media/overview-zh-Hans.png) · [导入账本](https://raw.githubusercontent.com/Start-All/NanoIngest-macOS/0.2.0-preview.3/docs/media/ledger-zh-Hans.png)
+[首次设置](https://raw.githubusercontent.com/Start-All/NanoIngest-macOS/0.2.0-preview.4/docs/media/setup-zh-Hans.png) · [日常概览](https://raw.githubusercontent.com/Start-All/NanoIngest-macOS/0.2.0-preview.4/docs/media/overview-zh-Hans.png) · [导入账本](https://raw.githubusercontent.com/Start-All/NanoIngest-macOS/0.2.0-preview.4/docs/media/ledger-zh-Hans.png)
 
 **清卡前**，逐一核对「已导入」记录的目标路径和「副本校验」结果。默认规则下应显示「SHA-256 校验通过」。如果状态是「待补传」，校验的是本机副本，「源文件 SHA-256」只描述原件。
 
@@ -48,7 +48,7 @@ echo '0755153e0c8d0cb5a9380f127e2e6a389404259e290ac44a75978d3a9b746712  NanoInge
 
 「概览」平时显示来源、目标、最近文件和待传空间。传输时，标题切换为「自动导入」。**圆环只显示当前文件、当前阶段的进度**。蓝色表示写入，绿色表示回读。写入达到 100% 后还可能在校验。传输结束后回到概览，浏览其他页面时不会被切走。
 
-![相机已断开，两段暂存素材在目标恢复后依次补传并通过回读校验，队列归零](https://raw.githubusercontent.com/Start-All/NanoIngest-macOS/0.2.0-preview.3/docs/media/offline-zh-Hans.gif)
+![相机已断开，两段暂存素材在目标恢复后依次补传并通过回读校验，队列归零](https://raw.githubusercontent.com/Start-All/NanoIngest-macOS/0.2.0-preview.4/docs/media/offline-zh-Hans.gif)
 
 示例中两份副本共 2.35 GB，目标恢复后从 Mac 依次补传。设备、文件和速率均为[模拟数据](demo.md)，时间经过压缩。
 
@@ -98,7 +98,7 @@ echo '0755153e0c8d0cb5a9380f127e2e6a389404259e290ac44a75978d3a9b746712  NanoInge
 
 ## 设置和隐私
 
-关闭窗口后应用仍在菜单栏运行。可在「偏好设置」管理登录启动、系统通知和 Telegram。Build 15 按选定目录检查权限，无需预先授予完全磁盘访问权限。
+关闭窗口后应用仍在菜单栏运行。可在「偏好设置」管理登录启动、系统通知和 Telegram。Build 16 按选定目录检查权限，无需预先授予完全磁盘访问权限。
 
 - **Telegram 默认关闭。** 启用后可分别选择设备连接、开始传输、完成、暂存、失败、补传和弹出通知。消息可能包含设备名、规则名、日期、文件名或错误信息。在发送测试消息前确认机器人和收件人。
 - 令牌和聊天 ID 以明文保存在本机配置中。设置导出默认排除这两项，仍含路径、文件夹书签和网络位置。只导入可信备份。备份不含账本或素材。
@@ -114,15 +114,15 @@ echo '0755153e0c8d0cb5a9380f127e2e6a389404259e290ac44a75978d3a9b746712  NanoInge
 
 ## 从源码构建
 
-直接构建 `main` 会得到 0.1.2（Build 12）。以下命令将 [Build 15 源码](https://github.com/Start-All/NanoIngest-macOS/tree/0.2.0-preview.3) 下载到新目录，保留现有工作区。
+直接构建 `main` 会得到 0.1.2（Build 12）。以下命令将 [Build 16 源码](https://github.com/Start-All/NanoIngest-macOS/tree/0.2.0-preview.4) 下载到新目录，保留现有工作区。
 
 [![0.2 预览分支构建与测试](https://github.com/Start-All/NanoIngest-macOS/actions/workflows/ci.yml/badge.svg?branch=preview%2F0.2.0)](https://github.com/Start-All/NanoIngest-macOS/actions/workflows/ci.yml?query=branch%3Apreview%2F0.2.0)
 
 构建需要安装完整的 Xcode 26 或更高版本。测试使用临时目录和模拟数据，无需连接相机或 NAS。
 
 ```sh
-git clone --depth 1 --branch 0.2.0-preview.3 https://github.com/Start-All/NanoIngest-macOS.git NanoIngest-preview-3
-cd NanoIngest-preview-3
+git clone --depth 1 --branch 0.2.0-preview.4 https://github.com/Start-All/NanoIngest-macOS.git NanoIngest-preview-4
+cd NanoIngest-preview-4
 export DEVELOPER_DIR=/Applications/Xcode.app/Contents/Developer
 xcrun swift test
 xcrun swift run NanoIngestSelfTest
@@ -130,6 +130,6 @@ zsh scripts/build-app.sh
 python3 scripts/check-package.py dist/NanoIngest-0.2.0.zip
 ```
 
-[Build 15 的 macOS CI](https://github.com/Start-All/NanoIngest-macOS/actions/runs/51502672706) 通过了 148 项单元测试、14 项自测、双语资源检查和打包检查。自动化测试未覆盖实体相机、真实 SMB 共享、Telegram 实际送达或 macOS 14 真机。自行构建的 ZIP 摘要可能与发布附件不同。
+[Build 16 的 macOS CI](https://github.com/Start-All/NanoIngest-macOS/actions/runs/51512538852) 通过了 151 项单元测试、14 项自测、双语资源检查和打包检查。自动化测试未覆盖实体相机、真实 SMB 共享、Telegram 实际送达或 macOS 14 真机。自行构建的 ZIP 摘要可能与发布附件不同。
 
-由 [@Start-All](https://github.com/Start-All) 维护。欢迎通过[贡献指南](https://github.com/Start-All/NanoIngest-macOS/blob/0.2.0-preview.3/CONTRIBUTING.md)参与开发。[实现说明](https://github.com/Start-All/NanoIngest-macOS/blob/0.2.0-preview.3/docs/architecture.md)介绍文件校验、队列恢复和原件清理。源码采用 [MIT 许可证](../LICENSE)。
+由 [@Start-All](https://github.com/Start-All) 维护。欢迎通过[贡献指南](https://github.com/Start-All/NanoIngest-macOS/blob/0.2.0-preview.4/CONTRIBUTING.md)参与开发。[实现说明](https://github.com/Start-All/NanoIngest-macOS/blob/0.2.0-preview.4/docs/architecture.md)介绍文件校验、队列恢复和原件清理。源码采用 [MIT 许可证](../LICENSE)。

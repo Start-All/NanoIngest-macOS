@@ -1,8 +1,8 @@
 # NanoIngest user guide
 
-[Home](english.md) · [简体中文](guide.md) · [Demo](demo.md#english) · [Changelog](https://github.com/Start-All/NanoIngest-macOS/blob/0.2.0-preview.3/docs/changelog.en.md)
+[Home](english.md) · [简体中文](guide.md) · [Demo](demo.md#english) · [Changelog](https://github.com/Start-All/NanoIngest-macOS/blob/0.2.0-preview.4/docs/changelog.en.md)
 
-This guide covers **0.2.0-preview.3 (Build 15)**. For older versions, see the [0.1.1 stable guide](https://github.com/Start-All/NanoIngest-macOS/blob/0.1.1/docs/english.md) or the [0.1.2 preview guide](https://github.com/Start-All/NanoIngest-macOS/blob/0.1.2-preview.1/docs/english.md).
+This guide covers **0.2.0-preview.4 (Build 16)**. For older versions, see the [0.1.1 stable guide](https://github.com/Start-All/NanoIngest-macOS/blob/0.1.1/docs/english.md) or the [0.1.2 preview guide](https://github.com/Start-All/NanoIngest-macOS/blob/0.1.2-preview.1/docs/english.md).
 
 [First import](#first-import) · [Overview and queue](#overview-and-transfer-queue) · [Ledger states](#read-the-import-ledger) · [Import rules](#import-rules) · [Troubleshooting](#troubleshooting) · [Settings and privacy](#settings-and-privacy) · [Build and test](#build-and-test)
 
@@ -16,14 +16,14 @@ The download requires an Apple Silicon Mac with macOS 14 or later. The app uses 
 2. Back up `~/Library/Application Support/NanoIngest/` and the queue folder you use. Exporting settings leaves out the ledger and media.
 3. The versions share settings and an import ledger. Run only one at a time. Review deletion, replacement and notification options before connecting a camera. These settings carry over.
 
-Download `NanoIngest-0.2.0.zip` from the [preview release](https://github.com/Start-All/NanoIngest-macOS/releases/tag/0.2.0-preview.3). Use the command below to verify the ZIP, then unzip it and move NanoIngest to Applications. Launch it and confirm `0.2.0-preview.3 (15)` under **Settings → General**.
+Download `NanoIngest-0.2.0.zip` from the [preview release](https://github.com/Start-All/NanoIngest-macOS/releases/tag/0.2.0-preview.4). Use the command below to verify the ZIP, then unzip it and move NanoIngest to Applications. Launch it and confirm `0.2.0-preview.4 (16)` under **Settings → General**.
 
-### Verify the Build 15 ZIP with SHA-256
+### Verify the Build 16 ZIP with SHA-256
 
-Run this command in the folder containing the ZIP under its original name. Expect `NanoIngest-0.2.0.zip: OK`. If verification fails, stop and download the file again from the [release page](https://github.com/Start-All/NanoIngest-macOS/releases/tag/0.2.0-preview.3).
+Run this command in the folder containing the ZIP under its original name. Expect `NanoIngest-0.2.0.zip: OK`. If verification fails, stop and download the file again from the [release page](https://github.com/Start-All/NanoIngest-macOS/releases/tag/0.2.0-preview.4).
 
 ```sh
-echo '0755153e0c8d0cb5a9380f127e2e6a389404259e290ac44a75978d3a9b746712  NanoIngest-0.2.0.zip' | shasum -a 256 -c -
+echo '05596658e0e80c3a1c3277e1be4cee232073c0e1936a1d56c9d9e45ebea40012  NanoIngest-0.2.0.zip' | shasum -a 256 -c -
 ```
 
 ## First import
@@ -33,7 +33,7 @@ echo '0755153e0c8d0cb5a9380f127e2e6a389404259e290ac44a75978d3a9b746712  NanoInge
 3. Grant access to the selected folders when macOS prompts. With **Auto Import** on, NanoIngest checks connected cameras after pairing. With it off, **Check Now** imports all matching clips under enabled rules. Test reads and writes under **Help & Access**.
 4. Select a clip in **Import Ledger** and open **File Info** to check its destination and verification method. Open the destination file in Finder to check playback.
 
-[First setup](https://raw.githubusercontent.com/Start-All/NanoIngest-macOS/0.2.0-preview.3/docs/media/setup-en.png) · [Overview](https://raw.githubusercontent.com/Start-All/NanoIngest-macOS/0.2.0-preview.3/docs/media/overview-en.png) · [Import Ledger](https://raw.githubusercontent.com/Start-All/NanoIngest-macOS/0.2.0-preview.3/docs/media/ledger-en.png)
+[First setup](https://raw.githubusercontent.com/Start-All/NanoIngest-macOS/0.2.0-preview.4/docs/media/setup-en.png) · [Overview](https://raw.githubusercontent.com/Start-All/NanoIngest-macOS/0.2.0-preview.4/docs/media/overview-en.png) · [Import Ledger](https://raw.githubusercontent.com/Start-All/NanoIngest-macOS/0.2.0-preview.4/docs/media/ledger-en.png)
 
 **Before clearing the camera**, check each final copy. Look for **Imported**, the expected path and **SHA-256 verified** under **Copy verification**. For **Queued** clips, verification covers the local copy. **Source SHA-256** alone tells you only about the original.
 
@@ -48,7 +48,7 @@ Destination    <destination>/2026/2026-01-17/DJI_0001.MP4
 
 Overview normally shows the source, destination, recent files and queue usage. During a transfer its title changes to **Auto Import**. **The ring tracks one phase of the current file.** Blue shows writing and green shows read-back. Verification may still be running after writing reaches 100%. Overview returns to its regular layout when the transfer ends. If you are on another page, you stay there.
 
-![Two queued copies transfer from the Mac and pass read-back verification with the camera disconnected](https://raw.githubusercontent.com/Start-All/NanoIngest-macOS/0.2.0-preview.3/docs/media/offline-en.gif)
+![Two queued copies transfer from the Mac and pass read-back verification with the camera disconnected](https://raw.githubusercontent.com/Start-All/NanoIngest-macOS/0.2.0-preview.4/docs/media/offline-en.gif)
 
 In this example two files totaling 2.35 GB resume from the Mac when the destination returns. The [demo uses sample data](demo.md#english) and compresses transfer time.
 
@@ -114,15 +114,15 @@ Create a bot with `/newbot` in `@BotFather`. Keep its token private. Send `/star
 
 ## Build and test
 
-The `main` branch builds 0.1.2 (Build 12). The commands below clone the [Build 15 source](https://github.com/Start-All/NanoIngest-macOS/tree/0.2.0-preview.3) into a new directory, leaving any existing checkout untouched.
+The `main` branch builds 0.1.2 (Build 12). The commands below clone the [Build 16 source](https://github.com/Start-All/NanoIngest-macOS/tree/0.2.0-preview.4) into a new directory, leaving any existing checkout untouched.
 
 [![0.2 preview build and tests](https://github.com/Start-All/NanoIngest-macOS/actions/workflows/ci.yml/badge.svg?branch=preview%2F0.2.0)](https://github.com/Start-All/NanoIngest-macOS/actions/workflows/ci.yml?query=branch%3Apreview%2F0.2.0)
 
 Use a Mac with a full installation of Xcode 26 or later. The tests use temporary directories and sample data. No camera or NAS is required.
 
 ```sh
-git clone --depth 1 --branch 0.2.0-preview.3 https://github.com/Start-All/NanoIngest-macOS.git NanoIngest-preview-3
-cd NanoIngest-preview-3
+git clone --depth 1 --branch 0.2.0-preview.4 https://github.com/Start-All/NanoIngest-macOS.git NanoIngest-preview-4
+cd NanoIngest-preview-4
 export DEVELOPER_DIR=/Applications/Xcode.app/Contents/Developer
 xcrun swift test
 xcrun swift run NanoIngestSelfTest
@@ -130,6 +130,6 @@ zsh scripts/build-app.sh
 python3 scripts/check-package.py dist/NanoIngest-0.2.0.zip
 ```
 
-[Build 15 on macOS CI](https://github.com/Start-All/NanoIngest-macOS/actions/runs/51502672706) passed 148 unit tests, 14 self-tests, localization checks and package checks. These tests did not cover physical cameras, live SMB shares, Telegram delivery or a Mac running macOS 14. Locally built ZIPs may have different digests from the published asset.
+[Build 16 on macOS CI](https://github.com/Start-All/NanoIngest-macOS/actions/runs/51512538852) passed 151 unit tests, 14 self-tests, localization checks and package checks. These tests did not cover physical cameras, live SMB shares, Telegram delivery or a Mac running macOS 14. Locally built ZIPs may have different digests from the published asset.
 
-Maintained by [@Start-All](https://github.com/Start-All). See [Contributing](https://github.com/Start-All/NanoIngest-macOS/blob/0.2.0-preview.3/docs/contributing.en.md) and [How imports and recovery work](https://github.com/Start-All/NanoIngest-macOS/blob/0.2.0-preview.3/docs/architecture.md#english). Released under the [MIT license](../LICENSE).
+Maintained by [@Start-All](https://github.com/Start-All). See [Contributing](https://github.com/Start-All/NanoIngest-macOS/blob/0.2.0-preview.4/docs/contributing.en.md) and [How imports and recovery work](https://github.com/Start-All/NanoIngest-macOS/blob/0.2.0-preview.4/docs/architecture.md#english). Released under the [MIT license](../LICENSE).
