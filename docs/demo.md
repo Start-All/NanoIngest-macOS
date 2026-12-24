@@ -2,6 +2,10 @@
 
 [English](#english) · [中文使用指南](../README.md)
 
+[播放 Build 14 动效演示 · 中文浅色](https://github.com/Start-All/NanoIngest-macOS/releases/download/0.2.0-preview.2/NanoIngest-Motion-zh-Hans.mp4) · [英文深色](https://github.com/Start-All/NanoIngest-macOS/releases/download/0.2.0-preview.2/NanoIngest-Motion-en.mp4)
+
+两段视频各 14.6 秒，使用模拟数据连续渲染应用窗口。可以观察相机接入、导入、回读、保存账本和返回概览。两段视频均无声，文件传输时间经过压缩。下方 GIF 单独演示目标离线后的补传，文末的脚本用于重建截图与 GIF。
+
 [第一次设置](media/setup-zh-Hans.png) · [日常概览](media/overview-zh-Hans.png) · [相机直传](media/transfer-zh-Hans.png) · [导入账本](media/ledger-zh-Hans.png)
 
 ![目标上线后两段文件从 Mac 补传，每段分别写入、校验，结束后回到概览](media/offline-zh-Hans.gif)
@@ -25,6 +29,10 @@ open "$out"
 脚本在临时目录构建独立入口，给两种语言各分配一个空数据目录。它只渲染当前进程创建的窗口，不截取桌面，也不启动相机监听、网络发现和通知。演示入口不随应用分发。检查脚本会核对文件、帧、时长和元数据。发布前还要人工检查画面中的文字和路径。
 
 ## English
+
+[Watch Build 14 in English, Dark Mode](https://github.com/Start-All/NanoIngest-macOS/releases/download/0.2.0-preview.2/NanoIngest-Motion-en.mp4) · [Simplified Chinese, Light Mode](https://github.com/Start-All/NanoIngest-macOS/releases/download/0.2.0-preview.2/NanoIngest-Motion-zh-Hans.mp4)
+
+Each silent 14.6-second video captures the running window with simulated events. Watch a camera connect, a file transfer, read-back, the ledger update and the return to Overview. Transfer time is compressed. The GIF below shows a separate offline recovery scenario. The rendering script above regenerates the screenshots and GIFs.
 
 [First setup](media/setup-en.png) · [Overview](media/overview-en.png) · [Direct import](media/transfer-en.png) · [Import Ledger](media/ledger-en.png) · [User guide](english.md)
 

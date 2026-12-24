@@ -4,6 +4,15 @@
 
 [0.1.1 · Build 11](https://github.com/Start-All/NanoIngest-macOS/releases/tag/0.1.1) is the latest stable release. The 1.x tags describe earlier experiments. The release version changed to 0.1.1 while the internal build number continued.
 
+## 0.2.0 preview · Build 14
+
+[Preview release](https://github.com/Start-All/NanoIngest-macOS/releases/tag/0.2.0-preview.2) · [Compare Builds 13 and 14](https://github.com/Start-All/NanoIngest-macOS/compare/0.2.0-preview.1...0.2.0-preview.2) · [Motion demo](demo.md#english)
+
+- The sidebar highlight moves with the selected row. Overview moves the source and destination below progress during transfers, then returns them to their original positions. A scan alone leaves the everyday layout in place.
+- The ring, percentage and bytes update together. New files, destinations and verification phases start fresh without rewinding the previous gauge or carrying over its speed. The last measurement stays visible during ledger updates.
+- The green completion check requires SHA-256 verification of all imported copies in the current result, with no pending transfers or errors. Ejection and network notices cannot replay it.
+- With macOS Reduce Motion enabled, navigation, progress and counts update directly. Import rules and handling of originals are unchanged.
+
 ## 0.2.0 preview · Build 13
 
 [Preview release](https://github.com/Start-All/NanoIngest-macOS/releases/tag/0.2.0-preview.1) · [Compare Builds 12 and 13](https://github.com/Start-All/NanoIngest-macOS/compare/0.1.2-preview.1...0.2.0-preview.1) · [Import and recovery](architecture.md#english) · [Bilingual demo](demo.md#english)

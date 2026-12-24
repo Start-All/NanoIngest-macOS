@@ -6,6 +6,15 @@ The 1.x tags reconstruct one day of development. The [0.1.1 release](https://git
 
 [English changelog](docs/changelog.en.md) · [使用指南](README.md)
 
+## 0.2.0 预发布版 · Build 14
+
+[查看预发布版](https://github.com/Start-All/NanoIngest-macOS/releases/tag/0.2.0-preview.2) · [比较 Build 13 与 14](https://github.com/Start-All/NanoIngest-macOS/compare/0.2.0-preview.1...0.2.0-preview.2) · [动效演示](docs/demo.md)
+
+- 侧边栏选中背景跟随当前行。概览中的来源和目标在实际传输时移到进度下方，结束后返回原位。扫描和空闲时保留日常概览。
+- 圆环、百分比和字节数同步更新。切换文件、目标和回读阶段时重新起算，避免倒转和沿用旧速率。账本更新期间保留最后一次读数。
+- 只有本次导入的副本全部通过 SHA-256 校验且没有待传或错误时，概览才显示绿色完成勾。安全弹出和网络提示不会重放该反馈。
+- 支持 macOS「减弱动态效果」。启用后选中背景、进度和计数直接更新。导入规则与原件处理方式保持不变。
+
 ## 0.2.0 预发布版 · Build 13
 
 [查看预发布版](https://github.com/Start-All/NanoIngest-macOS/releases/tag/0.2.0-preview.1) · [比较 Build 12 与 13](https://github.com/Start-All/NanoIngest-macOS/compare/0.1.2-preview.1...0.2.0-preview.1) · [导入过程与恢复](docs/architecture.md) · [双语演示](docs/demo.md)

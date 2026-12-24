@@ -1,6 +1,6 @@
 # NanoIngest
 
-[English](docs/english.md) · [下载 0.2.0 预发布版](https://github.com/Start-All/NanoIngest-macOS/releases/tag/0.2.0-preview.1) · [最新正式版](https://github.com/Start-All/NanoIngest-macOS/releases/latest) · [开发历程](CHANGELOG.md) · [反馈问题](https://github.com/Start-All/NanoIngest-macOS/issues/new/choose) · [MIT](LICENSE)
+[English](docs/english.md) · [下载 0.2.0 预发布版](https://github.com/Start-All/NanoIngest-macOS/releases/tag/0.2.0-preview.2) · [最新正式版](https://github.com/Start-All/NanoIngest-macOS/releases/latest) · [开发历程](CHANGELOG.md) · [反馈问题](https://github.com/Start-All/NanoIngest-macOS/issues/new/choose) · [MIT](LICENSE)
 
 [![macOS 构建与测试](https://github.com/Start-All/NanoIngest-macOS/actions/workflows/ci.yml/badge.svg?branch=preview%2F0.2.0)](https://github.com/Start-All/NanoIngest-macOS/actions/workflows/ci.yml?query=branch%3Apreview%2F0.2.0)
 
@@ -12,13 +12,17 @@
 
 [日常概览](docs/media/overview-zh-Hans.png) · [首次设置](docs/media/setup-zh-Hans.png) · [导入账本](docs/media/ledger-zh-Hans.png) · [离线补传演示](docs/demo.md)
 
+[观看 14.6 秒动效演示 · 中文浅色](https://github.com/Start-All/NanoIngest-macOS/releases/download/0.2.0-preview.2/NanoIngest-Motion-zh-Hans.mp4) · [English in Dark Mode](https://github.com/Start-All/NanoIngest-macOS/releases/download/0.2.0-preview.2/NanoIngest-Motion-en.mp4)
+
+设备和目标会在开始传输时移到进度环下方，结束后回到原位。蓝环显示写入进度，绿环显示回读进度。校验是否通过以导入账本为准。打开「系统设置 → 辅助功能 → 显示 → 减弱动态效果」后，进度直接更新，侧边栏选中背景不再滑动。
+
 ## 选择版本
 
-本文对应 **0.2.0-preview.1 · Build 13**，支持简体中文和英文。下载包适用于 **Apple Silicon、macOS 14 或更高版本**。应用采用临时签名，未经过 Apple 公证，macOS 可能阻止打开。可先[从源码构建](#从源码构建)。发布页提供安装包的 SHA-256。
+本文对应 **0.2.0-preview.2 · Build 14**，支持简体中文和英文。下载包适用于 **Apple Silicon、macOS 14 或更高版本**。应用采用临时签名，未经过 Apple 公证，macOS 可能阻止打开。可先[从源码构建](#从源码构建)。发布页提供安装包的 SHA-256。
 
 | 版本 | 适用场景 |
 | --- | --- |
-| [0.2.0 预发布版 · Build 13](https://github.com/Start-All/NanoIngest-macOS/releases/tag/0.2.0-preview.1) | 体验新窗口、实时传输状态和独立待传队列 |
+| [0.2.0 预发布版 · Build 14](https://github.com/Start-All/NanoIngest-macOS/releases/tag/0.2.0-preview.2) | 查看传输进度、回读校验和独立待传队列 |
 | [0.1.1 正式版 · Build 11](https://github.com/Start-All/NanoIngest-macOS/releases/tag/0.1.1) | 使用原有中文界面。[查看该版设计说明](NanoIngest-0.1.1-design.md) |
 | [0.1.2 预览版 · Build 12](https://github.com/Start-All/NanoIngest-macOS/releases/tag/0.1.2-preview.1) | 查看上一版双语界面。[更早的 1.x 开发快照](CHANGELOG.md)仅供源码查阅 |
 

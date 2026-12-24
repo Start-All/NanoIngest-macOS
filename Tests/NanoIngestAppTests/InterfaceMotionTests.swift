@@ -162,13 +162,30 @@ final class InterfaceMotionTests: XCTestCase {
 
     @MainActor
     func testGaugeDoesNotRoundAnIncompletePhaseUpToOneHundredPercent() {
-        var gauge = GaugeReading(value: 0, size: 100, tint: .blue)
+        let sample = TransferProgress(profileName: "Camera", filename: "A.MP4", completedBytes: 10_000,
+                                      totalBytes: 10_000)
+        var gauge = TransferReadout(sample: sample) { _, _ in EmptyView() }
         for value in [0.0, 0.2, 0.67, 0.9, 0.995, 0.9999] {
             gauge.animatableData = value
             XCTAssertEqual(gauge.animatableData, value)
-            XCTAssertLessThanOrEqual(gauge.displayedFraction, 0.99)
+            XCTAssertEqual(gauge.bytes, Int64((value * 10_000).rounded()))
+            XCTAssertLessThanOrEqual(TransferProgress.displayedFraction(gauge.animatableData), 0.99)
         }
         gauge.animatableData = 1
-        XCTAssertEqual(gauge.displayedFraction, 1)
+        XCTAssertEqual(gauge.bytes, sample.completedBytes)
+        XCTAssertEqual(TransferProgress.displayedFraction(gauge.animatableData), 1)
+    }
+
+    @MainActor
+    func testReadoutTracksReadBackAndPreservesTheLastByte() {
+        var sample = TransferProgress(profileName: "Camera", filename: "A.MP4", completedBytes: 1_000,
+                                      totalBytes: 1_000, readBackBytes: 400)
+        var readout = TransferReadout(sample: sample) { _, _ in EmptyView() }
+        XCTAssertEqual(readout.bytes, 400)
+        readout.animatableData = 0.15
+        XCTAssertEqual(readout.bytes, 150)
+        sample.totalBytes = Int64.max
+        sample.readBackBytes = Int64.max
+        XCTAssertEqual(TransferReadout(sample: sample) { _, _ in EmptyView() }.bytes, Int64.max)
     }
 }

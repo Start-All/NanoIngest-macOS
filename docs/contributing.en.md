@@ -42,7 +42,7 @@ zsh scripts/build-app.sh
 python3 scripts/check-package.py dist/NanoIngest-0.2.0.zip
 ```
 
-Build 13 includes XCTest coverage and the original 14 self-tests. A failing test exits with a nonzero status. The packaging script reads [Info.plist](../Packaging/Info.plist), builds the icon, copies both language folders and the license, strips local paths and checks the signature again after unpacking. By default it uses ad hoc signing. A developer with an installed signing identity can set `NANOINGEST_SIGNING_IDENTITY`. Check notarization separately.
+Build 14 includes XCTest coverage and the original 14 self-tests. A failing test exits with a nonzero status. The packaging script reads [Info.plist](../Packaging/Info.plist), builds the icon, copies both language folders and the license, strips local paths and checks the signature again after unpacking. By default it uses ad hoc signing. A developer with an installed signing identity can set `NANOINGEST_SIGNING_IDENTITY`. Check notarization separately.
 
 For a new message, use `String(localized:)` and add matching entries under [en.lproj](../Packaging/en.lproj) and [zh-Hans.lproj](../Packaging/zh-Hans.lproj). Preserve interpolation arguments. Render [sample screens](demo.md#english) to check text fit. Keep compiler output local because it can include source paths.
 

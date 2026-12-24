@@ -1,6 +1,6 @@
 # NanoIngest
 
-[简体中文](../README.md) · [Download 0.2.0 preview](https://github.com/Start-All/NanoIngest-macOS/releases/tag/0.2.0-preview.1) · [Latest stable](https://github.com/Start-All/NanoIngest-macOS/releases/latest) · [Changelog](changelog.en.md) · [Report a problem](https://github.com/Start-All/NanoIngest-macOS/issues/new/choose) · [MIT](../LICENSE)
+[简体中文](../README.md) · [Download 0.2.0 preview](https://github.com/Start-All/NanoIngest-macOS/releases/tag/0.2.0-preview.2) · [Latest stable](https://github.com/Start-All/NanoIngest-macOS/releases/latest) · [Changelog](changelog.en.md) · [Report a problem](https://github.com/Start-All/NanoIngest-macOS/issues/new/choose) · [MIT](../LICENSE)
 
 [![macOS build and tests](https://github.com/Start-All/NanoIngest-macOS/actions/workflows/ci.yml/badge.svg?branch=preview%2F0.2.0)](https://github.com/Start-All/NanoIngest-macOS/actions/workflows/ci.yml?query=branch%3Apreview%2F0.2.0)
 
@@ -10,13 +10,17 @@
 
 [Everyday overview](media/overview-en.png) · [First setup](media/setup-en.png) · [Import Ledger](media/ledger-en.png) · [Offline transfer demo](demo.md#english)
 
+[Watch the 14.6-second demo in Dark Mode](https://github.com/Start-All/NanoIngest-macOS/releases/download/0.2.0-preview.2/NanoIngest-Motion-en.mp4) · [中文浅色演示](https://github.com/Start-All/NanoIngest-macOS/releases/download/0.2.0-preview.2/NanoIngest-Motion-zh-Hans.mp4)
+
+The source and destination move below the progress ring during a transfer, then return to their original positions. Blue tracks writing and green tracks read-back. Check the Import Ledger for the verification result. To update progress directly and stop the sidebar highlight from sliding, turn on **System Settings → Accessibility → Display → Reduce motion**.
+
 ## Choose a build
 
-This guide covers **0.2.0-preview.1 · Build 13** in English and Simplified Chinese. The download requires **Apple Silicon and macOS 14 or later**. It has an ad hoc signature and no Apple notarization. macOS may block it. You can [build from source](#build-and-test). The release page lists the SHA-256 digest of the ZIP.
+This guide covers **0.2.0-preview.2 · Build 14** in English and Simplified Chinese. The download requires **Apple Silicon and macOS 14 or later**. It has an ad hoc signature and no Apple notarization. macOS may block it. You can [build from source](#build-and-test). The release page lists the SHA-256 digest of the ZIP.
 
 | Build | Use |
 | --- | --- |
-| [0.2.0 preview · Build 13](https://github.com/Start-All/NanoIngest-macOS/releases/tag/0.2.0-preview.1) | Try the new window, live progress and dedicated Transfer Queue. |
+| [0.2.0 preview · Build 14](https://github.com/Start-All/NanoIngest-macOS/releases/tag/0.2.0-preview.2) | Follow live writes, read-back verification and the separate Transfer Queue. |
 | [0.1.1 stable · Build 11](https://github.com/Start-All/NanoIngest-macOS/releases/tag/0.1.1) | Use the original Chinese interface. See the [design notes](design.en.md). |
 | [0.1.2 preview · Build 12](https://github.com/Start-All/NanoIngest-macOS/releases/tag/0.1.2-preview.1) | Explore the previous bilingual interface. The [earlier 1.x snapshots](changelog.en.md) are for source review. |
 

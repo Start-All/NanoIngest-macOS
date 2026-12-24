@@ -2,7 +2,7 @@
 
 [English](#english) · [使用指南](../README.md) · [0.1.1 设计记录](../NanoIngest-0.1.1-design.md) · [开发指南](../CONTRIBUTING.md)
 
-本文对应 **0.2.0-preview.1 · Build 13**。用户选好相机和目标后，应用要能识别新素材、按规则归档、说明副本是否可用，并在目标离线时保留可恢复的任务。设备挂载、写入完成、校验通过、账本保存和安全弹出各有独立的结果。
+本文对应 **0.2.0-preview.2 · Build 14**。用户选好相机和目标后，应用要能识别新素材、按规则归档、说明副本是否可用，并在目标离线时保留可恢复的任务。设备挂载、写入完成、校验通过、账本保存和安全弹出各有独立的结果。
 
 ## 从接入到写入
 
@@ -32,6 +32,8 @@
 
 [TransferStatistics](../Sources/NanoIngestApp/TransferStatistics.swift) 按采样时的单调时钟计算最近 30 秒的速率。写入和回读各用自己的字节增量。成功数量来自落盘后的记录。[LedgerProjection](../Sources/NanoIngestApp/LedgerProjection.swift) 只对当前筛选结果计算分组和批量选择，隐藏文件不会被误选。
 
+[界面动效](../Sources/NanoIngestApp/Library/InterfaceMotion.swift)只作用于发生变化的控件。侧边栏根据选中行的实际位置移动高亮。设备与目标在概览中保留同一组视图。圆环、百分比与字节数共用 180 毫秒的线性插值。新文件、目标切换和回读各自开始新的进度，更新账本时保留上一帧。启用「减弱动态效果」后直接显示实测值。导入和校验流程不等待动画结束。
+
 两种自动弹出都默认关闭。无新素材时，所有匹配规则同意才启动 10 秒倒计时。取消、拔出、重新扫描、调整相关设置或停止监控会取消倒计时。弹出通知在系统确认卸载和弹出后发送。
 
 ## 设置与外部服务
@@ -46,7 +48,7 @@
 
 [User guide](english.md) · [0.1.1 design notes](design.en.md) · [Contributing](contributing.en.md)
 
-**0.2.0-preview.1 · Build 13** finds new clips, organizes them, records the evidence for each copy and keeps offline work recoverable. Mounting, writing, verification, persistence and ejection have separate outcomes.
+**0.2.0-preview.2 · Build 14** finds new clips, organizes them, records the evidence for each copy and keeps offline work recoverable. Mounting, writing, verification, persistence and ejection have separate outcomes.
 
 ### From connection to copy
 
@@ -75,6 +77,8 @@ Media and ledger commits are separate. Power loss can leave a partial file or a 
 [AppModel](../Sources/NanoIngestApp/AppModel.swift) consumes ordered events. [LibraryState](../Sources/NanoIngestApp/Library/LibraryState.swift) owns navigation, searches and sheets. [Overview](../Sources/NanoIngestApp/Monitor/ImportMonitor.swift) normally shows endpoints, recent files and queue usage. The ring, throughput, route, session results and pending work appear with actual file progress. A scan, countdown or empty pass keeps the everyday layout. An import never changes the selected page.
 
 [TransferStatistics](../Sources/NanoIngestApp/TransferStatistics.swift) uses the monotonic sampling clock for a 30-second history. Writes and read-back use separate byte deltas. Successful counts come from committed records. [LedgerProjection](../Sources/NanoIngestApp/LedgerProjection.swift) restricts grouped selections to visible search results.
+
+[InterfaceMotion](../Sources/NanoIngestApp/Library/InterfaceMotion.swift) limits animations to the controls that change. The sidebar highlight follows the selected row’s bounds. Overview keeps the same source and destination views. The arc, percentage and byte count share a 180 ms linear interpolation. A new file, destination or verification phase starts a new reading. The last frame stays visible during ledger updates. Reduce Motion shows each sample directly. Copying and verification never wait for animation.
 
 Both automatic eject options start off. An empty scan starts a ten-second countdown only with agreement from every matching rule. Cancellation, removal, a fresh scan, relevant configuration changes or stopping monitoring clear it. Ejection notifications wait for the system to confirm both unmount and eject.
 
