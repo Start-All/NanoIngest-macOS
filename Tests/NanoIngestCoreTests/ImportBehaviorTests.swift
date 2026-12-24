@@ -92,7 +92,7 @@ final class ImportBehaviorTests: XCTestCase {
         XCTAssertEqual(entries.first?.sourceRelativePath, "DCIM/DJI_001/nested/A.MOV")
     }
 
-    func testExistingBuild11LedgerPreventsRepeatAndPreservesNumberedRetry() async throws {
+    func testReleasedLedgerPreventsRepeatAndPreservesNumberedRetry() async throws {
         let f = try ImportFixture()
         f.profile.folderTemplate = "{yyyy-MM-dd}"
         let original = try f.clip()
@@ -103,10 +103,12 @@ final class ImportBehaviorTests: XCTestCase {
         let key = SHA256.hash(data: Data(quickKeyFields.joined(separator: "\u{001F}").utf8))
             .map { String(format: "%02x", $0) }.joined()
         let id = UUID()
+        let digest = SHA256.hash(data: try Data(contentsOf: original)).hexString
         let json = """
         [{"id":"\(id)","quickKey":"\(key)","profileID":"\(f.profile.id)","sourceDeviceName":"Osmo Nano",
           "sourceRelativePath":"DCIM/DJI_001/clip.MP4","sourceByteCount":4,"sourceModifiedAt":"2026-01-01T00:00:00Z",
-          "contentSHA256":"","destinationIdentity":"\(f.share.path)","destinationRelativePath":"2026-01-01/clip_2.MP4",
+          "contentSHA256":"\(digest)","copyCheck":"sha256","destinationIdentity":"\(f.share.path)",
+          "destinationRelativePath":"2026-01-01/clip_2.MP4",
           "stagedRelativePath":"","status":"imported","mediaDate":"2026-01-01T00:00:00Z",
           "mediaTimeZoneIdentifier":"Etc/UTC","updatedAt":"2026-01-01T00:00:00Z"}]
         """
@@ -127,6 +129,8 @@ final class ImportBehaviorTests: XCTestCase {
         let disk = await ImportDatabase(baseURL: f.store).ledgerSnapshot()
         XCTAssertEqual(disk.map(\.id), [id])
         XCTAssertNil(disk.first?.retryRequestedAt)
+        XCTAssertEqual(disk.first?.contentSHA256, digest)
+        XCTAssertEqual(disk.first?.copyCheck, .sha256)
     }
 
     func testProgressAndStartAcrossChunks() async throws {

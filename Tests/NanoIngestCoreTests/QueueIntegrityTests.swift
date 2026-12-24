@@ -97,23 +97,60 @@ final class QueueIntegrityTests: XCTestCase {
         XCTAssertFalse(try XCTUnwrap(history.first?.stagedRelativePath).isEmpty)
     }
 
-    func testLegacyQueueLayoutAndCapturedDigestSurviveARestart() async throws {
-        let f = try ImportFixture()
-        let parent = f.queue.appendingPathComponent(f.profile.id.uuidString)
-        try FileManager.default.createDirectory(at: parent, withIntermediateDirectories: true)
-        let file = parent.appendingPathComponent("A.mov")
-        try Data("clip".utf8).write(to: file)
-        var row = f.record("A.mov", status: .staged)
-        row.stagedRelativePath = "\(f.profile.id.uuidString)/A.mov"
-        try await f.database.upsert(row)
+    func testMissingSourceDigestKeepsOnlyThatDeliveryPendingAfterRestart() async throws {
+        let f = try ImportFixture(online: false)
+        f.profile.conflictPolicy = .replace
+        try f.clip("A.mov")
+        try f.clip("B.mov")
+        _ = await f.importFiles()
+        let staged = await f.database.ledgerSnapshot()
+        var incomplete = try XCTUnwrap(staged.first { $0.destinationRelativePath == "A.mov" })
+        incomplete.contentSHA256 = ""
+        try await f.database.upsert(incomplete)
+        let local = f.queue.appendingPathComponent(incomplete.stagedRelativePath)
+        try Data("edit".utf8).write(to: local)
+        try FileManager.default.createDirectory(at: f.share, withIntermediateDirectories: true)
+        let target = f.share.appendingPathComponent("A.mov")
+        try Data("safe".utf8).write(to: target)
+
         let database = ImportDatabase(baseURL: f.store)
-        let engine = TransferEngine(database: database)
-        let result = await engine.flushStaging(configuration: f.configuration, progress: { _ in })
+        let result = await TransferEngine(database: database)
+            .flushStaging(configuration: f.configuration, progress: { _ in })
+        XCTAssertEqual(result.map(\.status), [.failed, .imported])
+        XCTAssertEqual(try Data(contentsOf: target), Data("safe".utf8))
+        XCTAssertEqual(try Data(contentsOf: local), Data("edit".utf8))
+        XCTAssertEqual(try Data(contentsOf: f.share.appendingPathComponent("B.mov")), Data("clip".utf8))
+        let remaining = await ImportDatabase(baseURL: f.store).stagedRecords(profileID: f.profile.id)
+        XCTAssertEqual(remaining.map(\.id), [incomplete.id])
+        XCTAssertEqual(remaining.first?.contentSHA256, "")
+    }
+
+    func testNameOnlySkipCanBeRetriedThroughTheQueueWithACapturedDigest() async throws {
+        let f = try ImportFixture()
+        f.profile.conflictPolicy = .skip
+        f.profile.verification = .none
+        try f.clip()
+        let target = f.share.appendingPathComponent("clip.MP4")
+        try Data("safe".utf8).write(to: target)
+        _ = await f.importFiles()
+        let initial = await f.database.ledgerSnapshot()
+        let skipped = try XCTUnwrap(initial.first)
+        XCTAssertEqual(skipped.copyCheck, .nameOnly)
+        XCTAssertTrue(skipped.contentSHA256.isEmpty)
+
+        try await f.database.requestRetry(recordIDs: [skipped.id])
+        f.profile.transferMode = .alwaysStage
+        _ = await f.importFiles()
+        let staged = await f.database.stagedRecords(profileID: f.profile.id)
+        XCTAssertEqual(staged.first?.contentSHA256.count, 64)
+        let database = ImportDatabase(baseURL: f.store)
+        let result = await TransferEngine(database: database)
+            .flushStaging(configuration: f.configuration, progress: { _ in })
         XCTAssertEqual(result.map(\.status), [.imported])
-        XCTAssertFalse(FileManager.default.fileExists(atPath: file.path))
+        XCTAssertEqual(try Data(contentsOf: target), Data("clip".utf8))
         let history = await database.ledgerSnapshot()
-        XCTAssertEqual(history.first?.id, row.id)
-        XCTAssertEqual(history.first?.contentSHA256.count, 64)
+        XCTAssertEqual(history.map(\.id), [skipped.id])
+        XCTAssertEqual(history.first?.copyCheck, .sha256)
         XCTAssertEqual(history.first?.stagedRelativePath, "")
     }
 

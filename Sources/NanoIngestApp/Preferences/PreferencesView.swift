@@ -64,11 +64,9 @@ private struct GeneralSettings: View {
     @EnvironmentObject private var state: LibraryState
     private var version: String {
         let info = Bundle.main.infoDictionary ?? [:]
-        let version = info["CFBundleShortVersionString"] as? String ?? "0.2.2"
-        let build = info["CFBundleVersion"] as? String ?? "22"
-        let prerelease = info["NanoIngestPrerelease"] as? String
-        let suffix = prerelease.map { "-\($0)" } ?? ""
-        return "NanoIngest \(version)\(suffix) (\(build))"
+        let version = info["CFBundleShortVersionString"] as? String ?? "0.2.1"
+        let build = info["CFBundleVersion"] as? String ?? "23"
+        return "NanoIngest \(version) (\(build))"
     }
 
     var body: some View {

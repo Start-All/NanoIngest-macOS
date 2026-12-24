@@ -34,7 +34,6 @@ actor TransferSessions {
 public actor ImportDatabase {
     nonisolated let sessions = TransferSessions()
     private let ledgerURL: URL
-    private let legacyHistoryURL: URL
     private let persist: @Sendable (Data, URL) throws -> Void
     private var index = LedgerIndex()
     private var loaded = false
@@ -49,7 +48,6 @@ public actor ImportDatabase {
 
     init(baseURL: URL, persist: @escaping @Sendable (Data, URL) throws -> Void) {
         ledgerURL = baseURL.appendingPathComponent("ledger.json")
-        legacyHistoryURL = baseURL.appendingPathComponent("history.json")
         self.persist = persist
     }
 
@@ -154,7 +152,6 @@ public actor ImportDatabase {
         ordered = nil
         loaded = true
         problem = nil
-        _ = unlink(legacyHistoryURL.path)
     }
 
     // Do not change the in-memory deduplication keys or retry flags until all writes succeed.

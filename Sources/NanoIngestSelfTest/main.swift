@@ -59,89 +59,30 @@ struct NanoIngestSelfTest {
             )
         }
 
-        runner.run("v1 配置无损迁移") {
-            let encoder = JSONEncoder()
-            let original = AppConfiguration()
-            let encoded = try encoder.encode(original)
-            var object = try JSONSerialization.jsonObject(
-                with: encoded
-            ) as! [String: Any]
-            object.removeValue(forKey: "interfaceMode")
-            object.removeValue(forKey: "telegram")
-            var profiles = object["profiles"] as! [[String: Any]]
-            profiles[0].removeValue(forKey: "autoEjectWhenNoMedia")
-            object["profiles"] = profiles
-            object["schemaVersion"] = 1
-            let legacyData = try JSONSerialization.data(withJSONObject: object)
-            let migrated = try JSONDecoder().decode(
-                AppConfiguration.self,
-                from: legacyData
+        runner.run("设置保留导入规则和通知偏好") {
+            let original = AppConfiguration(
+                profiles: [IngestProfile(autoEjectWhenNoMedia: true)],
+                importOnConnect: false,
+                telegram: TelegramSettings(notifyOnSuccess: false, notifyOnFailure: false)
             )
-            try check(
-                migrated.interfaceMode == .advanced,
-                "旧配置没有保留高级界面"
-            )
-            try check(
-                migrated.telegram.enabled == false,
-                "旧配置迁移后意外启用了 Telegram"
-            )
-            try check(
-                migrated.profiles.first?.name == original.profiles.first?.name,
-                "旧导入规则没有保留"
-            )
-            try check(
-                migrated.profiles.first?.autoEjectWhenNoMedia == false,
-                "旧导入规则意外启用了无媒体自动弹出"
-            )
+            let data = try JSONEncoder().encode(original)
+            let decoded = try JSONDecoder().decode(AppConfiguration.self, from: data)
+            try check(decoded == original, "设置保存前后不一致")
         }
 
-        runner.run("v2 Telegram 配置迁移") {
-            let encoder = JSONEncoder()
-            let original = AppConfiguration(
-                telegram: TelegramSettings(
-                    enabled: true,
-                    chatID: "123456",
-                    notifyOnSuccess: false,
-                    notifyOnStaged: true,
-                    notifyOnFailure: false
-                )
-            )
-            let encoded = try encoder.encode(original)
-            var object = try JSONSerialization.jsonObject(
-                with: encoded
-            ) as! [String: Any]
-            var telegram = object["telegram"] as! [String: Any]
-            telegram.removeValue(forKey: "botToken")
-            telegram.removeValue(forKey: "notifyOnStart")
-            telegram.removeValue(forKey: "notifyOnSafeEject")
-            object["telegram"] = telegram
-            var profiles = object["profiles"] as! [[String: Any]]
-            profiles[0].removeValue(forKey: "autoEjectWhenNoMedia")
-            object["profiles"] = profiles
-            object["schemaVersion"] = 2
-
-            let legacyData = try JSONSerialization.data(withJSONObject: object)
-            let migrated = try JSONDecoder().decode(
-                AppConfiguration.self,
-                from: legacyData
-            )
-            try check(migrated.schemaVersion == 4, "配置版本没有升级")
-            try check(migrated.telegram.botToken.isEmpty, "旧配置产生了意外 Token")
-            try check(
-                migrated.telegram.notifyOnStart,
-                "旧配置迁移后没有默认启用开始通知"
-            )
-            try check(
-                migrated.telegram.notifyOnSafeEject,
-                "旧配置迁移后没有默认启用安全弹出通知"
-            )
-            try check(
-                migrated.telegram.chatID == "123456"
-                    && !migrated.telegram.notifyOnSuccess
-                    && migrated.telegram.notifyOnStaged
-                    && !migrated.telegram.notifyOnFailure,
-                "旧 Telegram 通知偏好没有保留"
-            )
+        runner.run("不支持的配置保持原样") {
+            let root = try temporaryDirectory()
+            defer { try? FileManager.default.removeItem(at: root) }
+            let file = SettingsFile(url: root.appendingPathComponent("configuration.json"))
+            let data = try JSONEncoder().encode(AppConfiguration(schemaVersion: 3))
+            try data.write(to: file.url)
+            do {
+                _ = try file.load()
+                throw TestFailure("不支持的配置被当作有效设置")
+            } catch is DecodingError {
+                let preserved = try Data(contentsOf: file.url)
+                try check(preserved == data, "载入失败后覆盖了原配置")
+            }
         }
 
         runner.run("新安装默认关闭通知与 SMB 自动连接，网络地址为空") {

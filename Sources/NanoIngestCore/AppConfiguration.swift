@@ -1,20 +1,5 @@
 import Foundation
 
-/// Retained for round-tripping settings from the original two-layout interface.
-public enum InterfaceMode: String, Codable, CaseIterable, Identifiable, Sendable {
-    case simple
-    case advanced
-
-    public var id: String { rawValue }
-
-    public var displayName: String {
-        switch self {
-        case .simple: return String(localized: "简单")
-        case .advanced: return String(localized: "高级")
-        }
-    }
-}
-
 public struct TelegramSettings: Codable, Hashable, Sendable {
     public var enabled: Bool
     public var botToken: String
@@ -50,26 +35,12 @@ public struct TelegramSettings: Codable, Hashable, Sendable {
         self.notifyOnStagingFlush = notifyOnStagingFlush
         self.notifyOnSafeEject = notifyOnSafeEject
     }
-
-    public init(from decoder: Decoder) throws {
-        self.init()
-        let fields = try decoder.container(keyedBy: CodingKeys.self)
-        enabled = try fields.decodeIfPresent(Bool.self, forKey: .enabled) ?? enabled
-        botToken = try fields.decodeIfPresent(String.self, forKey: .botToken) ?? botToken
-        chatID = try fields.decodeIfPresent(String.self, forKey: .chatID) ?? chatID
-        notifyOnDeviceConnected = try fields.decodeIfPresent(Bool.self, forKey: .notifyOnDeviceConnected) ?? notifyOnDeviceConnected
-        notifyOnStart = try fields.decodeIfPresent(Bool.self, forKey: .notifyOnStart) ?? notifyOnStart
-        notifyOnSuccess = try fields.decodeIfPresent(Bool.self, forKey: .notifyOnSuccess) ?? notifyOnSuccess
-        notifyOnStaged = try fields.decodeIfPresent(Bool.self, forKey: .notifyOnStaged) ?? notifyOnStaged
-        notifyOnFailure = try fields.decodeIfPresent(Bool.self, forKey: .notifyOnFailure) ?? notifyOnFailure
-        notifyOnStagingFlush = try fields.decodeIfPresent(Bool.self, forKey: .notifyOnStagingFlush) ?? notifyOnStagingFlush
-        notifyOnSafeEject = try fields.decodeIfPresent(Bool.self, forKey: .notifyOnSafeEject) ?? notifyOnSafeEject
-    }
 }
 
 public struct AppConfiguration: Codable, Hashable, Sendable {
+    public static let currentSchemaVersion = 4
+
     public var schemaVersion: Int
-    public var interfaceMode: InterfaceMode
     public var profiles: [IngestProfile]
     public var stagingFolder: FolderReference
     public var stagingLimitGB: Int
@@ -83,8 +54,7 @@ public struct AppConfiguration: Codable, Hashable, Sendable {
     public var telegram: TelegramSettings
 
     public init(
-        schemaVersion: Int = 4,
-        interfaceMode: InterfaceMode = .simple,
+        schemaVersion: Int = AppConfiguration.currentSchemaVersion,
         profiles: [IngestProfile] = [IngestProfile()],
         stagingFolder: FolderReference = FolderReference(
             displayPath: "~/Movies/NanoIngestQueue"
@@ -99,7 +69,6 @@ public struct AppConfiguration: Codable, Hashable, Sendable {
         telegram: TelegramSettings = TelegramSettings()
     ) {
         self.schemaVersion = schemaVersion
-        self.interfaceMode = interfaceMode
         self.profiles = profiles
         self.stagingFolder = stagingFolder
         self.stagingLimitGB = stagingLimitGB
@@ -112,27 +81,27 @@ public struct AppConfiguration: Codable, Hashable, Sendable {
         self.telegram = telegram
     }
 
+    var isValidForStorage: Bool {
+        schemaVersion == Self.currentSchemaVersion && stagingLimitGB >= 0
+            && Set(profiles.map(\.id)).count == profiles.count
+    }
+
     public init(from decoder: Decoder) throws {
-        self.init()
         let fields = try decoder.container(keyedBy: CodingKeys.self)
-        // Legacy files used advanced controls and notifications by default.
-        schemaVersion = try fields.decodeIfPresent(Int.self, forKey: .schemaVersion) ?? 1
-        interfaceMode = try fields.decodeIfPresent(InterfaceMode.self, forKey: .interfaceMode) ?? .advanced
-        profiles = try fields.decodeIfPresent([IngestProfile].self, forKey: .profiles) ?? profiles
-        stagingFolder = try fields.decodeIfPresent(FolderReference.self, forKey: .stagingFolder) ?? stagingFolder
-        stagingLimitGB = try fields.decodeIfPresent(Int.self, forKey: .stagingLimitGB) ?? stagingLimitGB
-        autoConnectSMB = try fields.decodeIfPresent(Bool.self, forKey: .autoConnectSMB) ?? autoConnectSMB
-        smbURL = try fields.decodeIfPresent(String.self, forKey: .smbURL) ?? smbURL
-        bonjourServiceName = try fields.decodeIfPresent(String.self, forKey: .bonjourServiceName) ?? bonjourServiceName
-        notificationsEnabled = try fields.decodeIfPresent(Bool.self, forKey: .notificationsEnabled) ?? true
-        importOnConnect = try fields.decodeIfPresent(Bool.self, forKey: .importOnConnect) ?? importOnConnect
-        launchAtLogin = try fields.decodeIfPresent(Bool.self, forKey: .launchAtLogin) ?? launchAtLogin
-        telegram = try fields.decodeIfPresent(TelegramSettings.self, forKey: .telegram) ?? telegram
-        if profiles.isEmpty { profiles = [IngestProfile()] }
-        guard Set(profiles.map(\.id)).count == profiles.count else {
-            throw DecodingError.dataCorruptedError(forKey: .profiles, in: fields,
-                                                   debugDescription: "Duplicate profile identifiers")
+        schemaVersion = try fields.decode(Int.self, forKey: .schemaVersion)
+        profiles = try fields.decode([IngestProfile].self, forKey: .profiles)
+        stagingFolder = try fields.decode(FolderReference.self, forKey: .stagingFolder)
+        stagingLimitGB = try fields.decode(Int.self, forKey: .stagingLimitGB)
+        autoConnectSMB = try fields.decode(Bool.self, forKey: .autoConnectSMB)
+        smbURL = try fields.decode(String.self, forKey: .smbURL)
+        bonjourServiceName = try fields.decode(String.self, forKey: .bonjourServiceName)
+        notificationsEnabled = try fields.decode(Bool.self, forKey: .notificationsEnabled)
+        importOnConnect = try fields.decode(Bool.self, forKey: .importOnConnect)
+        launchAtLogin = try fields.decode(Bool.self, forKey: .launchAtLogin)
+        telegram = try fields.decode(TelegramSettings.self, forKey: .telegram)
+        guard isValidForStorage else {
+            throw DecodingError.dataCorrupted(.init(codingPath: decoder.codingPath,
+                                                    debugDescription: "Invalid or unsupported settings"))
         }
-        schemaVersion = max(schemaVersion, 4)
     }
 }

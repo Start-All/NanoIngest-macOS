@@ -19,7 +19,7 @@ struct ImportPlan {
         let date = profile.dateStrategy == .modified ? clip.modifiedAt
             : MediaDateReader.bestDate(for: input, strategy: profile.dateStrategy)
         let requested = try TemplateRenderer.path(for: profile, date: date, sourceURL: clip.url)
-        // Keep Build 11's exact field order, delimiter, timestamp precision and path spelling.
+        // Field order, separator, whole-second timestamps and path spelling define the persisted ledger key.
         let fields = [profile.id.uuidString, volume.volumeUUID.isEmpty ? volume.volumeName : volume.volumeUUID,
                       clip.relativePath, String(clip.byteCount), String(Int64(clip.modifiedAt.timeIntervalSince1970)),
                       profile.destination.identity, requested]
@@ -52,6 +52,11 @@ struct ImportPlan {
             throw NanoIngestError.verificationFailed(String(localized: "文件大小不同"))
         }
         _ = try MediaFolder.components(record.destinationRelativePath)
+        // Every staged file has a source digest, even with read-back disabled.
+        // Computing it from the queued file now could bless a modified copy.
+        guard !record.contentSHA256.isEmpty else {
+            throw NanoIngestError.verificationFailed(String(localized: "待传记录缺少源文件的 SHA-256，已保留本地副本。"))
+        }
         return Self(record: record, profile: profile, input: input, stamp: stamp)
     }
 

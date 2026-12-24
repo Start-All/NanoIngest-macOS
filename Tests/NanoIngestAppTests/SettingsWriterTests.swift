@@ -25,6 +25,28 @@ final class SettingsWriterTests: XCTestCase {
     }
 
     @MainActor
+    func testIncompleteSettingsPauseAutomationWithoutChangingStoredData() throws {
+        let directory = FileManager.default.temporaryDirectory.appendingPathComponent(UUID().uuidString)
+        defer { try? FileManager.default.removeItem(at: directory) }
+        try FileManager.default.createDirectory(at: directory, withIntermediateDirectories: true)
+        let url = directory.appendingPathComponent("configuration.json")
+        let data = try JSONEncoder().encode(AppConfiguration(importOnConnect: false))
+        var incomplete = try XCTUnwrap(JSONSerialization.jsonObject(with: data) as? [String: Any])
+        incomplete.removeValue(forKey: "importOnConnect")
+        let original = try JSONSerialization.data(withJSONObject: incomplete)
+        try original.write(to: url)
+
+        let model = AppModel(dataDirectory: directory)
+        XCTAssertNotNil(model.configurationIssue)
+        XCTAssertFalse(model.canToggleAutomaticImport)
+        XCTAssertFalse(model.canScan)
+        XCTAssertFalse(model.canResume)
+        model.configuration.notificationsEnabled = true
+        try model.flushSettings()
+        XCTAssertEqual(try Data(contentsOf: url), original)
+    }
+
+    @MainActor
     func testApplicationProtectsUnreadableSettingsUntilExplicitReplacement() async throws {
         let directory = FileManager.default.temporaryDirectory.appendingPathComponent(UUID().uuidString)
         defer { try? FileManager.default.removeItem(at: directory) }
@@ -157,7 +179,7 @@ final class SettingsWriterTests: XCTestCase {
         try FileManager.default.createDirectory(at: state, withIntermediateDirectories: true)
         try FileManager.default.createSymbolicLink(at: alias, withDestinationURL: state)
         let model = AppModel(dataDirectory: state, preview: AppConfiguration())
-        for file in ["configuration.json", "ledger.json", "history.json"] {
+        for file in ["configuration.json", "ledger.json", "LEDGER.JSON"] {
             let original = Data("original".utf8)
             try original.write(to: state.appendingPathComponent(file))
             model.presentedError = nil

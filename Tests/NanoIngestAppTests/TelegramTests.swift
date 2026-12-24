@@ -128,10 +128,10 @@ final class TelegramTests: XCTestCase {
         XCTAssertTrue(text.hasSuffix(emoji))
     }
 
-    func testLegacyUploadWithoutDateIsNotLabelledAsNoUpload() throws {
-        var legacy = event(.imported)
-        legacy.mediaDate = nil
-        let report = try XCTUnwrap(TelegramComposer(settings).results([legacy], resuming: true).first)
+    func testCompletedUploadWithoutMediaDateIsStillReported() throws {
+        var upload = event(.imported)
+        upload.mediaDate = nil
+        let report = try XCTUnwrap(TelegramComposer(settings).results([upload], resuming: true).first)
         XCTAssertFalse(report.text.contains(String(localized: "无新上传")))
     }
 
