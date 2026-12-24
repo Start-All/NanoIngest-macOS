@@ -41,7 +41,7 @@ struct StorageSettings: View {
 
         Section {
             Toggle("需要时请求连接 SMB", isOn: Binding(
-                get: { model.configuration.autoConnectSMB }, set: model.setAutoConnectSMB
+                get: { model.configuration.autoConnectSMB }, set: { model.setAutoConnectSMB($0) }
             ))
             TextField("SMB 地址", text: $address, prompt: Text(verbatim: "smb://nas.example/Media"))
                 .focused($editingAddress)

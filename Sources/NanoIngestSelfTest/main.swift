@@ -696,6 +696,7 @@ struct NanoIngestSelfTest {
     }
 }
 
+@MainActor
 private struct TestRunner {
     private(set) var passed = 0
     private(set) var failed = 0

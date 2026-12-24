@@ -2,6 +2,10 @@
 
 import PackageDescription
 
+// Infer Sendable for the capture-free key paths used by SwiftUI table sorting
+// while keeping the package in Swift 5 language mode.
+let tableSettings: [SwiftSetting] = [.enableUpcomingFeature("InferSendableFromCaptures")]
+
 let package = Package(
     name: "NanoIngest",
     platforms: [
@@ -22,6 +26,7 @@ let package = Package(
         .executableTarget(
             name: "NanoIngestApp",
             dependencies: ["NanoIngestCore"],
+            swiftSettings: tableSettings,
             linkerSettings: [
                 .linkedFramework("AppKit"),
                 .linkedFramework("DiskArbitration"),
@@ -41,7 +46,8 @@ let package = Package(
         ),
         .testTarget(
             name: "NanoIngestAppTests",
-            dependencies: ["NanoIngestApp", "NanoIngestCore"]
+            dependencies: ["NanoIngestApp", "NanoIngestCore"],
+            swiftSettings: tableSettings
         )
     ],
     swiftLanguageVersions: [.v5]

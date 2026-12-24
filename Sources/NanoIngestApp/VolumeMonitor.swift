@@ -36,12 +36,13 @@ final class VolumeMonitor {
         for name in [NSWorkspace.didMountNotification, NSWorkspace.didUnmountNotification,
                      NSWorkspace.didWakeNotification] {
             observers.append(center.addObserver(forName: name, object: nil, queue: .main) { [weak self] note in
+                let url = note.userInfo?[NSWorkspace.volumeURLUserInfoKey] as? URL
                 MainActor.assumeIsolated {
                     guard let self, !self.observers.isEmpty else { return }
                     if name == NSWorkspace.didWakeNotification {
                         self.wakeHandler()
                         self.scanMountedVolumes(force: true)
-                    } else if let url = note.userInfo?[NSWorkspace.volumeURLUserInfoKey] as? URL {
+                    } else if let url {
                         self.changed(url, removed: name == NSWorkspace.didUnmountNotification)
                     }
                 }
@@ -104,8 +105,12 @@ final class VolumeMonitor {
     private nonisolated static func receive(_ disk: DADisk, _ pointer: UnsafeMutableRawPointer?, removed: Bool) {
         guard let pointer, let info = DADiskCopyDescription(disk) as? [String: Any],
               let url = info[kDADiskDescriptionVolumePathKey as String] as? URL else { return }
+        // Disk Arbitration delivers this callback on the configured main queue.
+        // Keep the borrowed C context inside this synchronous callback.
+        let monitor = Unmanaged<VolumeMonitor>.fromOpaque(pointer).takeUnretainedValue()
         MainActor.assumeIsolated {
-            Unmanaged<VolumeMonitor>.fromOpaque(pointer).takeUnretainedValue().changed(url, removed: removed)
+            guard monitor.session != nil else { return }
+            monitor.changed(url, removed: removed)
         }
     }
 

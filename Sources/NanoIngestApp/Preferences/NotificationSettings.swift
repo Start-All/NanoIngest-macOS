@@ -19,7 +19,7 @@ struct NotificationSettings: View {
     var body: some View {
         Section("macOS") {
             Toggle("允许系统通知", isOn: Binding(
-                get: { model.configuration.notificationsEnabled }, set: model.setNotificationsEnabled
+                get: { model.configuration.notificationsEnabled }, set: { model.setNotificationsEnabled($0) }
             ))
             PermissionRow(title: String(localized: "通知权限"), check: model.notificationAccess) {
                 Button("系统设置…", action: model.openNotificationSettings)

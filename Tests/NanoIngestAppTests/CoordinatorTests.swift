@@ -510,7 +510,8 @@ final class CoordinatorTests: XCTestCase {
         rig.onChecking = { began.fulfill() }
         await rig.database.sessions.perform {
             await MainActor.run { rig.coordinator.mounted(rig.camera) }
-            await self.fulfillment(of: [began], timeout: 5)
+            let result = await XCTWaiter.fulfillment(of: [began], timeout: 5)
+            XCTAssertEqual(result, .completed)
             await MainActor.run { rig.coordinator.unmounted(rig.camera.mountURL) }
         }
         await rig.coordinator.waitForWork()

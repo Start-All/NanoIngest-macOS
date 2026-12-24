@@ -74,7 +74,7 @@ private struct GeneralSettings: View {
                 Spacer()
                 Button("在访达中显示应用", action: model.revealApplication)
             }.padding(.vertical, 5)
-            Toggle("登录时启动", isOn: Binding(get: { model.configuration.launchAtLogin }, set: model.setLaunchAtLogin))
+            Toggle("登录时启动", isOn: Binding(get: { model.configuration.launchAtLogin }, set: { model.setLaunchAtLogin($0) }))
                 .disabled(model.configurationIssue != nil)
         }
         Section("设备与访问权限") {

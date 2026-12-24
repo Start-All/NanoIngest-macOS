@@ -130,7 +130,7 @@ private struct RatePlot: View {
         .accessibilityElement(children: .combine)
     }
 
-    static func formatted(_ bytes: Double) -> String {
+    nonisolated static func formatted(_ bytes: Double) -> String {
         let value = bytes < 1_000_000 ? bytes / 1000 : bytes / 1_000_000
         let unit = bytes < 1_000_000 ? " KB/s" : " MB/s"
         return value.formatted(.number.precision(.fractionLength(1))) + unit
