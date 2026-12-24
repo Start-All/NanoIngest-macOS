@@ -4,6 +4,14 @@
 
 [0.1.1 · Build 11](https://github.com/Start-All/NanoIngest-macOS/releases/tag/0.1.1) is the latest stable release. The 1.x tags describe earlier experiments. The release version changed to 0.1.1 while the internal build number continued.
 
+## 0.2.0 preview · Build 16
+
+[Preview release](https://github.com/Start-All/NanoIngest-macOS/releases/tag/0.2.0-preview.4) · [Compare Builds 15 and 16](https://github.com/Start-All/NanoIngest-macOS/compare/0.2.0-preview.3...0.2.0-preview.4) · [Import and recovery](architecture.md#english)
+
+- The source and destination card stays in place when a camera connects, permissions refresh or a scan encounters a long filename. Repeated mount notifications no longer make the camera briefly appear disconnected.
+- Overview panels switch together when a transfer starts or ends, keeping the progress ring visible. Once NanoIngest saves a record, the transfer status reads “Saved to ledger”.
+- The speed chart starts a fresh line for each file and each write or read-back phase. Progress shows the final value immediately so the animation ends before the next phase.
+
 ## 0.2.0 preview · Build 15
 
 [Preview release](https://github.com/Start-All/NanoIngest-macOS/releases/tag/0.2.0-preview.3) · [Compare Builds 14 and 15](https://github.com/Start-All/NanoIngest-macOS/compare/0.2.0-preview.2...0.2.0-preview.3) · [Import and recovery](architecture.md#english)

@@ -6,6 +6,14 @@ The 1.x tags reconstruct one day of development. The [0.1.1 release](https://git
 
 [English changelog](docs/changelog.en.md) · [使用指南](README.md)
 
+## 0.2.0 预发布版 · Build 16
+
+[查看预发布版](https://github.com/Start-All/NanoIngest-macOS/releases/tag/0.2.0-preview.4) · [比较 Build 15 与 16](https://github.com/Start-All/NanoIngest-macOS/compare/0.2.0-preview.3...0.2.0-preview.4) · [导入与恢复](docs/architecture.md)
+
+- 相机接入、权限刷新或扫描长文件名时，概览中的来源和目标卡片保持原位。重复收到同一设备的挂载通知时，界面不再短暂显示「未连接」。
+- 传输开始和结束时，概览各区域同步切换，避免卡片遮挡进度环。记录保存后显示「已写入账本」。
+- 每个文件的写入和回读分别绘制速率曲线。每个阶段结束时立即显示最终进度，避免动画延续到下一阶段。
+
 ## 0.2.0 预发布版 · Build 15
 
 [查看预发布版](https://github.com/Start-All/NanoIngest-macOS/releases/tag/0.2.0-preview.3) · [比较 Build 14 与 15](https://github.com/Start-All/NanoIngest-macOS/compare/0.2.0-preview.2...0.2.0-preview.3) · [导入与恢复](docs/architecture.md)

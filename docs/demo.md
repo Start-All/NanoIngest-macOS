@@ -2,17 +2,18 @@
 
 [English](#english) · [返回首页](../README.md) · [中文使用指南](guide.md)
 
-[中文浅色 · MP4](https://github.com/Start-All/NanoIngest-macOS/releases/download/0.2.0-preview.3/NanoIngest-Motion-zh-Hans.mp4) · [English in Dark Mode · MP4](https://github.com/Start-All/NanoIngest-macOS/releases/download/0.2.0-preview.3/NanoIngest-Motion-en.mp4)
+[中文浅色 · MP4](https://github.com/Start-All/NanoIngest-macOS/releases/download/0.2.0-preview.4/NanoIngest-Motion-zh-Hans.mp4) · [English in Dark Mode · MP4](https://github.com/Start-All/NanoIngest-macOS/releases/download/0.2.0-preview.4/NanoIngest-Motion-en.mp4)
 
-两段视频都用 Build 15 的 SwiftUI 界面和模拟数据录制。每段 21 秒，分辨率为 2240 × 1488，30 帧/秒，无声。传输时间经过压缩，画面中的速率不代表实际性能。
+两段视频都用 Build 16 的 SwiftUI 界面和模拟数据录制。每段 21 秒，分辨率为 2240 × 1488，30 帧/秒，无声。传输时间经过压缩，画面中的速率不代表实际性能。
 
 | 时间 | 画面 |
 | --- | --- |
-| 0–3 秒 | 概览从等待相机切换到检查新素材。 |
-| 3–8.5 秒 | 开始直传，标题切换为「自动导入」，蓝环与字节数同步更新。 |
-| 8.5–12.5 秒 | 绿环显示回读进度，校验通过后写入导入账本。 |
-| 12.5–17 秒 | 回到概览，再选中刚导入的文件，查看账本底部的 SHA-256 校验结果。 |
-| 17–21 秒 | 打开「设置」查看版本和整行高亮，随后返回概览。 |
+| 0–4.7 秒 | 相机接入、断开后重新连接，随后开始扫描。观察设备状态变化时来源和目标卡片的位置。 |
+| 4.7–8.6 秒 | 首个进度样本到达，概览切换为「自动导入」。蓝环、百分比和写入字节数同步更新。 |
+| 8.6–11.9 秒 | 绿环显示回读校验进度，校验速度从新曲线开始。记录保存后，标题和已导入数量同时更新。 |
+| 11.9–14 秒 | 返回概览，断开相机，刚导入的视频留在「最近文件」中。 |
+| 14–17.5 秒 | 在「导入账本」选中新视频，核对底部的 SHA-256 校验结果。 |
+| 17.5–21 秒 | 在「设置」确认版本为 0.2.0-preview.4（16），随后回到概览。 |
 
 ### 离线补传
 
@@ -42,17 +43,18 @@ open "$out"
 
 [Home](english.md) · [User guide](guide.en.md)
 
-[English in Dark Mode · MP4](https://github.com/Start-All/NanoIngest-macOS/releases/download/0.2.0-preview.3/NanoIngest-Motion-en.mp4) · [中文浅色 · MP4](https://github.com/Start-All/NanoIngest-macOS/releases/download/0.2.0-preview.3/NanoIngest-Motion-zh-Hans.mp4)
+[English in Dark Mode · MP4](https://github.com/Start-All/NanoIngest-macOS/releases/download/0.2.0-preview.4/NanoIngest-Motion-en.mp4) · [中文浅色 · MP4](https://github.com/Start-All/NanoIngest-macOS/releases/download/0.2.0-preview.4/NanoIngest-Motion-zh-Hans.mp4)
 
-Both silent videos use the SwiftUI views from Build 15 with simulated events. Each runs for 21 seconds at 2240 × 1488 and 30 fps. Transfer time is compressed, so the displayed rates are illustrative.
+Both silent videos use the SwiftUI views from Build 16 with simulated events. Each runs for 21 seconds at 2240 × 1488 and 30 fps. Transfer time is compressed, so the displayed rates are illustrative.
 
 | Time | What to watch |
 | --- | --- |
-| 0–3 s | Overview detects the camera and checks for new clips. |
-| 3–8.5 s | Direct import starts. The title switches to Auto Import as the blue ring and byte count advance together. |
-| 8.5–12.5 s | The green ring tracks read-back. NanoIngest records the verified copy in Import Ledger. |
-| 12.5–17 s | The view returns to Overview, then selects the new file in the ledger to show its SHA-256 result in the footer. |
-| 17–21 s | Settings shows the build number and the full-row highlight, then the window returns to Overview. |
+| 0–4.7 s | The camera connects, disconnects and reconnects before scanning. The source and destination card stays in place as the status changes. |
+| 4.7–8.6 s | The first progress sample switches Overview to Auto Import. The blue ring, percentage and written bytes advance together. |
+| 8.6–11.9 s | A green ring tracks verification. Read-back starts a new speed trace. The headline and imported count update together when the ledger saves the record. |
+| 11.9–14 s | Overview returns. The camera disconnects and the imported clip stays in Recent Files. |
+| 14–17.5 s | Selecting the new clip in Import Ledger shows its SHA-256 result in the footer. |
+| 17.5–21 s | Settings shows 0.2.0-preview.4 (16), then the window returns to Overview. |
 
 ### Offline transfers
 

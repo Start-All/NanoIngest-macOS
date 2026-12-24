@@ -2,7 +2,7 @@
 
 [Home](english.md) · [简体中文](guide.md) · [Demo](demo.md#english) · [Changelog](changelog.en.md)
 
-This guide covers **0.2.0-preview.3 (Build 15)**. For older versions, see the [0.1.1 stable guide](https://github.com/Start-All/NanoIngest-macOS/blob/0.1.1/docs/english.md) or the [0.1.2 preview guide](https://github.com/Start-All/NanoIngest-macOS/blob/0.1.2-preview.1/docs/english.md).
+This guide covers **0.2.0-preview.4 (Build 16)**. For older versions, see the [0.1.1 stable guide](https://github.com/Start-All/NanoIngest-macOS/blob/0.1.1/docs/english.md) or the [0.1.2 preview guide](https://github.com/Start-All/NanoIngest-macOS/blob/0.1.2-preview.1/docs/english.md).
 
 [First import](#first-import) · [Overview and queue](#overview-and-transfer-queue) · [Ledger states](#read-the-import-ledger) · [Import rules](#import-rules) · [Troubleshooting](#troubleshooting) · [Settings and privacy](#settings-and-privacy) · [Build and test](#build-and-test)
 
@@ -16,14 +16,14 @@ The download requires an Apple Silicon Mac with macOS 14 or later. The app uses 
 2. Back up `~/Library/Application Support/NanoIngest/` and the queue folder you use. Exporting settings leaves out the ledger and media.
 3. The versions share settings and an import ledger. Run only one at a time. Review deletion, replacement and notification options before connecting a camera. These settings carry over.
 
-Download `NanoIngest-0.2.0.zip` from the [preview release](https://github.com/Start-All/NanoIngest-macOS/releases/tag/0.2.0-preview.3). Use the command below to verify the ZIP, then unzip it and move NanoIngest to Applications. Launch it and confirm `0.2.0-preview.3 (15)` under **Settings → General**.
+Download `NanoIngest-0.2.0.zip` from the [preview release](https://github.com/Start-All/NanoIngest-macOS/releases/tag/0.2.0-preview.4). Use the command below to verify the ZIP, then unzip it and move NanoIngest to Applications. Launch it and confirm `0.2.0-preview.4 (16)` under **Settings → General**.
 
-### Verify the Build 15 ZIP with SHA-256
+### Verify the Build 16 ZIP with SHA-256
 
-Run this command in the folder containing the ZIP under its original name. Expect `NanoIngest-0.2.0.zip: OK`. If verification fails, stop and download the file again from the [release page](https://github.com/Start-All/NanoIngest-macOS/releases/tag/0.2.0-preview.3).
+Run this command in the folder containing the ZIP under its original name. Expect `NanoIngest-0.2.0.zip: OK`. If verification fails, stop and download the file again from the [release page](https://github.com/Start-All/NanoIngest-macOS/releases/tag/0.2.0-preview.4).
 
 ```sh
-echo '0755153e0c8d0cb5a9380f127e2e6a389404259e290ac44a75978d3a9b746712  NanoIngest-0.2.0.zip' | shasum -a 256 -c -
+echo '05596658e0e80c3a1c3277e1be4cee232073c0e1936a1d56c9d9e45ebea40012  NanoIngest-0.2.0.zip' | shasum -a 256 -c -
 ```
 
 ## First import
@@ -114,7 +114,7 @@ Create a bot with `/newbot` in `@BotFather`. Keep its token private. Send `/star
 
 ## Build and test
 
-Run the following commands from the root of the `preview/0.2.0` checkout. For the exact release source, use the [Build 15 tag](https://github.com/Start-All/NanoIngest-macOS/tree/0.2.0-preview.3).
+Run the following commands from the root of the `preview/0.2.0` checkout. For the exact release source, use the [Build 16 tag](https://github.com/Start-All/NanoIngest-macOS/tree/0.2.0-preview.4).
 
 [![0.2 preview build and tests](https://github.com/Start-All/NanoIngest-macOS/actions/workflows/ci.yml/badge.svg?branch=preview%2F0.2.0)](https://github.com/Start-All/NanoIngest-macOS/actions/workflows/ci.yml?query=branch%3Apreview%2F0.2.0)
 
@@ -128,6 +128,6 @@ zsh scripts/build-app.sh
 python3 scripts/check-package.py dist/NanoIngest-0.2.0.zip
 ```
 
-[Build 15 on macOS CI](https://github.com/Start-All/NanoIngest-macOS/actions/runs/51502672706) passed 148 unit tests, 14 self-tests, localization checks and package checks. These tests did not cover physical cameras, live SMB shares, Telegram delivery or a Mac running macOS 14. Locally built ZIPs may have different digests from the published asset.
+Local checks for Build 16 passed 151 unit tests, 14 self-tests, localization checks and package checks. These tests did not cover physical cameras, live SMB shares, Telegram delivery or a Mac running macOS 14. Locally built ZIPs may have different digests from the published asset.
 
 Maintained by [@Start-All](https://github.com/Start-All). See [Contributing](contributing.en.md) and [How imports and recovery work](architecture.md#english). Released under the [MIT license](../LICENSE).

@@ -1,6 +1,6 @@
 # NanoIngest
 
-[English](docs/english.md) · [下载](#下载) · [观看 21 秒演示](https://github.com/Start-All/NanoIngest-macOS/releases/download/0.2.0-preview.3/NanoIngest-Motion-zh-Hans.mp4) · [使用指南](docs/guide.md)
+[English](docs/english.md) · [下载](#下载) · [观看 21 秒演示](https://github.com/Start-All/NanoIngest-macOS/releases/download/0.2.0-preview.4/NanoIngest-Motion-zh-Hans.mp4) · [使用指南](docs/guide.md)
 
 **接上 DJI Osmo Nano，Mac 会把新视频按拍摄日期归档到 NAS、外置硬盘或本机文件夹。**
 
@@ -10,7 +10,14 @@ NanoIngest 常驻 macOS 菜单栏。选好相机和目标文件夹后，它会�
 
 ![NanoIngest 将模拟素材从相机直传至 NAS，显示当前进度、速度和校验结果](docs/media/transfer-zh-Hans.png)
 
-*0.2 预览版 · Build 15 · 模拟数据* · [查看离线补传演示](docs/demo.md#离线补传)
+*0.2 预览版 · Build 16 · 模拟数据* · [相机重连、导入与校验的演示时间轴](docs/demo.md)
+
+<details>
+<summary>展开动图，查看 NAS 重新上线后如何自动补传</summary>
+
+![相机已断开，Mac 将两段暂存视频补传至 NAS 并逐一校验](docs/media/offline-zh-Hans.gif)
+
+</details>
 
 ## 下载
 
@@ -19,7 +26,7 @@ NanoIngest 常驻 macOS 菜单栏。选好相机和目标文件夹后，它会�
 | 版本 | 界面与权限 | 安装 |
 | --- | --- | --- |
 | [正式版 0.1.1](https://github.com/Start-All/NanoIngest-macOS/releases/tag/0.1.1) | 简体中文，自动导入需要完全磁盘访问权限 | [下载 ZIP](https://github.com/Start-All/NanoIngest-macOS/releases/download/0.1.1/NanoIngest-0.1.1.zip) · [快速设置](https://github.com/Start-All/NanoIngest-macOS/blob/0.1.1/README.md) |
-| [预览版 0.2.0-preview.3](https://github.com/Start-All/NanoIngest-macOS/releases/tag/0.2.0-preview.3) | 简体中文和英文，按选定的文件夹授权 | [下载 ZIP](https://github.com/Start-All/NanoIngest-macOS/releases/download/0.2.0-preview.3/NanoIngest-0.2.0.zip) · [校验与安装](docs/guide.md#安装与升级) |
+| [预览版 0.2.0-preview.4](https://github.com/Start-All/NanoIngest-macOS/releases/tag/0.2.0-preview.4) | 简体中文和英文，按选定的文件夹授权 | [下载 ZIP](https://github.com/Start-All/NanoIngest-macOS/releases/download/0.2.0-preview.4/NanoIngest-0.2.0.zip) · [校验与安装](docs/guide.md#安装与升级) |
 
 **切换版本前**，先完成待传任务，退出旧版并[备份配置、账本和待传文件](docs/guide.md#安装与升级)。两个版本共用本地数据，原有的删除和覆盖规则仍会生效，请勿同时运行。
 

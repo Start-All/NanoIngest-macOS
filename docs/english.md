@@ -1,6 +1,6 @@
 # NanoIngest
 
-[简体中文](../README.md) · [Download](#download) · [Watch the 21-second demo](https://github.com/Start-All/NanoIngest-macOS/releases/download/0.2.0-preview.3/NanoIngest-Motion-en.mp4) · [User guide](guide.en.md)
+[简体中文](../README.md) · [Download](#download) · [Watch the 21-second demo](https://github.com/Start-All/NanoIngest-macOS/releases/download/0.2.0-preview.4/NanoIngest-Motion-en.mp4) · [User guide](guide.en.md)
 
 **Automatically import DJI Osmo Nano footage on macOS. Organize clips by capture date on your NAS, an external drive or your Mac.**
 
@@ -10,7 +10,14 @@ NanoIngest runs in the menu bar. Choose the camera and destination folders once.
 
 ![NanoIngest copying sample clips from a camera to a NAS, with progress, speed and verification results](media/transfer-en.png)
 
-*0.2 preview · Build 15 · Sample data* · [See how offline transfers work](demo.md#offline-transfers)
+*0.2 preview · Build 16 · Sample data* · [Reconnection, import and verification timeline](demo.md#english)
+
+<details>
+<summary>Show the animation of queued transfers when the NAS reconnects</summary>
+
+![With the camera unplugged, NanoIngest transfers two queued clips to the NAS and verifies each copy](media/offline-en.gif)
+
+</details>
 
 ## Download
 
@@ -19,7 +26,7 @@ Both downloads require **an Apple Silicon Mac running macOS 14 or later**. The a
 | Release | Interface and access | Install |
 | --- | --- | --- |
 | [Stable 0.1.1](https://github.com/Start-All/NanoIngest-macOS/releases/tag/0.1.1) | Simplified Chinese only. Auto Import requires Full Disk Access. | [Download ZIP](https://github.com/Start-All/NanoIngest-macOS/releases/download/0.1.1/NanoIngest-0.1.1.zip) · [Quick Setup](https://github.com/Start-All/NanoIngest-macOS/blob/0.1.1/docs/english.md) |
-| [0.2.0-preview.3](https://github.com/Start-All/NanoIngest-macOS/releases/tag/0.2.0-preview.3) | English and Simplified Chinese. Grant access to selected folders. | [Download ZIP](https://github.com/Start-All/NanoIngest-macOS/releases/download/0.2.0-preview.3/NanoIngest-0.2.0.zip) · [Verify and install](guide.en.md#install-or-upgrade) |
+| [0.2.0-preview.4](https://github.com/Start-All/NanoIngest-macOS/releases/tag/0.2.0-preview.4) | English and Simplified Chinese. Grant access to selected folders. | [Download ZIP](https://github.com/Start-All/NanoIngest-macOS/releases/download/0.2.0-preview.4/NanoIngest-0.2.0.zip) · [Verify and install](guide.en.md#install-or-upgrade) |
 
 **Switching versions?** Finish pending transfers, quit the old app and [back up your settings, ledger and queued files](guide.en.md#install-or-upgrade). Both versions share local data. Existing deletion and replacement rules still apply. Run only one version at a time.
 
