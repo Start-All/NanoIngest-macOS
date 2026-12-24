@@ -60,9 +60,11 @@ struct QueueHeading: View {
                 .foregroundStyle(.tint).accessibilityHidden(true)
             VStack(alignment: .leading, spacing: 4) {
                 QueueUsage()
-                Text(detail)
-                    .font(.system(size: 14)).foregroundStyle(.secondary)
-                    .lineLimit(4)
+                if transfer == nil {
+                    Text(detail)
+                        .font(.system(size: 14)).foregroundStyle(.secondary)
+                        .lineLimit(4)
+                }
             }
         }
     }

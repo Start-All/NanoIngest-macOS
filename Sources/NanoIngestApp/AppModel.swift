@@ -56,6 +56,9 @@ final class AppModel: ObservableObject {
     @Published private(set) var scanFeedback: ScanFeedback?
     @Published var progress: TransferProgress?
     private(set) var statistics: TransferStatistics
+    // One worker may scan multiple cameras and drain the queue before going idle.
+    // A later success must not hide an earlier failure in that run.
+    private var runIssue: String?
     private var lastReceiptRefresh = -Double.infinity
     @Published var isWorking = false
     @Published var telegramStatusText = String(localized: "尚未测试")
@@ -243,7 +246,13 @@ final class AppModel: ObservableObject {
         switch change {
         case .busy(let busy):
             isWorking = busy
-            if !busy { progress = nil }
+            if !busy {
+                progress = nil
+                if let runIssue {
+                    showImportIssue(runIssue)
+                    self.runIssue = nil
+                }
+            }
         case .checking(let volume, let profiles):
             if let notice = composer.connected(volume, profiles: profiles),
                telegramNotifiedMountPaths.insert(volume.id).inserted { deliver(notice) }
@@ -260,7 +269,7 @@ final class AppModel: ObservableObject {
             detailText = context.profileName
         case .progress(let sample, let uptime):
             statistics.observe(sample, uptime: uptime)
-            progress = sample
+            progress = statistics.rate.lastProgress
         case .stored(let receipt):
             statistics.stored(receipt)
             progress = nil
@@ -300,15 +309,20 @@ final class AppModel: ObservableObject {
         let reports = composer
         for notice in reports.results(events, resuming: resuming) { deliver(notice) }
         if let failure = events.first(where: { $0.status == .failed || $0.sourceRemoval == .failed }) {
-            activity = .issue
-            statusText = String(localized: "处理完成，但有错误")
-            detailText = failure.message
+            if runIssue == nil { runIssue = failure.message }
+            showImportIssue(failure.message)
             sendNotification(title: String(localized: "NanoIngest 需要注意"), body: detailText)
-        } else {
+        } else if runIssue == nil {
             presentImportResult()
             sendNotification(title: String(localized: "NanoIngest 处理完成"), body: detailText)
         }
         scheduleAccessCheck()
+    }
+
+    private func showImportIssue(_ message: String) {
+        activity = .issue
+        statusText = String(localized: "处理完成，但有错误")
+        detailText = message
     }
 
     func presentImportResult() {

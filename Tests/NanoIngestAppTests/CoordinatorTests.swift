@@ -60,6 +60,39 @@ private final class TestRig {
 }
 
 final class CoordinatorTests: XCTestCase {
+
+    @MainActor
+    func testSuccessfulQueueDrainDoesNotHideAnEarlierCameraFailureInTheSameRun() async throws {
+        let rig = try TestRig(clip: true)
+        rig.settings.profiles[0].autoEject = false
+        rig.settings.profiles[0].autoEjectWhenNoMedia = false
+        let model = AppModel(dataDirectory: rig.root.appendingPathComponent("State"), preview: rig.settings)
+        defer { model.coordinator.stop() }
+        model.coordinator.mounted(rig.camera)
+        try await awaitSnapshot(model)
+        XCTAssertEqual(model.library.queued.count, 1)
+
+        try rig.connectNAS()
+        let source = rig.camera.mountURL.appendingPathComponent("DCIM")
+        let moved = rig.camera.mountURL.appendingPathComponent("Unavailable")
+        try FileManager.default.moveItem(at: source, to: moved)
+        model.coordinator.mounted(rig.camera, manual: true)
+        try await awaitSnapshot(model)
+        XCTAssertTrue(model.library.queued.isEmpty)
+        XCTAssertEqual(try Data(contentsOf: rig.nas.appendingPathComponent("tiny.MP4")), Data([1]))
+        let warning = try XCTUnwrap(model.recentEvents.first(where: { $0.status == .failed }))
+        XCTAssertEqual(model.activity, .issue)
+        XCTAssertEqual(model.detailText, warning.message)
+        XCTAssertFalse(model.showsVerifiedCompletion)
+
+        // A new run after recovery can show success again.
+        try FileManager.default.moveItem(at: moved, to: source)
+        try Data([2]).write(to: source.appendingPathComponent("DJI_001/new.MP4"))
+        model.coordinator.mounted(rig.camera, manual: true)
+        try await awaitSnapshot(model)
+        XCTAssertTrue(model.showsVerifiedCompletion)
+    }
+
     @MainActor
     private func awaitSnapshot(_ model: AppModel) async throws {
         await model.coordinator.waitForWork()
