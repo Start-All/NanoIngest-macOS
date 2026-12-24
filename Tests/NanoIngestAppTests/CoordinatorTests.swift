@@ -11,8 +11,10 @@ private final class TestRig {
     let database: ImportDatabase
     var settings: AppConfiguration
     var trace: [String] = []
+    var idleDelay: Duration = .seconds(10)
+    var onIdleEject: (() -> Void)?
     lazy var coordinator = ImportCoordinator(database: database, configuration: settings,
-                                              idleDelay: .milliseconds(50)) { [weak self] change in
+                                              idleDelay: idleDelay) { [weak self] change in
         guard let self else { return }
         switch change {
         case .busy(let active): trace.append(active ? "busy" : "ready")
@@ -23,7 +25,9 @@ private final class TestRig {
         case .progress(let update, _): trace.append(update.readBackBytes == nil ? "progress" : "verify")
         case .finished(let events, _, _): trace += events.map { $0.status.rawValue }
         case .countdown(let volume): trace.append(volume == nil ? "clear" : "delay")
-        case .eject(_, let idle): trace.append(idle ? "idleEject" : "eject")
+        case .eject(_, let idle):
+            trace.append(idle ? "idleEject" : "eject")
+            if idle { onIdleEject?() }
         }
     }
 
@@ -233,8 +237,23 @@ final class CoordinatorTests: XCTestCase {
     }
 
     @MainActor
+    func testIdleCountdownEjectsOnceWhenLeftAlone() async throws {
+        let rig = try TestRig(clip: false)
+        let completed = expectation(description: "Idle eject after countdown")
+        completed.assertForOverFulfill = true
+        rig.onIdleEject = { completed.fulfill() }
+        rig.idleDelay = .milliseconds(10)
+        rig.coordinator.mounted(rig.camera)
+        await rig.coordinator.waitForWork()
+        await fulfillment(of: [completed], timeout: 5)
+        XCTAssertEqual(rig.trace.filter { ["delay", "clear", "idleEject"].contains($0) },
+                       ["delay", "clear", "idleEject"])
+        rig.coordinator.stop()
+    }
+
+    @MainActor
     func testPendingEjectIsCancelledOnRemovalReconfigurationRescanAndStop() async throws {
-        for change in ["unmount", "setting", "pause", "stop", "rescan", "explicit", "unchanged"] {
+        for change in ["unmount", "setting", "pause", "stop", "rescan", "explicit"] {
             let rig = try TestRig(clip: false)
             rig.coordinator.mounted(rig.camera)
             await rig.coordinator.waitForWork()
@@ -256,8 +275,10 @@ final class CoordinatorTests: XCTestCase {
             case "explicit": rig.coordinator.cancelCountdown()
             default: break
             }
-            try await Task.sleep(for: .milliseconds(120))
-            XCTAssertEqual(rig.trace.contains("idleEject"), change == "unchanged")
+            // A cancellation clears the countdown synchronously. The normal
+            // 10-second delay never has to elapse in this test.
+            XCTAssertEqual(rig.trace.filter { $0 == "clear" }.count, change == "rescan" ? 2 : 1, change)
+            XCTAssertFalse(rig.trace.contains("idleEject"), change)
             rig.coordinator.stop()
         }
     }
