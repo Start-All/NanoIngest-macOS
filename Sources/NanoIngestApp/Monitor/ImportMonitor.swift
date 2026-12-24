@@ -87,9 +87,9 @@ private struct OverviewContent: View {
             if live, let sample = model.currentRoute {
                 SessionHeader(sample: sample, rate: model.statistics.rate,
                               resuming: model.statistics.resuming, recording: model.progress == nil)
-                    .transition(motion.reveal)
+                    .transition(.identity)
             } else {
-                OverviewHeading().transition(motion.reveal)
+                OverviewHeading().transition(.identity)
             }
             if let profile = model.primaryProfile {
                 SetupCard(profile: profile, live: live)

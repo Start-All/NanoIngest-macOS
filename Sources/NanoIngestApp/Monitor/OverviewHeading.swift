@@ -14,12 +14,11 @@ struct OverviewHeading: View {
                     .font(.system(size: 32, weight: .medium))
                     .foregroundStyle(.green)
                     .accessibilityHidden(true)
-                    .transition(completionTransition)
+                    .transition(completionTransition.animation(motion.selection))
             }
             VStack(alignment: .leading, spacing: 7) {
                 Text(title).font(.system(size: compact ? 26 : 30, weight: .bold)).accessibilityAddTraits(.isHeader)
-                    .contentTransition(motion.reduced ? .identity : .opacity)
-                    .animation(motion.feedback, value: title)
+                    .immediateTitle()
                 Text(detail).font(.system(size: compact ? 14 : 16))
                     .foregroundStyle(.secondary).lineLimit(3)
                     .fixedSize(horizontal: false, vertical: true).help(detail)
@@ -27,7 +26,6 @@ struct OverviewHeading: View {
             Spacer(minLength: 4)
             actions
         }
-        .animation(motion.selection, value: model.showsVerifiedCompletion)
     }
 
     private var completionTransition: AnyTransition {

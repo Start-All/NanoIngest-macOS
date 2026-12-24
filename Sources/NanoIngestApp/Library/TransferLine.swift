@@ -23,7 +23,7 @@ struct TransferLine: View {
             TransferReadout(sample: progress) { fraction, bytes in
                 VStack(spacing: 6) {
                     HStack {
-                        Text(stage).font(.headline)
+                        Text(stage).font(.headline).immediateTitle()
                         Text(progress.filename).foregroundStyle(.secondary).lineLimit(1).truncationMode(.middle)
                         Spacer()
                         Text(TransferProgress.displayedFraction(fraction), format: .percent.precision(.fractionLength(0))).monospacedDigit()

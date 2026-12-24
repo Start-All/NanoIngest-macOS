@@ -51,6 +51,13 @@ private struct CountChange: ViewModifier {
 }
 
 extension View {
+    /// A title can change several times in one scan. Replace its text immediately,
+    /// even when the surrounding layout or progress indicator is animating.
+    func immediateTitle() -> some View {
+        contentTransition(.identity)
+            .transaction { $0.animation = nil }
+    }
+
     func countChange<T: BinaryInteger>(_ value: T) -> some View {
         modifier(CountChange(value: Int64(clamping: value)))
     }

@@ -73,6 +73,7 @@ struct ImportWindow: View {
         }
         .lineLimit(1)
         .padding(.leading, 13)
+        .immediateTitle()
     }
 
     @ViewBuilder private var page: some View {
@@ -161,6 +162,7 @@ struct WorkspaceSidebar: View {
                     .accessibilityHidden(true)
                 Text(screen.displayTitle(transferring: model.showsTransfer))
                     .font(.system(size: 17, weight: active ? .medium : .regular))
+                    .immediateTitle()
                     .allowsTightening(true)
                     .lineLimit(1).minimumScaleFactor(0.8)
                 Spacer(minLength: 4)

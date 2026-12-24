@@ -24,6 +24,7 @@ struct SessionHeader: View {
                         FileGauge(progress: sample, size: diameter, fraction: fraction)
                         VStack(alignment: .leading, spacing: compact ? 9 : 10) {
                             Text(headline)
+                                .immediateTitle()
                                 .font(.system(size: compact ? 24 : 31, weight: .bold))
                                 .lineLimit(2).minimumScaleFactor(0.78)
                                 .accessibilityAddTraits(.isHeader)
