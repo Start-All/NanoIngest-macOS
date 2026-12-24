@@ -1,0 +1,119 @@
+import Foundation
+import NanoIngestCore
+
+extension IngestProfile {
+    var isPaired: Bool { source.authorizationFolder.isConfigured && destination.isConfigured }
+    var displayName: String {
+        let label = name.trimmingCharacters(in: .whitespacesAndNewlines)
+        return label.isEmpty ? String(localized: "未命名规则") : label
+    }
+}
+
+extension AppModel {
+    /// A mount, an empty scan or an eject countdown alone is not a transfer.
+    /// Keep this page stable between files in the same pass.
+    var showsTransfer: Bool {
+        isWorking && (activity == .importing || activity == .resuming)
+            && statistics.startedAt != nil && statistics.finishedAt == nil
+    }
+
+    var blockingIssue: String? { configurationIssue ?? ledgerIssue }
+    var automaticRules: [IngestProfile] { configuration.profiles.filter { $0.enabled && $0.isPaired } }
+    var canScan: Bool { !isWorking && blockingIssue == nil && !automaticRules.isEmpty }
+    var canResume: Bool {
+        guard !isWorking, blockingIssue == nil else { return false }
+        let enabled = Set(configuration.profiles.filter(\.enabled).map(\.id))
+        return library.queued.contains { enabled.contains($0.profileID) }
+    }
+    var needsPairing: Bool {
+        blockingIssue == nil && !configuration.profiles.contains(where: \.isPaired) && ledgerRecords.isEmpty
+    }
+    var primaryProfile: IngestProfile? {
+        if let id = progress?.profileID, let current = configuration.profiles.first(where: { $0.id == id }) {
+            return current
+        }
+        if isWorking, let id = statistics.profileID, let current = configuration.profiles.first(where: { $0.id == id }) {
+            return current
+        }
+        let available = automaticRules
+        return available.first { rule in mountedVolumes.contains(where: rule.matches) } ?? available.first
+            ?? configuration.profiles.first(where: \.enabled) ?? configuration.profiles.first
+    }
+    var pendingAction: String {
+        let count = library.queued.count
+        let suffix = count == 0 ? "" : String(localized: "（\(count)）")
+        return String(localized: "立即补传\(suffix)")
+    }
+    var menuStatus: String {
+        if blockingIssue != nil { return String(localized: "自动导入已暂停") }
+        if let progress { return progress.headline(resuming: activity == .resuming) }
+        if waitingForEject != nil { return String(localized: "即将弹出相机") }
+        if isWorking { return statusText }
+        if activity == .issue { return String(localized: "部分文件未能导入") }
+        if needsPairing { return String(localized: "设置自动导入") }
+        if !configuration.importOnConnect { return String(localized: "自动导入已暂停") }
+        if automaticRules.isEmpty { return String(localized: "未启用导入规则") }
+        if !library.queued.isEmpty {
+            return String(localized: "\(library.queued.count) 个文件等待补传")
+        }
+        return statusText
+    }
+    var statusSymbol: String {
+        if isWorking { return "arrow.triangle.2.circlepath" }
+        if blockingIssue != nil || activity == .issue { return "exclamationmark.triangle" }
+        if !library.queued.isEmpty { return "tray.full" }
+        return "externaldrive"
+    }
+}
+
+extension TransferProgress {
+    var fraction: Double {
+        guard totalBytes > 0 else { return 0 }
+        return min(1, max(0, Double(readBackBytes ?? completedBytes) / Double(totalBytes)))
+    }
+
+    func headline(resuming: Bool) -> String {
+        if let readBackBytes {
+            if readBackBytes >= totalBytes { return String(localized: "正在完成写入") }
+            return writingToQueue ? String(localized: "正在校验本地副本") : String(localized: "正在校验目标副本")
+        }
+        if writingToQueue { return String(localized: "正在暂存到这台 Mac") }
+        return resuming ? String(localized: "正在从这台 Mac 补传") : String(localized: "正在导入")
+    }
+}
+
+extension ImportLedgerRecord {
+    var name: String { (destinationRelativePath as NSString).lastPathComponent }
+    var locationName: String {
+        if status == .staged { return String(localized: "此 Mac") }
+        return (destinationIdentity as NSString).lastPathComponent
+    }
+    var statusName: String {
+        if status == .staged && retryRequestedAt != nil { return String(localized: "待传并替换") }
+        if retryRequestedAt != nil { return String(localized: "等待重传") }
+        if copyCheck == .identical { return String(localized: "内容相同") }
+        switch status {
+        case .imported: return String(localized: "已导入")
+        case .skipped: return String(localized: "已跳过")
+        case .staged: return String(localized: "待补传")
+        case .failed: return String(localized: "失败")
+        }
+    }
+    var checkDescription: String {
+        switch copyCheck {
+        case .sha256: return String(localized: "SHA-256 校验通过")
+        case .size: return String(localized: "大小一致")
+        case .identical: return String(localized: "已有文件的 SHA-256 相同")
+        case .unchecked: return String(localized: "未回读副本")
+        case .nameOnly: return String(localized: "按名称跳过，未确认内容相同")
+        case nil: return String(localized: "未记录")
+        }
+    }
+}
+
+enum FileSize {
+    static func text(_ value: Int64) -> String {
+        value > 0 ? ByteCountFormatter.string(fromByteCount: value, countStyle: .file)
+            : String(localized: "0 字节")
+    }
+}

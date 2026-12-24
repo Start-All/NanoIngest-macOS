@@ -1,0 +1,185 @@
+import SwiftUI
+import NanoIngestCore
+
+struct ImportWindow: View {
+    @EnvironmentObject private var model: AppModel
+    @EnvironmentObject private var state: LibraryState
+
+    var body: some View {
+        NavigationSplitView {
+            WorkspaceSidebar()
+                .navigationSplitViewColumnWidth(min: 194, ideal: 212, max: 280)
+        } detail: {
+            page
+                .frame(maxWidth: .infinity, maxHeight: .infinity)
+                .navigationTitle(state.screen == .monitor && model.showsTransfer ? String(localized: "自动导入") : state.screen.title)
+        }
+        .frame(minWidth: 900, minHeight: 586)
+        .sheet(item: $state.sheet) { sheet in
+            switch sheet {
+            case .access: AccessView()
+            case .activity:
+                DetailSheet(title: String(localized: "运行日志")) { ActivityLog() }
+            case .camera(let id):
+                DetailSheet(title: String(localized: "设备信息")) { CameraDetails(id: id) }
+            }
+        }
+        .modifier(ErrorAlert())
+    }
+
+    @ViewBuilder private var page: some View {
+        switch state.screen {
+        case .monitor: ImportMonitor()
+        case .queue, .history: ImportBrowser().id(state.screen)
+        case .rules: RuleSettings()
+        case .preferences: PreferencesView()
+        }
+    }
+}
+
+struct WorkspaceSidebar: View {
+    @EnvironmentObject private var state: LibraryState
+    @EnvironmentObject private var model: AppModel
+
+    @Environment(\.colorScheme) private var scheme
+    @Environment(\.accessibilityReduceTransparency) private var reduceTransparency
+    @State private var hover: Workspace?
+    private var accent: Color { .accentColor }
+
+    var body: some View {
+        VStack(alignment: .leading, spacing: 0) {
+            ScrollView {
+                VStack(alignment: .leading, spacing: 4) {
+                    heading(String(localized: "工作区"))
+                    item(.monitor)
+                    item(.history)
+                    item(.queue)
+                    heading(String(localized: "管理")).padding(.top, 16)
+                    item(.rules)
+                    item(.preferences)
+                }
+            }
+            .scrollIndicators(.hidden)
+            SidebarFooter()
+        }
+        .padding(.horizontal, 11)
+        .padding(.top, 14)
+        .background {
+            if !reduceTransparency {
+                Color.blue.opacity(scheme == .dark ? 0.055 : 0.083).ignoresSafeArea()
+            }
+        }
+    }
+
+    private func heading(_ title: String) -> some View {
+        Text(title).font(.system(size: 13, weight: .semibold))
+            .foregroundStyle(.secondary)
+            .padding(.leading, 11).padding(.bottom, 4).padding(.top, 7)
+            .accessibilityAddTraits(.isHeader)
+    }
+
+    private func item(_ screen: Workspace) -> some View {
+        let active = screen == state.screen
+        let icon = screen == .monitor && model.showsTransfer ? "arrow.down.circle.fill" : screen.symbol
+        return Button {
+            state.navigate(screen)
+        } label: {
+            HStack(spacing: 10) {
+                Image(systemName: icon)
+                    .font(.system(size: 17, weight: .regular))
+                    .foregroundStyle(active ? accent : Color.primary.opacity(0.75)).frame(width: 20).accessibilityHidden(true)
+                Text(screen.title).font(.system(size: 15, weight: active ? .medium : .regular)).lineLimit(1)
+                Spacer(minLength: 0)
+                if screen == .queue && !model.library.queued.isEmpty {
+                    Text(model.library.queued.count.formatted()).font(.callout.monospacedDigit())
+                        .foregroundStyle(.secondary)
+                }
+            }
+            .padding(.horizontal, 11)
+            .frame(height: 36)
+            .foregroundStyle(Color.primary)
+            .background(active ? accent.opacity(0.17) : .primary.opacity(hover == screen ? 0.065 : 0),
+                        in: RoundedRectangle(cornerRadius: 10, style: .continuous))
+            .contentShape(Rectangle())
+        }
+        .buttonStyle(.plain)
+        .onHover { if $0 { hover = screen } else if hover == screen { hover = nil } }
+        .accessibilityAddTraits(active ? .isSelected : [])
+    }
+}
+
+private struct SidebarFooter: View {
+    @EnvironmentObject private var model: AppModel
+    @EnvironmentObject private var state: LibraryState
+
+    var body: some View {
+        VStack(alignment: .leading, spacing: 16) {
+            Button {
+                state.sheet = .access
+            } label: {
+                Label("帮助与权限", systemImage: "questionmark.circle")
+                    .frame(maxWidth: .infinity, alignment: .leading)
+                    .contentShape(Rectangle())
+            }
+            .buttonStyle(.plain)
+            .keyboardShortcut("/", modifiers: .command)
+            Divider()
+            HStack(alignment: .firstTextBaseline, spacing: 9) {
+                Circle().fill(status.1).frame(width: 7, height: 7)
+                    .alignmentGuide(.firstTextBaseline) { $0[VerticalAlignment.center] + 4 }
+                    .accessibilityHidden(true)
+                VStack(alignment: .leading, spacing: 4) {
+                    Text(status.0).font(.callout.weight(.medium)).lineLimit(2)
+                    Text(verbatim: "v\(version)  ·  Preview")
+                        .font(.caption)
+                        .foregroundStyle(.secondary)
+                }
+            }
+        }
+        .padding(.horizontal, 10)
+        .padding(.vertical, 20)
+    }
+
+    private var version: String {
+        Bundle.main.object(forInfoDictionaryKey: "CFBundleShortVersionString") as? String ?? "0.2.0"
+    }
+
+    private var status: (String, Color) {
+        if model.blockingIssue != nil || model.activity == .issue { return (String(localized: "需要处理"), .orange) }
+        if model.isWorking { return (model.menuStatus, .accentColor) }
+        if model.needsPairing { return (String(localized: "等待设置"), .orange) }
+        if !model.configuration.importOnConnect || model.automaticRules.isEmpty { return (String(localized: "已暂停"), .secondary) }
+        if !model.library.queued.isEmpty { return (String(localized: "等待补传"), .orange) }
+        return (String(localized: "自动导入已开启"), .green)
+    }
+}
+
+private struct DetailSheet<Content: View>: View {
+    @Environment(\.dismiss) private var dismiss
+    let title: String
+    @ViewBuilder let content: () -> Content
+
+    var body: some View {
+        VStack(spacing: 0) {
+            HStack {
+                Text(title).font(.title2.bold())
+                Spacer()
+                Button("完成") { dismiss() }.keyboardShortcut(.defaultAction)
+            }
+            .padding(18)
+            Divider()
+            content()
+        }
+        .frame(width: 612, height: 506)
+        .modifier(ErrorAlert())
+    }
+}
+
+extension AppModel {
+    func attached(to rule: IngestProfile) -> VolumeDescriptor? {
+        guard rule.source.authorizationFolder.isConfigured else { return nil }
+        var match = rule
+        match.enabled = true
+        return mountedVolumes.first(where: match.matches)
+    }
+}

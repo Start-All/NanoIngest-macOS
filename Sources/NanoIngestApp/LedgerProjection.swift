@@ -46,12 +46,13 @@ enum HistoryFilter: CaseIterable, Hashable, Sendable {
     }
 }
 
-enum HistoryOrder: CaseIterable, Hashable, Sendable { case folders, newest, largest }
+enum HistoryOrder: CaseIterable, Hashable, Sendable { case folders, newest, largest, name, location, status }
 
 struct HistoryQuery: Equatable, Sendable {
     var text = ""
     var filter: HistoryFilter = .all
     var order: HistoryOrder = .folders
+    var ascending = false
 }
 
 struct LedgerProjection: Sendable {
@@ -79,8 +80,22 @@ struct LedgerProjection: Sendable {
     }
 
     struct Row: Identifiable, Sendable {
-        let depth: Int
         let item: Item
+        var children: [Row]?
+        var record: ImportLedgerRecord? {
+            if case .file(let file) = item { return file }
+            return nil
+        }
+        var name: String {
+            switch item {
+            case .folder(let folder): return folder.title
+            case .file(let record): return record.name
+            }
+        }
+        var bytes: Int64 { record?.sourceByteCount ?? 0 }
+        var location: String { record?.locationName ?? "" }
+        var updated: Date { record?.updatedAt ?? .distantPast }
+        var status: String { record?.statusName ?? "" }
         var id: Item.ID { item.id }
     }
 
@@ -92,6 +107,8 @@ struct LedgerProjection: Sendable {
 
     let rows: [Row]
     let visible: Set<UUID>
+    private let files: [UUID: ImportLedgerRecord]
+    private let folders: [Folder.ID: Set<UUID>]
     private let retryable: Set<UUID>
     private let cancellable: Set<UUID>
 
@@ -107,32 +124,45 @@ struct LedgerProjection: Sendable {
         visible = Set(matches.map(\.id))
         retryable = Set(matches.lazy.filter { $0.canRequestRetryOrCancel && $0.retryRequestedAt == nil }.map(\.id))
         cancellable = Set(matches.lazy.filter { $0.canRequestRetryOrCancel && $0.retryRequestedAt != nil }.map(\.id))
+        files = Dictionary(uniqueKeysWithValues: matches.map { ($0.id, $0) })
         if query.order == .folders {
-            rows = Self.directoryRows(matches)
+            var groups = [Folder.ID: Set<UUID>]()
+            rows = Self.directoryRows(matches, members: &groups)
+            folders = groups
         } else {
-            let sorted = matches.sorted {
-                if query.order == .largest, $0.sourceByteCount != $1.sourceByteCount {
-                    return $0.sourceByteCount > $1.sourceByteCount
+            folders = [:]
+            let comparison = query.order
+            rows = matches.sorted { lhs, rhs in
+                let (a, b) = query.ascending ? (lhs, rhs) : (rhs, lhs)
+                switch comparison {
+                case .name: return a.name.localizedStandardCompare(b.name) == .orderedAscending
+                case .largest: return a.sourceByteCount < b.sourceByteCount
+                case .status: return a.statusName.localizedStandardCompare(b.statusName) == .orderedAscending
+                case .location: return a.locationName.localizedStandardCompare(b.locationName) == .orderedAscending
+                case .newest, .folders: return a.updatedAt < b.updatedAt
                 }
-                return $0.updatedAt > $1.updatedAt
-            }
-            rows = sorted.map { Row(depth: 0, item: .file($0)) }
+            }.map { Row(item: .file($0)) }
         }
+    }
+
+    func record(_ id: UUID) -> ImportLedgerRecord? { files[id] }
+
+    /// Folder membership only includes matches in this snapshot. Selecting
+    /// both a folder and a child counts each file once.
+    func selection(for items: Set<Item.ID>) -> Selection {
+        var ids = Set<UUID>()
+        for item in items {
+            switch item {
+            case .file(let id): ids.insert(id)
+            case .folder(let id):
+                if let members = folders[id] { ids.formUnion(members) }
+            }
+        }
+        return selected(ids)
     }
 
     func selected(_ ids: Set<UUID>) -> Selection {
         Selection(all: visible.intersection(ids), retry: retryable.intersection(ids), cancel: cancellable.intersection(ids))
-    }
-
-    func expandedRows(collapsing hidden: Set<Folder.ID>) -> [Row] {
-        guard !hidden.isEmpty else { return rows }
-        var collapsedAt: Int?
-        return rows.filter { row in
-            if let level = collapsedAt, row.depth > level { return false }
-            collapsedAt = nil
-            if case .folder(let folder) = row.item, hidden.contains(folder.id) { collapsedAt = row.depth }
-            return true
-        }
     }
 
     private final class Branch {
@@ -147,22 +177,21 @@ struct LedgerProjection: Sendable {
             return branch
         }
 
-        func flatten(_ path: Folder.ID?, into rows: inout [Row]) {
-            let depth = path.map { $0.directories.count + 1 } ?? 0
+        func build(_ path: Folder.ID?, into members: inout [Folder.ID: Set<UUID>]) -> [Row] {
+            var rows = [Row]()
             for name in children.keys.sorted(by: { $0.localizedStandardCompare($1) == .orderedAscending }) {
                 guard let child = children[name] else { continue }
                 let key = Folder.ID(destination: path?.destination ?? name, directories: path.map { $0.directories + [name] } ?? [])
-                let group = Folder(id: key, title: name, records: child.ids)
-                rows.append(Row(depth: depth, item: .folder(group)))
-                child.flatten(key, into: &rows)
+                members[key] = child.ids
+                let folder = Folder(id: key, title: name, records: child.ids)
+                rows.append(Row(item: .folder(folder), children: child.build(key, into: &members)))
             }
-            for file in files { rows.append(Row(depth: depth, item: .file(file))) }
+            rows.append(contentsOf: files.map { Row(item: .file($0)) })
+            return rows
         }
     }
 
-    /// The database already provides a stable, naturally sorted file order.
-    /// Build a value snapshot for a lazy list and never re-filter on selection.
-    private static func directoryRows(_ records: [ImportLedgerRecord]) -> [Row] {
+    private static func directoryRows(_ records: [ImportLedgerRecord], members: inout [Folder.ID: Set<UUID>]) -> [Row] {
         let root = Branch()
         for record in records {
             var node = root.child(record.destinationIdentity)
@@ -173,8 +202,6 @@ struct LedgerProjection: Sendable {
             }
             node.files.append(record)
         }
-        var rows = [Row]()
-        root.flatten(nil, into: &rows)
-        return rows
+        return root.build(nil, into: &members)
     }
 }

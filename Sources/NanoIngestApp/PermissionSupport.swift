@@ -80,6 +80,20 @@ actor PermissionSupport {
         return AccessReport(configuration: updated, profiles: profiles, staging: staging)
     }
 
+    func fileURL(_ reference: FolderReference, path: String) throws -> URL {
+        try reference.existingFileURL(relativePath: path)
+    }
+
+    func folderURL(_ reference: FolderReference) throws -> URL {
+        let url = try reference.resolvedURL()
+        let scoped = url.startAccessingSecurityScopedResource()
+        defer { if scoped { url.stopAccessingSecurityScopedResource() } }
+        guard try url.resourceValues(forKeys: [.isDirectoryKey]).isDirectory == true else {
+            throw CocoaError(.fileReadNoSuchFile)
+        }
+        return url
+    }
+
     func checkSource(_ source: SourceMatcher) -> PermissionCheck {
         guard source.authorizationFolder.isConfigured else {
             return .notConfigured(String(localized: "尚未授权 Nano 的 DCIM 文件夹"))

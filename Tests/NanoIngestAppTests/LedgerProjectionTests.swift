@@ -20,7 +20,7 @@ final class LedgerProjectionTests: XCTestCase {
         let c = entry("2026/C.mov", root: "Other", retry: true)
         let d = entry("2026/May/D.mov", status: .staged, retry: true)
         let all = LedgerProjection(records: [a, b, c, d])
-        let parent = try XCTUnwrap(all.rows.compactMap { row -> LedgerProjection.Folder? in
+        let parent = try XCTUnwrap(all.rows.flatMap { $0.children ?? [] }.compactMap { row -> LedgerProjection.Folder? in
             if case .folder(let folder) = row.item, folder.id.destination == "Media",
                folder.title == "2026" { return folder }
             return nil
@@ -29,10 +29,10 @@ final class LedgerProjectionTests: XCTestCase {
         let selection = all.selected(parent.records)
         XCTAssertEqual(selection.retry, [a.id])
         XCTAssertEqual(selection.cancel, [b.id])
-        let collapsed = all.expandedRows(collapsing: [parent.id])
-        XCTAssertTrue(collapsed.contains { $0.id == .file(c.id) })
-        XCTAssertFalse(collapsed.contains { $0.id == .file(b.id) })
+        let mixed = all.selection(for: [.folder(parent.id), .file(a.id)])
+        XCTAssertEqual(mixed.all, [a.id, b.id, d.id])
         let narrowed = LedgerProjection(records: [a,b,c,d], query: HistoryQuery(text: "b.MOV"))
+        XCTAssertEqual(narrowed.selection(for: [.folder(parent.id)]).all, [b.id])
         XCTAssertEqual(narrowed.selected(parent.records).all, [b.id])
     }
 
@@ -49,12 +49,13 @@ final class LedgerProjectionTests: XCTestCase {
         XCTAssertEqual(counts.recent.map(\.id), [rows[0].id, rows[2].id, rows[1].id])
     }
 
-    func testLargeHistoryOnlyKeepsTheFiveMostRecentForOverview() {
+    func testLargeHistoryOnlyKeepsTheFiveMostRecentForTheMenu() {
         let entries = (1...5_000).map { entry("Day/\($0).mp4", bytes: Int64($0)) }
         let summary = LedgerSummary(entries.reversed())
         XCTAssertEqual(summary.recent.map(\.id), entries.prefix(5).map(\.id))
         let tree = LedgerProjection(records: entries)
-        XCTAssertEqual(tree.rows.count, entries.count + 2)
+        XCTAssertEqual(tree.rows.count, 1)
+        XCTAssertEqual(tree.rows.first?.children?.first?.children?.count, entries.count)
         XCTAssertEqual(tree.selected(tree.visible).retry.count, entries.count)
     }
 }

@@ -104,8 +104,9 @@ extension AppModel {
             confirmation.informativeText = String(localized: "仅导入可信的设置文件。规则可能允许删除源文件、替换目标或向 Telegram 发送消息。导入不会更改系统登录项。")
             confirmation.addButton(withTitle: String(localized: "导入"))
             confirmation.addButton(withTitle: String(localized: "取消"))
-            guard confirmation.runModal() == .alertFirstButtonReturn, !isWorking else { return }
-            imported.launchAtLogin = configuration.launchAtLogin
+            guard confirmation.runModal() == .alertFirstButtonReturn, !isWorking, !readingLedger else { return }
+            try imported.validateQueue(library.queued, previousFolder: configurationIssue == nil ? configuration.stagingFolder : nil)
+            imported.launchAtLogin = SMAppService.mainApp.status == .enabled
             try installConfiguration(imported)
             statusText = String(localized: "设置已导入")
             detailText = String(localized: "请检查文件夹权限和卷匹配信息")

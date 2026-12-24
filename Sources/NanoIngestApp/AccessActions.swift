@@ -83,6 +83,44 @@ extension AppModel {
         }
     }
 
+    func reveal(_ record: ImportLedgerRecord, localCopy: Bool = false) {
+        let reference: FolderReference
+        let path: String
+        if localCopy || record.status == .staged {
+            reference = configuration.stagingFolder
+            path = record.stagedRelativePath
+        } else {
+            guard let rule = configuration.profiles.first(where: { $0.id == record.profileID }),
+                  (rule.destination.displayPath as NSString).expandingTildeInPath == record.destinationIdentity else {
+                presentedError = String(localized: "原目标已更改。请在文件信息中查看当时的保存位置。")
+                return
+            }
+            reference = rule.destination
+            path = record.destinationRelativePath
+        }
+        Task {
+            do {
+                let url = try await access.fileURL(reference, path: path)
+                NSWorkspace.shared.activateFileViewerSelecting([url])
+            } catch {
+                presentedError = String(localized: "找不到该副本。请检查存储设备及文件夹权限。")
+            }
+        }
+    }
+
+    func reveal(_ folder: FolderReference) {
+        Task {
+            do {
+                let url = try await access.folderURL(folder)
+                let scoped = url.startAccessingSecurityScopedResource()
+                defer { if scoped { url.stopAccessingSecurityScopedResource() } }
+                NSWorkspace.shared.selectFile(nil, inFileViewerRootedAtPath: url.path)
+            } catch {
+                presentedError = error.localizedDescription
+            }
+        }
+    }
+
     func testStagingFolder() {
         let reference = configuration.stagingFolder
         stagingAccess = .checking()

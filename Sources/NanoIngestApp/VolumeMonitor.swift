@@ -7,7 +7,7 @@ import NanoIngestCore
 /// metadata is read by VolumeProbe. Late results from old mounts are discarded.
 @MainActor
 final class VolumeMonitor {
-    private let mountHandler: (VolumeDescriptor) -> Void
+    private let mountHandler: (VolumeDescriptor, Bool) -> Void
     private let unmountHandler: (URL) -> Void
     private let wakeHandler: () -> Void
     private let probe = VolumeProbe()
@@ -19,7 +19,7 @@ final class VolumeMonitor {
     private var inventory: Task<Void, Never>?
     private var revision = 0
 
-    init(mountHandler: @escaping (VolumeDescriptor) -> Void, unmountHandler: @escaping (URL) -> Void,
+    init(mountHandler: @escaping (VolumeDescriptor, Bool) -> Void, unmountHandler: @escaping (URL) -> Void,
          wakeHandler: @escaping () -> Void = {}) {
         self.mountHandler = mountHandler
         self.unmountHandler = unmountHandler
@@ -74,17 +74,17 @@ final class VolumeMonitor {
         gate.reset()
     }
 
-    func scanMountedVolumes(force: Bool = false) {
+    func scanMountedVolumes(force: Bool = false, manual: Bool = false) {
         inventory?.cancel()
         inventory = Task { [weak self, probe, revision] in
             guard let values = await probe.all(), !Task.isCancelled, let self else { return }
             if self.revision != revision {
-                self.scanMountedVolumes(force: force)
+                self.scanMountedVolumes(force: force, manual: manual)
                 return
             }
             let visible = Set(values.map(\.id))
             for (key, url) in self.known where !visible.contains(key) { self.changed(url, removed: true) }
-            for volume in values { self.emit(volume, force: force) }
+            for volume in values { self.emit(volume, force: force, manual: manual) }
         }
     }
 
@@ -116,10 +116,10 @@ final class VolumeMonitor {
         }
     }
 
-    private func emit(_ volume: VolumeDescriptor, force: Bool) {
+    private func emit(_ volume: VolumeDescriptor, force: Bool, manual: Bool = false) {
         if gate.shouldEmit(volume) || force {
             known[volume.id] = volume.mountURL
-            mountHandler(volume)
+            mountHandler(volume, manual)
         }
     }
 

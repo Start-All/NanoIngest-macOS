@@ -25,6 +25,7 @@ extension AppModel {
     }
 
     func removeProfile(_ profileID: UUID) {
+        guard !readingLedger, !isWorking, blockingIssue == nil else { return }
         guard !ledgerRecords.contains(where: { $0.status == .staged && $0.profileID == profileID }) else {
             presentedError = String(localized: "此规则仍有待传文件。请先补传，或在账本中移除相关记录并保留暂存副本。")
             return
@@ -37,8 +38,7 @@ extension AppModel {
 
     func chooseDestination(for profileID: UUID) {
         chooseFolder(title: String(localized: "选择传输目标文件夹")) { [weak self] reference in
-            guard let self else { return }
-            self.updateProfile(profileID) { $0.destination = reference }
+            guard let self, self.setDestination(reference, for: profileID) else { return }
             self.suggestSMBIfNeeded()
             self.scanWhenReady(profileID)
         }
@@ -46,15 +46,46 @@ extension AppModel {
 
     func chooseStagingFolder() {
         chooseFolder(title: String(localized: "选择本地待传文件夹")) { [weak self] reference in
-            guard let self else { return }
-            self.configuration.stagingFolder = reference
+            guard let self, self.setStagingFolder(reference) else { return }
             self.refreshPermissionStatus()
         }
     }
 
+    @discardableResult
+    func setDestination(_ folder: FolderReference, for id: UUID) -> Bool {
+        guard canChangeFolders, let index = configuration.profiles.firstIndex(where: { $0.id == id }) else { return false }
+        var update = configuration
+        update.profiles[index].destination = folder
+        do {
+            try update.validateQueue(library.queued.filter { $0.profileID == id }, previousFolder: configuration.stagingFolder)
+            configuration = update
+            return true
+        } catch {
+            presentedError = error.localizedDescription
+            return false
+        }
+    }
+
+    @discardableResult
+    func setStagingFolder(_ folder: FolderReference) -> Bool {
+        guard canChangeFolders else { return false }
+        var update = configuration
+        update.stagingFolder = folder
+        do {
+            try update.validateQueue(library.queued, previousFolder: configuration.stagingFolder)
+            configuration = update
+            return true
+        } catch {
+            presentedError = error.localizedDescription
+            return false
+        }
+    }
+
+    var canChangeFolders: Bool { !isWorking && !readingLedger && blockingIssue == nil }
+
     func pairSource(for profileID: UUID) {
         chooseFolder(title: String(localized: "选择 Nano 的 DCIM 文件夹")) { [weak self] reference in
-            guard let self, let url = try? reference.resolvedURL() else { return }
+            guard let self, self.canChangeFolders, let url = try? reference.resolvedURL() else { return }
             let values = try? url.resourceValues(forKeys: [
                 .volumeNameKey,
                 .volumeUUIDStringKey,
@@ -79,7 +110,7 @@ extension AppModel {
         guard monitoringStarted, let profile = configuration.profiles.first(where: { $0.id == id }),
               profile.enabled, profile.source.authorizationFolder.isConfigured, profile.destination.isConfigured
             else { return }
-        scanNow()
+        checkConnectedCameras()
     }
 
     private func updateProfile(
@@ -107,6 +138,10 @@ extension AppModel {
         panel.canCreateDirectories = true
 
         guard panel.runModal() == .OK, let url = panel.url else { return }
+        guard canChangeFolders else {
+            presentedError = String(localized: "导入状态已改变。请等待当前操作结束后再选择文件夹。")
+            return
+        }
         do {
             completion(try FolderReference.make(from: url))
         } catch {

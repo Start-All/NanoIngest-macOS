@@ -19,6 +19,7 @@ final class AppModel: ObservableObject {
             }
             guard hasStarted else { return }
             coordinator.configure(configuration)
+            if !oldValue.importOnConnect && configuration.importOnConnect { checkConnectedCameras() }
             if oldValue.profiles != configuration.profiles || oldValue.stagingFolder != configuration.stagingFolder {
                 scheduleAccessCheck()
             }
@@ -42,7 +43,7 @@ final class AppModel: ObservableObject {
     @Published var detailText = String(localized: "连接并在 Osmo Nano 上选择文件传输")
     @Published var activity: ImportActivity = .idle
     @Published var progress: TransferProgress?
-    private(set) var statistics = TransferStatistics()
+    private(set) var statistics: TransferStatistics
     private var lastReceiptRefresh = -Double.infinity
     @Published var isWorking = false
     @Published var telegramStatusText = String(localized: "尚未测试")
@@ -69,12 +70,13 @@ final class AppModel: ObservableObject {
     var telegramNotifiedMountPaths = Set<String>()
     var composer: TelegramComposer { TelegramComposer(configuration.telegram) }
     private var ledgerTask: Task<Void, Never>?
+    @Published private(set) var readingLedger = false
 
     lazy var coordinator = ImportCoordinator(database: database, configuration: configuration) { [weak self] change in
         self?.update(change)
     }
     lazy var volumeMonitor = VolumeMonitor(
-        mountHandler: { [weak self] in self?.handleMount($0) },
+        mountHandler: { [weak self] in self?.handleMount($0, manual: $1) },
         unmountHandler: { [weak self] in self?.handleUnmount($0) },
         wakeHandler: { [weak self] in self?.wake() }
     )
@@ -83,7 +85,9 @@ final class AppModel: ObservableObject {
         stateChanged: { [weak self] in self?.bonjourStateChanged($0) }
     )
 
-    init(dataDirectory: URL? = nil, preview: AppConfiguration? = nil) {
+    init(dataDirectory: URL? = nil, preview: AppConfiguration? = nil,
+         statistics: TransferStatistics = TransferStatistics()) {
+        self.statistics = statistics
         isPreview = preview != nil
         let override = ProcessInfo.processInfo.environment["NANOINGEST_DATA_DIR"].flatMap {
             $0.isEmpty ? nil : URL(fileURLWithPath: $0, isDirectory: true).standardizedFileURL
@@ -134,6 +138,7 @@ final class AppModel: ObservableObject {
         accessTask?.cancel()
         detection?.cancel()
         ledgerTask?.cancel()
+        readingLedger = false
         outbox.cancel()
         mountedVolumes = []
         telegramNotifiedMountPaths.removeAll()
@@ -144,10 +149,12 @@ final class AppModel: ObservableObject {
         refreshPermissionStatus()
     }
 
-    func scanNow() {
-        guard monitoringStarted else { return }
+    func scanNow() { checkConnectedCameras(manual: true) }
+
+    func checkConnectedCameras(manual: Bool = false) {
+        guard monitoringStarted, manual || configuration.importOnConnect else { return }
         coordinator.cancelCountdown()
-        volumeMonitor.scanMountedVolumes(force: true)
+        volumeMonitor.scanMountedVolumes(force: true, manual: manual)
         coordinator.resume(manual: false)
         refreshPermissionStatus()
     }
@@ -167,7 +174,7 @@ final class AppModel: ObservableObject {
         updateNetworkDiscovery()
     }
 
-    private func handleMount(_ volume: VolumeDescriptor) {
+    private func handleMount(_ volume: VolumeDescriptor, manual: Bool) {
         guard monitoringStarted else { return }
         if let previous = mountedVolumes.first(where: { $0.id == volume.id }), previous.volumeUUID != volume.volumeUUID {
             telegramNotifiedMountPaths.remove(volume.id)
@@ -176,7 +183,7 @@ final class AppModel: ObservableObject {
         mountedVolumes.append(volume)
         mountedVolumes.sort { $0.volumeName.localizedStandardCompare($1.volumeName) == .orderedAscending }
         if volume.isNetwork { suggestSMBIfNeeded() }
-        coordinator.mounted(volume)
+        coordinator.mounted(volume, manual: manual)
         scheduleAccessCheck()
     }
 
@@ -269,12 +276,14 @@ final class AppModel: ObservableObject {
 
     func refreshLedger() {
         ledgerTask?.cancel()
+        readingLedger = true
         ledgerTask = Task {
             let records = await database.ledgerSnapshot()
             let issue = await database.readError
             guard !Task.isCancelled else { return }
             ledgerIssue = issue
             ledgerRecords = records
+            readingLedger = false
         }
     }
 

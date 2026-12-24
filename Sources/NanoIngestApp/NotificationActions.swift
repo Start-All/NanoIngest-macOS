@@ -20,6 +20,7 @@ extension AppModel {
     }
 
     func clearTelegramToken() {
+        configuration.telegram.enabled = false
         configuration.telegram.botToken = ""
         telegramStatusText = String(localized: "Bot Token 已从应用配置中移除")
     }
