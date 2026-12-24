@@ -4,9 +4,27 @@
 
 [Home](../README.md) · [User guide](guide.en.md) · [简体中文](#简体中文)
 
-[English in Dark Mode · MP4](https://github.com/Start-All/NanoIngest-macOS/releases/download/0.2.1/NanoIngest-Motion-en.mp4) · [中文浅色 · MP4](https://github.com/Start-All/NanoIngest-macOS/releases/download/0.2.1/NanoIngest-Motion-zh-Hans.mp4)
+The screenshots and animation show **0.2.1 in Blue Mist**. To match this view, open **Settings → General** and turn off **Use native macOS style**.
+
+## Offline transfers
+
+[First setup](media/setup-en.png) · [Overview](media/overview-en.png) · [Direct import](media/transfer-en.png) · [Import Ledger](media/ledger-en.png)
+
+<picture>
+  <source media="(prefers-reduced-motion: reduce)" srcset="media/transfer-en.png">
+  <img src="media/offline-en.gif" alt="Two sample clips transfer from the Mac and pass verification in the Blue Mist interface.">
+</picture>
+
+The camera is already disconnected. Two files totaling 2.35 GB are waiting on the Mac. When the destination comes online, the 870 MB file transfers first, followed by the 1.48 GB file. Blue shows the write phase. Green shows read-back verification. Each file leaves the queue after it finishes. Overview then reports two successful SHA-256 checks.
+
+The videos, screenshots and GIF use [fictional devices, permissions, paths and transfer samples](../Tools/Demo/Model.swift). Offscreen rendering gives some system controls their inactive appearance.
 
 [See the stable 0.1.2 interface](https://github.com/Start-All/NanoIngest-macOS/blob/0.1.2/docs/demo.md#english)
+
+<details>
+<summary>Earlier 21-second recordings · Build 23 · Native style</summary>
+
+[English in Dark Mode · MP4](https://github.com/Start-All/NanoIngest-macOS/releases/download/0.2.1/NanoIngest-Motion-en.mp4) · [中文浅色 · MP4](https://github.com/Start-All/NanoIngest-macOS/releases/download/0.2.1/NanoIngest-Motion-zh-Hans.mp4)
 
 Both silent videos use the SwiftUI views from Build 23 with simulated events. Each runs for 21 seconds at 2240 × 1488 and 30 fps. Transfer time is compressed, so the displayed rates are illustrative.
 
@@ -19,15 +37,7 @@ Both silent videos use the SwiftUI views from Build 23 with simulated events. Ea
 | 14–17.5 s | Selecting the new clip in Import Ledger shows its SHA-256 result in the footer. |
 | 17.5–21 s | Settings shows 0.2.1 (23) and the native style switch before returning to Overview. |
 
-## Offline transfers
-
-[First setup](media/setup-en.png) · [Overview](media/overview-en.png) · [Direct import](media/transfer-en.png) · [Import Ledger](media/ledger-en.png)
-
-![Two queued copies resume from the Mac, pass read-back verification and return to Overview](media/offline-en.gif)
-
-The camera is already disconnected. Two files totaling 2.35 GB are waiting on the Mac. When the destination comes online, the 870 MB file transfers first, followed by the 1.48 GB file. Blue shows the write phase. Green shows read-back verification. Each file leaves the queue after it finishes. Overview then reports two successful SHA-256 checks.
-
-The videos, screenshots and GIF use [fictional devices, permissions, paths and transfer samples](../Tools/Demo/Model.swift). Offscreen rendering gives some system controls their inactive appearance.
+</details>
 
 ## Regenerate the screenshots and GIF
 
@@ -49,9 +59,27 @@ The script builds an isolated entry point with an empty data directory per langu
 
 [English](#english) · [返回首页](../README.zh-Hans.md) · [中文使用指南](guide.md)
 
-[中文浅色 · MP4](https://github.com/Start-All/NanoIngest-macOS/releases/download/0.2.1/NanoIngest-Motion-zh-Hans.mp4) · [English in Dark Mode · MP4](https://github.com/Start-All/NanoIngest-macOS/releases/download/0.2.1/NanoIngest-Motion-en.mp4)
+截图和动图展示的是 **0.2.1 实验版的雾蓝样式**。在「设置 → 通用」中关闭「使用 macOS 原生样式」即可切换到图中的界面。
+
+### 离线补传
+
+[第一次设置](media/setup-zh-Hans.png) · [日常概览](media/overview-zh-Hans.png) · [相机直传](media/transfer-zh-Hans.png) · [导入账本](media/ledger-zh-Hans.png)
+
+<picture>
+  <source media="(prefers-reduced-motion: reduce)" srcset="media/transfer-zh-Hans.png">
+  <img src="media/offline-zh-Hans.gif" alt="雾蓝样式下，Mac 补传并校验两段模拟视频。">
+</picture>
+
+示例中的相机已经断开。两段文件共 2.35 GB，暂存在 Mac 上。目标上线后，先传输 870 MB 的文件，再传输 1.48 GB 的文件。蓝色圆环表示写入，绿色圆环表示回读校验。每个文件完成后，待传计数才会减少。最后概览显示两份副本都通过了 SHA-256 校验。
+
+设备、目录、权限、文件名、速率和进度都来自[模拟数据](../Tools/Demo/Model.swift)。窗口处于离屏状态，部分系统控件呈非活动颜色。
 
 [查看 0.1.2 正式版界面](https://github.com/Start-All/NanoIngest-macOS/blob/0.1.2/docs/demo.md)
+
+<details>
+<summary>早期录屏与时间轴 · Build 23 · 原生样式 · 21 秒</summary>
+
+[中文浅色 · MP4](https://github.com/Start-All/NanoIngest-macOS/releases/download/0.2.1/NanoIngest-Motion-zh-Hans.mp4) · [English in Dark Mode · MP4](https://github.com/Start-All/NanoIngest-macOS/releases/download/0.2.1/NanoIngest-Motion-en.mp4)
 
 两段视频都用 Build 23 的 SwiftUI 界面和模拟数据录制。每段 21 秒，分辨率为 2240 × 1488，30 帧/秒，无声。传输时间经过压缩，画面中的速率不代表实际性能。
 
@@ -64,15 +92,7 @@ The script builds an isolated entry point with an empty data directory per langu
 | 14–17.5 秒 | 在「导入账本」选中新视频，核对底部的 SHA-256 校验结果。 |
 | 17.5–21 秒 | 在「设置」查看 0.2.1（23）和原生样式开关，随后回到概览。 |
 
-### 离线补传
-
-[第一次设置](media/setup-zh-Hans.png) · [日常概览](media/overview-zh-Hans.png) · [相机直传](media/transfer-zh-Hans.png) · [导入账本](media/ledger-zh-Hans.png)
-
-![目标上线后两段文件从 Mac 补传，每段分别写入、校验，结束后回到概览](media/offline-zh-Hans.gif)
-
-示例中的相机已经断开。两段文件共 2.35 GB，暂存在 Mac 上。目标上线后，先传输 870 MB 的文件，再传输 1.48 GB 的文件。蓝色圆环表示写入，绿色圆环表示回读校验。每个文件完成后，待传计数才会减少。最后概览显示两份副本都通过了 SHA-256 校验。
-
-设备、目录、权限、文件名、速率和进度都来自[模拟数据](../Tools/Demo/Model.swift)。窗口处于离屏状态，部分系统控件呈非活动颜色。
+</details>
 
 ## 重新生成截图与 GIF
 

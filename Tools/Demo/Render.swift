@@ -80,7 +80,7 @@ struct RenderImports {
         let app = NSApplication.shared
         app.setActivationPolicy(.prohibited)
         let dark = env["DARK_MODE"] == "1"
-        let style = InterfaceStyle(rawValue: env["DEMO_STYLE"] ?? "") ?? .native
+        let style = InterfaceStyle(rawValue: env["DEMO_STYLE"] ?? "") ?? .classic
         // Keep the demo independent of the user's saved appearance.
         let defaults = UserDefaults(suiteName: "NanoIngest.Demo." + UUID().uuidString)!
         defaults.register(defaults: [InterfaceStyle.storageKey: style.rawValue])

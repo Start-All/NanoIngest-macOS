@@ -22,9 +22,19 @@
   <a href="README.md" lang="en">English</a>
 </p>
 
+<p align="center">
+  <a href="docs/demo.md#简体中文">
+    <picture>
+      <source media="(prefers-reduced-motion: reduce)" srcset="docs/media/transfer-zh-Hans.png">
+      <img src="docs/media/offline-zh-Hans.gif" width="820" alt="0.2.1 雾蓝界面。NAS 恢复连接后，Mac 依次补传并校验两段模拟视频。">
+    </picture>
+  </a><br>
+  <sub><a href="https://github.com/Start-All/NanoIngest-macOS/releases/tag/0.2.1"><strong>0.2.1 实验版</strong></a> &nbsp;·&nbsp; 雾蓝 &nbsp;·&nbsp; 模拟数据</sub>
+</p>
+
 ## 素材会存到哪里
 
-视频会保存到**你在「快速设置」中选择的目标文件夹**。这个文件夹可以在 Mac 上，也可以在已挂载的 NAS 共享中。默认导入新的 MP4 和 MOV 视频。
+视频会保存到**你选择的目标文件夹**。这个文件夹可以在 Mac 上，也可以在已挂载的 NAS 共享中。默认导入新的 MP4 和 MOV 视频。
 
 <p>
   <img align="left" src="docs/artwork/organize.svg" width="48" alt="">
@@ -47,24 +57,21 @@
 <details>
 <summary>如何在访达中找到导入的视频？</summary>
 
-在[导入账本](docs/stable.md#读懂导入账本)中搜索文件名，查看「已导入」记录里的目标位置。
+在导入账本中搜索文件名，查看「已导入」记录里的目标位置。
 
 例如，你选了「旅行视频」作为目标文件夹。要找 2026 年 1 月 17 日拍的视频，先打开「旅行视频」，再打开年份文件夹「2026」，最后打开当天的文件夹「2026-01-17」。后两层由默认规则自动创建，无需手动填写路径。
 
 </details>
 
-<p align="center">
-  <a href="https://github.com/Start-All/NanoIngest-macOS/blob/0.1.2/docs/demo.md"><img src="https://raw.githubusercontent.com/Start-All/NanoIngest-macOS/0.1.2/docs/media/offline-zh-Hans.gif" width="560" alt="0.1.2 模拟演示。NAS 恢复连接后，两段视频从 Mac 补传，待传数降到零。"></a><br>
-  <sub>0.1.2 &nbsp; · &nbsp; 模拟数据 &nbsp; · &nbsp; <a href="docs/stable.md#nas-离线时">了解离线补传</a></sub>
-</p>
-
 ## 第一次导入
 
-日常使用推荐 **0.1.2 正式版**。扫描和传输都需要**完全磁盘访问权限**。应用采用临时签名，未经 Apple 公证，macOS 可能阻止打开。请先[校验安装包并了解权限用途](docs/stable.md#安装与首次导入)。
+日常使用推荐 **0.1.2 正式版**，扫描和传输需要**完全磁盘访问权限**。**0.2.1 实验版**按文件夹授权。两个版本均采用临时签名，未经 Apple 公证，macOS 可能阻止打开。请先查看对应的安装指南并校验安装包。[安装 0.1.2](docs/stable.md#安装与首次导入) · [安装 0.2.1](docs/guide.md#安装与升级)
 
-1. **选择文件夹。** 点菜单栏中带云朵的硬盘图标，打开 NanoIngest。使用 NAS 时，先在访达挂载共享。在[快速设置](https://github.com/Start-All/NanoIngest-macOS/blob/0.1.2/docs/media/setup-zh-Hans.png)中选择空白目标文件夹和独立的本地待传文件夹，分别点「测试写入」。
-2. **配对相机。** 通过 Vision Dock 连接相机，选择「文件传输 → 内置存储」。点「连接并选择 Nano 的 DCIM…」，选中 `DCIM`。配对后会立即扫描所有符合规则的素材。
-3. **确认送达。** 在[导入账本](docs/stable.md#读懂导入账本)中核对路径，播放目标位置的视频，确认无误后再清理相机。「待传」表示素材还未送达。
+1. **选择目标。** 使用 NAS 时，先在访达挂载共享。在 0.2.1 的[概览](docs/media/setup-zh-Hans.png)或 0.1.2 的[快速设置](https://github.com/Start-All/NanoIngest-macOS/blob/0.1.2/docs/media/setup-zh-Hans.png)中选择一个空文件夹。使用 0.1.2 时还要选择独立的本地待传文件夹，分别点「测试写入」。
+2. **配对相机。** 通过 Vision Dock 连接相机，选择「文件传输 → 内置存储」，然后在 NanoIngest 中选中相机的 `DCIM` 文件夹。开启自动导入时，配对后会立即扫描所有符合规则的素材。
+3. **确认送达。** 在「导入账本」中核对路径，播放目标位置的视频，确认无误后再清理相机。「待传」或「待补传」表示素材还未送达。
+
+[0.2.1 操作指南](docs/guide.md#第一次导入) · [0.1.2 界面演示](https://github.com/Start-All/NanoIngest-macOS/blob/0.1.2/docs/demo.md) · [离线补传](docs/stable.md#nas-离线时) · [账本状态](docs/stable.md#读懂导入账本)
 
 <details>
 <summary><strong>再次连接相机，哪些视频会被跳过？</strong></summary>
@@ -92,12 +99,14 @@
 
 > **实验版遇到问题时，请优先使用 0.1.2 正式版。** 两个系列共用设置和账本目录，打开 0.1.2 前请先[按切换指南隔离数据](docs/stable.md#从-02-系列切回)。
 
-[0.2.1 指南](docs/guide.md) · [21 秒演示（MP4）](https://github.com/Start-All/NanoIngest-macOS/releases/download/0.2.1/NanoIngest-Motion-zh-Hans.mp4) · [演示时间轴](docs/demo.md#简体中文)
+要使用首页展示的**雾蓝**样式，请在 0.2.1 的「设置 → 通用」中关闭「使用 macOS 原生样式」。
+
+[0.2.1 指南](docs/guide.md) · [补传演示](docs/demo.md#简体中文) · [概览](docs/media/overview-zh-Hans.png) · [导入账本](docs/media/ledger-zh-Hans.png)
 
 <details>
-<summary><strong>查看 0.2.1 传输界面</strong> · 模拟数据</summary>
+<summary><strong>查看相机直传界面</strong> · 0.2.1 雾蓝 · 模拟数据</summary>
 
-![0.2.1 实验版将模拟素材直传到 NAS](docs/media/transfer-zh-Hans.png)
+![0.2.1 雾蓝样式下，相机将模拟素材直传到 NAS](docs/media/transfer-zh-Hans.png)
 
 </details>
 
