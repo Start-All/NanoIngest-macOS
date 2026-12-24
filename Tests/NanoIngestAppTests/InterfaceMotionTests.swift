@@ -14,9 +14,15 @@ final class InterfaceMotionTests: XCTestCase {
         }
         XCTAssertEqual(EnvironmentValues().interfaceStyle, .native)
         XCTAssertEqual(selection().wrappedValue, .native)
-        selection().wrappedValue = .classic
+        XCTAssertTrue(selection().wrappedValue.usesNativeStyle)
+        selection().wrappedValue.usesNativeStyle = false
         XCTAssertEqual(store.string(forKey: InterfaceStyle.storageKey), "classic")
         XCTAssertEqual(selection().wrappedValue, .classic)
+        XCTAssertFalse(selection().wrappedValue.usesNativeStyle)
+        selection().wrappedValue.usesNativeStyle = true
+        XCTAssertEqual(store.string(forKey: InterfaceStyle.storageKey), "native")
+        XCTAssertEqual(selection().wrappedValue, .native)
+        selection().wrappedValue = .classic
         store.removeObject(forKey: InterfaceStyle.storageKey)
         XCTAssertEqual(selection().wrappedValue, .native)
         store.set("unknown", forKey: InterfaceStyle.storageKey)

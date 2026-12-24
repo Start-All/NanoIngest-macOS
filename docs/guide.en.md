@@ -100,7 +100,7 @@ The default templates are `{yyyy}/{yyyy-MM-dd}` and `{originalName}`. Preview th
 
 ## Settings and privacy
 
-**0.2.2 preview 3** adds **Settings → General → Interface style**. **Native** (the default) uses standard macOS controls. **Blue Mist** pairs a rounded, pale blue sidebar with larger headings and more space between rows. Switching styles takes effect immediately without changing import rules or interrupting transfers. NanoIngest remembers your choice on this Mac.
+In **0.2.2 preview 4**, **Settings → General → Use native macOS style** is on by default. Turn it off to use **Blue Mist**, the 0.2.0 look with a rounded pale blue sidebar, larger headings and more space between rows. Changes take effect immediately without interrupting transfers. NanoIngest remembers your choice on this Mac, including selections made in preview 3.
 
 NanoIngest stays in the menu bar when you close the window. Manage launch at login, system notifications and Telegram in **Preferences**. This build checks access to selected locations without a blanket Full Disk Access requirement.
 

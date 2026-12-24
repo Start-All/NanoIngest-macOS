@@ -65,7 +65,7 @@ private struct GeneralSettings: View {
     private var version: String {
         let info = Bundle.main.infoDictionary ?? [:]
         let version = info["CFBundleShortVersionString"] as? String ?? "0.2.2"
-        let build = info["CFBundleVersion"] as? String ?? "21"
+        let build = info["CFBundleVersion"] as? String ?? "22"
         let prerelease = info["NanoIngestPrerelease"] as? String
         let suffix = prerelease.map { "-\($0)" } ?? ""
         return "NanoIngest \(version)\(suffix) (\(build))"
@@ -89,11 +89,14 @@ private struct GeneralSettings: View {
                 }
                 .frame(maxWidth: .infinity, alignment: .leading)
             }.padding(.vertical, 5)
-            Picker("界面样式", selection: $interfaceStyle) {
-                Text("原生").tag(InterfaceStyle.native)
-                Text("雾蓝").tag(InterfaceStyle.classic)
+            Toggle(isOn: $interfaceStyle.usesNativeStyle) {
+                VStack(alignment: .leading, spacing: 3) {
+                    Text("使用 macOS 原生样式")
+                    Text("关闭后使用「雾蓝」样式。")
+                        .font(.callout).foregroundStyle(.secondary)
+                }
             }
-            .pickerStyle(.segmented)
+            .toggleStyle(.switch)
             .accessibilityIdentifier("interfaceStyle")
             Toggle("登录时启动", isOn: Binding(get: { model.configuration.launchAtLogin }, set: { model.setLaunchAtLogin($0) }))
                 .disabled(model.configurationIssue != nil)

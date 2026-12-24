@@ -7,6 +7,11 @@ enum InterfaceStyle: String, EnvironmentKey {
 
     static let storageKey = "interfaceStyle"
     static let defaultValue: Self = .native
+
+    var usesNativeStyle: Bool {
+        get { self == .native }
+        set { self = newValue ? .native : .classic }
+    }
 }
 
 extension EnvironmentValues {

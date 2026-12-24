@@ -439,9 +439,8 @@
 "清空设置和导入账本" = "Clear Settings and Ledger";
 "清空设置和导入账本？" = "Clear settings and the import ledger?";
 "现在连接" = "Connect Now";
-"界面样式" = "Interface style";
-"原生" = "Native";
-"雾蓝" = "Blue Mist";
+"使用 macOS 原生样式" = "Use native macOS style";
+"关闭后使用「雾蓝」样式。" = "Turn off to use Blue Mist.";
 "登录时启动" = "Launch at login";
 "目录模板" = "Folder template";
 "直传校验通过后删除" = "Delete after verified direct copy";
