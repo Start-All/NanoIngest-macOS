@@ -83,9 +83,15 @@ final class AppDelegate: NSObject, NSApplicationDelegate {
         } else {
             // Sonoma has no defaultLaunchBehavior. Keep background launches silent.
             if legacyWindow == nil {
-                let root = ImportWindow().environmentObject(AppModel.shared).environmentObject(library)
-                let window = NSWindow(contentViewController: NSHostingController(rootView: root))
-                window.styleMask = [.titled, .closable, .miniaturizable, .resizable, .fullSizeContentView]
+                let window = NSWindow(contentRect: NSRect(origin: .zero, size: ImportWindowLayout.preferred),
+                                      styleMask: [.titled, .closable, .miniaturizable, .resizable, .fullSizeContentView],
+                                      backing: .buffered, defer: false)
+                let root = ImportWindow(legacyTitleVisibility: { [weak window] in
+                    window?.titleVisibility = $0
+                })
+                .environmentObject(AppModel.shared)
+                .environmentObject(library)
+                window.contentViewController = NSHostingController(rootView: root)
                 window.title = library.screen.title
                 window.toolbarStyle = .unified
                 window.isReleasedWhenClosed = false

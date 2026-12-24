@@ -4,6 +4,25 @@ import NanoIngestCore
 @testable import NanoIngestApp
 
 final class InterfaceMotionTests: XCTestCase {
+    @MainActor
+    func testInterfaceStyleIsLocalAndDefaultsToNative() throws {
+        let domain = "NanoIngest.Tests." + UUID().uuidString
+        let store = try XCTUnwrap(UserDefaults(suiteName: domain))
+        defer { store.removePersistentDomain(forName: domain) }
+        func selection() -> AppStorage<InterfaceStyle> {
+            AppStorage(wrappedValue: InterfaceStyle.defaultValue, InterfaceStyle.storageKey, store: store)
+        }
+        XCTAssertEqual(EnvironmentValues().interfaceStyle, .native)
+        XCTAssertEqual(selection().wrappedValue, .native)
+        selection().wrappedValue = .classic
+        XCTAssertEqual(store.string(forKey: InterfaceStyle.storageKey), "classic")
+        XCTAssertEqual(selection().wrappedValue, .classic)
+        store.removeObject(forKey: InterfaceStyle.storageKey)
+        XCTAssertEqual(selection().wrappedValue, .native)
+        store.set("unknown", forKey: InterfaceStyle.storageKey)
+        XCTAssertEqual(selection().wrappedValue, .native)
+    }
+
     func testMotionCanOnlyBeReducedWithinTheApp() {
         var environment = EnvironmentValues()
         let system = environment.accessibilityReduceMotion
@@ -72,6 +91,16 @@ final class InterfaceMotionTests: XCTestCase {
 
     @MainActor
     func testConnectionAndLongScanTitlesKeepTheOverviewHeightStable() {
+        checkConnectionLayout(.native)
+    }
+
+    @MainActor
+    func testClassicOverviewKeepsItsHeightDuringConnectionAndScan() {
+        checkConnectionLayout(.classic)
+    }
+
+    @MainActor
+    private func checkConnectionLayout(_ style: InterfaceStyle) {
         var profile = IngestProfile(destination: FolderReference(displayPath: "/Volumes/ExampleNAS/Clips"))
         profile.source.authorizationFolder = FolderReference(displayPath: "/Volumes/CameraDemo/DCIM")
         let camera = VolumeDescriptor(mountURL: URL(fileURLWithPath: "/Volumes/CameraDemo"),
@@ -88,6 +117,7 @@ final class InterfaceMotionTests: XCTestCase {
             .environmentObject(model)
             .environmentObject(state)
             .environment(\.overviewLayout, layout)
+            .environment(\.interfaceStyle, style)
             .frame(width: width - 2 * layout.inset - (layout.compact ? 0 : 10))
             let host = NSHostingView(rootView: content)
             let original = host.fittingSize

@@ -4,6 +4,7 @@ import NanoIngestCore
 /// Resolve the actual two endpoints. Queuing and resuming can happen during the
 /// same visit, and a queued file no longer needs a camera to be connected.
 struct DevicePath: View {
+    @Environment(\.interfaceStyle) private var style
     @EnvironmentObject private var model: AppModel
     @EnvironmentObject private var state: LibraryState
     let profile: IngestProfile
@@ -76,6 +77,7 @@ struct DevicePath: View {
                 .frame(width: stacked ? 40 : nil, height: 42).accessibilityHidden(true)
             VStack(alignment: stacked ? .leading : .center, spacing: stacked ? 4 : 9) {
                 Button(title, action: action)
+                    .primaryImportAction(style, large: true)
                     .disabled(!model.canChangeFolders)
                 Text(detail).font(metrics.caption).foregroundStyle(.secondary)
                     .fixedSize(horizontal: false, vertical: true)

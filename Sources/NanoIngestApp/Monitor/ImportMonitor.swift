@@ -3,6 +3,7 @@ import NanoIngestCore
 
 /// The home page never starts a scan as a side effect of navigation.
 struct ImportMonitor: View {
+    @Environment(\.interfaceStyle) private var style
     @EnvironmentObject private var model: AppModel
     @EnvironmentObject private var state: LibraryState
 
@@ -21,10 +22,23 @@ struct ImportMonitor: View {
         .background(Color(nsColor: .textBackgroundColor))
         .toolbar {
             ToolbarItem(placement: .primaryAction) {
-                Button("立即检查", systemImage: "arrow.clockwise", action: model.scanNow)
-                    .help("立即检查已挂载设备")
-                    .keyboardShortcut("r")
-                    .disabled(!model.canScan)
+                Button(action: model.scanNow) {
+                    if style == .classic {
+                        HStack(spacing: 8) {
+                            Image(systemName: "arrow.clockwise").font(.system(size: 16)).accessibilityHidden(true)
+                            Text("立即检查").font(.system(size: 15, weight: .medium))
+                        }
+                        .padding(.horizontal, 7)
+                    } else {
+                        Label("立即检查", systemImage: "arrow.clockwise")
+                    }
+                }
+                .help("立即检查已挂载设备")
+                .keyboardShortcut("r")
+                .disabled(!model.canScan)
+            }
+            if #available(macOS 26, *), style == .classic {
+                ToolbarSpacer(.fixed, placement: .primaryAction)
             }
             ToolbarItemGroup(placement: .primaryAction) {
                 Button("打开目标文件夹", systemImage: "folder") {
@@ -43,6 +57,7 @@ struct ImportMonitor: View {
                     Button("运行日志", systemImage: "waveform.path.ecg") { state.sheet = .activity }
                     Button("检查访问权限…", systemImage: "checkmark.shield") { state.sheet = .access }
                 }
+                .menuIndicator(style == .classic ? .hidden : .automatic)
                 .help("更多操作")
             }
         }
@@ -198,6 +213,7 @@ struct SummaryLabel: View {
 }
 
 struct SectionHeading: View {
+    @Environment(\.interfaceStyle) private var style
     @Environment(\.overviewLayout) private var layout
     let title: String
     var link: String? = nil
@@ -210,7 +226,20 @@ struct SectionHeading: View {
                 .accessibilityAddTraits(.isHeader)
             Spacer()
             if let action, let link {
-                Button(link, action: action).buttonStyle(.link).fixedSize()
+                Button(action: action) {
+                    if style == .classic {
+                        HStack(spacing: 4) {
+                            Text(link).font(.system(size: layout.compact ? 14 : inCard ? 15 : 17, weight: .medium))
+                            if !inCard {
+                                Image(systemName: "chevron.forward").font(.caption.weight(.semibold))
+                                    .accessibilityHidden(true)
+                            }
+                        }
+                    } else {
+                        Text(link)
+                    }
+                }
+                .buttonStyle(.link).fixedSize()
             }
         }
     }

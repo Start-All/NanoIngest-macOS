@@ -2,6 +2,7 @@ import SwiftUI
 import NanoIngestCore
 
 struct SetupCard: View {
+    @Environment(\.interfaceStyle) private var style
     @Environment(\.overviewLayout) private var metrics
     @EnvironmentObject private var model: AppModel
     @EnvironmentObject private var state: LibraryState
@@ -24,6 +25,7 @@ struct SetupCard: View {
             Spacer(minLength: 0)
             Toggle("自动导入", isOn: $model.configuration.importOnConnect)
                 .toggleStyle(.switch)
+                .font(style == .classic ? metrics.caption.weight(.medium) : nil)
                 .disabled(!model.canToggleAutomaticImport)
         }
         .padding(.horizontal, metrics.cardInset).padding(.top, metrics.compact ? 15 : 17)

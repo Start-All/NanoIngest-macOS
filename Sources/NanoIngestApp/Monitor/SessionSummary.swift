@@ -70,6 +70,8 @@ struct SessionSummary: View {
 }
 
 struct AttentionList: View {
+    @Environment(\.interfaceStyle) private var style
+    @Environment(\.controlSize) private var controlSize
     @Environment(\.overviewLayout) private var metrics
     @Environment(\.interfaceMotion) private var motion
     @EnvironmentObject private var model: AppModel
@@ -133,7 +135,7 @@ struct AttentionList: View {
                 Text(text).font(metrics.detail).foregroundStyle(.secondary).lineLimit(2).help(text)
             }
             Spacer(minLength: 0)
-            buttons().fixedSize()
+            buttons().controlSize(style == .classic && !metrics.compact ? .large : controlSize).fixedSize()
         }
         .padding(.vertical, 10)
     }

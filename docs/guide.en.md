@@ -100,6 +100,8 @@ The default templates are `{yyyy}/{yyyy-MM-dd}` and `{originalName}`. Preview th
 
 ## Settings and privacy
 
+**0.2.2 preview 3** adds **Settings → General → Interface style**. Choose **macOS Native** (the default) or **0.2.0 Classic** to change the sidebar, toolbar and list spacing immediately. NanoIngest remembers your choice on this Mac. Switching styles leaves your import rules and active transfers alone.
+
 NanoIngest stays in the menu bar when you close the window. Manage launch at login, system notifications and Telegram in **Preferences**. This build checks access to selected locations without a blanket Full Disk Access requirement.
 
 - **Telegram starts off.** Choose events for connection, transfer start, completion, staging, failure, queue delivery and ejection. Messages can contain device names, rule names, dates, filenames or error details. Check the bot and recipient before sending a test message.

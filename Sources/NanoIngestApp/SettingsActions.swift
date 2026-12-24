@@ -47,6 +47,7 @@ extension AppModel {
                 let initialConfiguration = AppConfiguration()
                 try await settings.reset(to: initialConfiguration, database: database)
                 applySavedSettings(initialConfiguration)
+                UserDefaults.standard.removeObject(forKey: InterfaceStyle.storageKey)
                 ledgerRecords = []
                 mountedVolumes = []
                 telegramNotifiedMountPaths.removeAll()

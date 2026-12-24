@@ -2,6 +2,7 @@ import SwiftUI
 import NanoIngestCore
 
 struct TransferLine: View {
+    @Environment(\.interfaceStyle) private var style
     @Environment(\.interfaceMotion) private var motion
     let progress: TransferProgress
     let stream: UUID
@@ -17,7 +18,7 @@ struct TransferLine: View {
                 .contentTransition(.identity)
                 .symbolRenderingMode(.hierarchical)
                 .foregroundStyle(checking ? Color.green : Color.accentColor)
-                .font(.largeTitle)
+                .font(style == .classic ? .system(size: 32) : .largeTitle)
                 .frame(width: 40, height: 40)
                 .accessibilityHidden(true)
             TransferReadout(sample: progress) { fraction, bytes in
@@ -31,6 +32,7 @@ struct TransferLine: View {
                             .fixedSize()
                     }
                     ProgressView(value: fraction)
+                        .tint(style == .classic ? (checking ? Color.green : .accentColor) : nil)
                         .accessibilityValue(progress.displayedFraction.formatted(.percent))
                         .accessibilityLabel(stage)
                     HStack {

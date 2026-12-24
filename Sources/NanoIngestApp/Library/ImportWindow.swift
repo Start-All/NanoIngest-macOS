@@ -53,8 +53,14 @@ struct SidebarPresentation {
 struct ImportWindow: View {
     @EnvironmentObject private var model: AppModel
     @EnvironmentObject private var state: LibraryState
+    @AppStorage(InterfaceStyle.storageKey) private var style = InterfaceStyle.defaultValue
+    @Environment(\.displayScale) private var displayScale
     @State private var sidebar = SidebarPresentation()
     @State private var browserPresentation: BrowserPresentation?
+
+    var sampleLabel: String?
+    // The Sonoma host predates toolbar(removing: .title).
+    var legacyTitleVisibility: ((NSWindow.TitleVisibility) -> Void)?
 
     private var title: String {
         state.screen.displayTitle(transferring: model.showsTransfer)
@@ -68,6 +74,7 @@ struct ImportWindow: View {
                 // Leave room for the selected “Storage & Network” label at
                 // the standard sidebar size without replacing the system font.
                 .navigationSplitViewColumnWidth(min: 192, ideal: 215, max: 280)
+                .anchorPreference(key: SidebarBounds.self, value: .bounds) { style == .classic ? $0 : nil }
         } detail: {
             // Keep measuring the whole detail pane, even on non-browser pages.
             // The toolbar then has the right layout before the ledger appears.
@@ -81,6 +88,7 @@ struct ImportWindow: View {
                 .transaction({ $0.animation = nil }) {
                     $0.navigationTitle(title)
                 }
+                .toolbar(removing: removedTitle)
                 .toolbar {
                     if #unavailable(macOS 15) {
                         // The Sonoma window uses NSHostingController without the SwiftUI scene commands.
@@ -95,7 +103,34 @@ struct ImportWindow: View {
                             .keyboardShortcut("s", modifiers: [.command, .control])
                         }
                     }
+                    if style == .classic {
+                        if #available(macOS 26, *) {
+                            ToolbarItem(placement: .navigation) { classicHeading }
+                                .sharedBackgroundVisibility(.hidden)
+                        } else {
+                            ToolbarItem(placement: .navigation) { classicHeading }
+                        }
+                        ToolbarItem(placement: .navigation) { Spacer() }
+                    }
                 }
+        }
+        .overlayPreferenceValue(SidebarBounds.self) { bounds in
+            if style == .classic, let bounds {
+                GeometryReader { proxy in
+                    let edge = proxy[bounds].maxX
+                    if edge > 0 && proxy[bounds].width > 0 {
+                        // Round the inner edge only. The native divider and
+                        // toolbar toggle remain accessible at every width.
+                        let panel = UnevenRoundedRectangle(bottomTrailingRadius: 18, topTrailingRadius: 18)
+                        Rectangle().subtracting(panel)
+                            .fill(Color(nsColor: .textBackgroundColor))
+                            .frame(width: edge + 1 / displayScale)
+                    }
+                }
+                .ignoresSafeArea()
+                .allowsHitTesting(false)
+                .accessibilityHidden(true)
+            }
         }
         .frame(minWidth: ImportWindowLayout.minimum.width, minHeight: ImportWindowLayout.minimum.height)
         .onGeometryChange(for: SidebarPresentation.Width.self) {
@@ -111,6 +146,37 @@ struct ImportWindow: View {
             }
         }
         .modifier(ErrorAlert())
+        .environment(\.interfaceStyle, style)
+        .onChange(of: style, initial: true) {
+            legacyTitleVisibility?(style == .classic ? .hidden : .visible)
+        }
+    }
+
+    private var removedTitle: ToolbarDefaultItemKind? {
+        if #available(macOS 15, *), style == .classic { return .title }
+        return nil
+    }
+
+    private var classicTitleInset: CGFloat {
+        guard sidebar.visibility != .detailOnly else { return 0 }
+        // Without trailing actions AppKit places the title at the divider.
+        if case .preferences = state.screen { return 28 }
+        return 13
+    }
+
+    private var classicHeading: some View {
+        HStack(spacing: 8) {
+            Text(title)
+                .font(browserPresentation == .compact ? .title2.bold() : .system(size: 23, weight: .bold))
+                .accessibilityAddTraits(.isHeader)
+            if let sampleLabel {
+                Text(sampleLabel).font(.callout).foregroundStyle(.secondary)
+            }
+        }
+        .lineLimit(1)
+        .fixedSize(horizontal: sampleLabel != nil, vertical: false)
+        .padding(.leading, classicTitleInset)
+        .immediateTitle()
     }
 
     @ViewBuilder private var page: some View {
@@ -118,12 +184,30 @@ struct ImportWindow: View {
         case .monitor: ImportMonitor()
         case .queue, .history: ImportBrowser(presentation: browserPresentation)
         case .rules: RuleSettings()
-        case .preferences: PreferencesView()
+        case .preferences: PreferencesView(interfaceStyle: $style)
         }
     }
 }
 
+private struct SidebarBounds: PreferenceKey {
+    static let defaultValue: Anchor<CGRect>? = nil
+    static func reduce(value: inout Anchor<CGRect>?, nextValue: () -> Anchor<CGRect>?) {
+        value = nextValue() ?? value
+    }
+}
+
 struct WorkspaceSidebar: View {
+    @Environment(\.interfaceStyle) private var style
+
+    var body: some View {
+        switch style {
+        case .native: NativeSidebar()
+        case .classic: ClassicSidebar()
+        }
+    }
+}
+
+private struct NativeSidebar: View {
     @EnvironmentObject private var state: LibraryState
     @EnvironmentObject private var model: AppModel
 
