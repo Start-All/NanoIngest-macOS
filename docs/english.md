@@ -1,6 +1,6 @@
 # NanoIngest
 
-[简体中文](../README.md) · [Download 0.2.0 preview](https://github.com/Start-All/NanoIngest-macOS/releases/tag/0.2.0-preview.2) · [Latest stable](https://github.com/Start-All/NanoIngest-macOS/releases/latest) · [Changelog](changelog.en.md) · [Report a problem](https://github.com/Start-All/NanoIngest-macOS/issues/new/choose) · [MIT](../LICENSE)
+[简体中文](../README.md) · [Download 0.2.0-preview.3](https://github.com/Start-All/NanoIngest-macOS/releases/tag/0.2.0-preview.3) · [Latest stable](https://github.com/Start-All/NanoIngest-macOS/releases/latest) · [Changelog](changelog.en.md) · [Report a problem](https://github.com/Start-All/NanoIngest-macOS/issues/new/choose) · [MIT](../LICENSE)
 
 [![macOS build and tests](https://github.com/Start-All/NanoIngest-macOS/actions/workflows/ci.yml/badge.svg?branch=preview%2F0.2.0)](https://github.com/Start-All/NanoIngest-macOS/actions/workflows/ci.yml?query=branch%3Apreview%2F0.2.0)
 
@@ -10,21 +10,21 @@
 
 [Everyday overview](media/overview-en.png) · [First setup](media/setup-en.png) · [Import Ledger](media/ledger-en.png) · [Offline transfer demo](demo.md#english)
 
-[Watch the 14.6-second demo in Dark Mode](https://github.com/Start-All/NanoIngest-macOS/releases/download/0.2.0-preview.2/NanoIngest-Motion-en.mp4) · [中文浅色演示](https://github.com/Start-All/NanoIngest-macOS/releases/download/0.2.0-preview.2/NanoIngest-Motion-zh-Hans.mp4)
+[Watch the Build 14 demo in Dark Mode](https://github.com/Start-All/NanoIngest-macOS/releases/download/0.2.0-preview.2/NanoIngest-Motion-en.mp4) · [中文浅色演示](https://github.com/Start-All/NanoIngest-macOS/releases/download/0.2.0-preview.2/NanoIngest-Motion-zh-Hans.mp4)
 
 The source and destination move below the progress ring during a transfer, then return to their original positions. Blue tracks writing and green tracks read-back. Check the Import Ledger for the verification result. To update progress directly and stop the sidebar highlight from sliding, turn on **System Settings → Accessibility → Display → Reduce motion**.
 
-The screenshots show the current preview branch. **Workspace** lists Overview, Transfer Queue, Import Ledger and Activity Log. Overview reads **Auto Import** during a transfer. **Manage** opens Import Rules and Storage & Network. At the bottom, **Settings** opens General preferences and the question mark opens Help & Access. The Build 14 download and videos use an earlier sidebar layout.
+The screenshots show Build 15. **Workspace** lists Overview, Transfer Queue, Import Ledger and Activity Log. Overview reads **Auto Import** during a transfer. **Manage** opens Import Rules and Storage & Network. At the bottom, **Settings** opens General preferences and the question mark opens Help & Access. Both videos show the earlier Build 14 sidebar.
 
 ## Choose a build
 
-The current preview download is **0.2.0-preview.2 · Build 14** with English and Simplified Chinese interfaces. The download requires **Apple Silicon and macOS 14 or later**. It has an ad hoc signature and no Apple notarization. macOS may block it. You can [build from source](#build-and-test). The release page lists the SHA-256 digest of the ZIP.
+The current preview download is **0.2.0-preview.3 · Build 15** with English and Simplified Chinese interfaces. The download requires **Apple Silicon and macOS 14 or later**. It has an ad hoc signature and no Apple notarization. macOS may block it. You can [build from source](#build-and-test). The release page lists the SHA-256 digest of the ZIP.
 
-**When you build the preview branch from source**, replacements, queue deliveries and direct copies scheduled for automatic original removal always use SHA-256 read-back. If a bookmark points elsewhere, select the folder again. Editing a Telegram token or chat ID turns off automatic sending until you check the recipient and enable it again. These [maintenance changes](changelog.en.md) are pending release.
+**Build 15** requires SHA-256 read-back for replacements, queue deliveries and direct imports before automatic removal of the originals. If a bookmark points elsewhere, select the folder again. Editing a Telegram token or chat ID turns off automatic sending. Confirm the recipient before enabling it again. [See all changes](changelog.en.md).
 
 | Build | Use |
 | --- | --- |
-| [0.2.0 preview · Build 14](https://github.com/Start-All/NanoIngest-macOS/releases/tag/0.2.0-preview.2) | Follow live writes, read-back verification and the separate Transfer Queue. |
+| [0.2.0 preview · Build 15](https://github.com/Start-All/NanoIngest-macOS/releases/tag/0.2.0-preview.3) | Use the updated sidebar, Import Ledger and Transfer Queue to check each copy. |
 | [0.1.1 stable · Build 11](https://github.com/Start-All/NanoIngest-macOS/releases/tag/0.1.1) | Use the original Chinese interface. See the [design notes](design.en.md). |
 | [0.1.2 preview · Build 12](https://github.com/Start-All/NanoIngest-macOS/releases/tag/0.1.2-preview.1) | Explore the previous bilingual interface. The [earlier 1.x snapshots](changelog.en.md) are for source review. |
 
@@ -32,8 +32,8 @@ The current preview download is **0.2.0-preview.2 · Build 14** with English and
 
 ## Try one clip
 
-1. Download `NanoIngest-0.2.0.zip`. In the download folder, run `shasum -a 256 NanoIngest-0.2.0.zip` and compare the result with the release page. Unzip and move the app to Applications.
-2. Mount your share in Finder if you use a NAS. Open NanoIngest and click **Choose Destination** in **Overview**. You can reopen the window from the menu bar.
+1. Download `NanoIngest-0.2.0.zip` from the Build 15 release page. In the download folder, run `shasum -a 256 NanoIngest-0.2.0.zip` and compare the result with the release page. Unzip and move the app to Applications.
+2. Mount your share in Finder if you use a NAS. Open NanoIngest and click **Choose Destination** in **Overview**. Reopen the window from the menu bar at any time. Check **Settings → General** for version `0.2.0-preview.3 (15)`.
 3. Connect the camera and select **File Transfer → Internal Storage** on the device. When it appears in Finder, click **Choose Camera Folder** and select `DCIM`. The default rule looks for MP4 and MOV files under `DJI_001`.
 4. With both folders selected and **Auto Import** on, NanoIngest checks connected cameras. To review the rule first, turn off **Auto Import** before pairing, then click **Check Now** when ready. Grant access to selected locations when macOS prompts. Use **Help & Access** to test reads and writes.
 5. Select the clip in **Import Ledger** and open **File Info** to check the destination and verification method. Inspect the copy in Finder before deciding what to do with the original.
@@ -62,7 +62,7 @@ Search, filter, sort by column, group by folder or select multiple rows in the l
 ## Import Rules
 
 - **Transfer mode** offers direct with offline fallback, always stage first or direct only. The default favors direct transfer and falls back to `~/Movies/NanoIngestQueue` with a 100 GB limit. Queue usage counts pending copies in the ledger. Finish pending deliveries before changing the queue or its destinations.
-- **Name conflicts** default to a numbered filename if the contents differ. You can also skip or replace. NanoIngest writes a temporary file alongside the destination, applies the selected check and renames the copy.
+- **Name conflicts** default to a numbered filename if the contents differ. You can also skip or replace. NanoIngest writes a temporary file alongside the destination and verifies it before renaming. Replacements and queue deliveries always use SHA-256 read-back.
 - **Delete originals** starts off. If enabled, every participating rule must allow deletion, write a new direct copy, pass a mandatory SHA-256 check and save its receipt before NanoIngest attempts removal. Staging, resuming and skipping leave camera originals in place.
 - **Automatic ejection** has two independent switches. One ejects after transferring. The other waits ten seconds after a successful scan finds no new media. Both start off. All matching rules must agree to the countdown. Cancel it from Overview or the menu bar.
 
@@ -85,7 +85,7 @@ The default templates are `{yyyy}/{yyyy-MM-dd}` and `{originalName}`. Preview th
 | Camera not found | Check Finder, then **Import Rules → Device matching and scan scope**. Review volume name, UUID, removable and USB filters and the relative directory. Test read access under **Help & Access**. |
 | Destination offline | Review the local queue and limit in **Storage & Network**. Direct-only mode cannot stage files. If delivery stalls, check that the original rule is enabled and both the original destination and queue are accessible. |
 | Automatically connect to a NAS | Mount the share, then enable **Connect to SMB when needed**. Use a URL such as `smb://nas.example/Media`. Authenticate in Finder. Bonjour defaults to the hostname. Enter the advertised service name if it differs. |
-| Transfer or verification failed | Keep camera originals and staged copies. Open **Activity Log** in Workspace for the last 60 events since launch. In Build 14, open it from **Preferences → General**. Back up unreadable settings or ledger files before attempting recovery. |
+| Transfer or verification failed | Keep camera originals and staged copies. Open **Activity Log** in Workspace for the last 60 events since launch. Back up unreadable settings or ledger files before attempting recovery. |
 | Change language | In **System Settings → General → Language & Region → Applications**, select NanoIngest and choose English or Simplified Chinese. Quit and reopen the app. |
 
 ## Settings and privacy

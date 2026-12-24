@@ -12,7 +12,7 @@
 
 示例中的相机已经断开。两段文件共 2.35 GB，暂存在 Mac 上。目标上线后，先传输 870 MB 的文件，再传输 1.48 GB 的文件。蓝色圆环表示写入，绿色圆环表示回读校验。每个文件完成后，待传计数才会减少。最后概览显示两份副本都通过了 SHA-256 校验。
 
-这些视图取自 0.2.0 预发布版。设备、目录、权限、文件名、速率和进度都来自[模拟数据](../Tools/Demo/Model.swift)。动图压缩了时间，不能用于衡量传输性能。窗口处于离屏状态，部分系统控件呈非活动颜色。
+截图和 GIF 展示 Build 15 的界面。上方两段视频保留 Build 14 的早期布局。设备、目录、权限、文件名、速率和进度都来自[模拟数据](../Tools/Demo/Model.swift)。动图压缩了时间，不能用于衡量传输性能。窗口处于离屏状态，部分系统控件呈非活动颜色。
 
 ## 重新生成
 
@@ -40,6 +40,6 @@ Each silent 14.6-second video captures the running window with simulated events.
 
 The camera is already disconnected. Two files totaling 2.35 GB are waiting on the Mac. When the destination comes online, the 870 MB file transfers first, followed by the 1.48 GB file. Blue shows the write phase. Green shows read-back verification. Each file leaves the queue after it finishes. Overview then reports two successful SHA-256 checks.
 
-The 0.2.0 preview renders its SwiftUI views with [fictional devices, permissions, paths and transfer samples](../Tools/Demo/Model.swift). The animation compresses time and cannot measure performance. Offscreen rendering gives some system controls their inactive appearance.
+The videos show the earlier Build 14 layout. The screenshots and GIF show SwiftUI views from Build 15 with [fictional devices, permissions, paths and transfer samples](../Tools/Demo/Model.swift). The animation compresses time and cannot measure performance. Offscreen rendering gives some system controls their inactive appearance.
 
 Use the commands above on a Mac with Xcode 26 or later. Passing a new output directory leaves tracked media untouched. The script builds an isolated entry point with an empty data directory per language. It draws only its own views, captures no desktop pixels and starts no device monitoring, network discovery or notifications. The renderer stays out of the shipping app. The checker verifies files, frames, timing and embedded metadata. Review visible text and paths before publishing.

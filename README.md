@@ -1,6 +1,6 @@
 # NanoIngest
 
-[English](docs/english.md) · [下载 0.2.0 预发布版](https://github.com/Start-All/NanoIngest-macOS/releases/tag/0.2.0-preview.2) · [最新正式版](https://github.com/Start-All/NanoIngest-macOS/releases/latest) · [开发历程](CHANGELOG.md) · [反馈问题](https://github.com/Start-All/NanoIngest-macOS/issues/new/choose) · [MIT](LICENSE)
+[English](docs/english.md) · [下载 0.2.0-preview.3](https://github.com/Start-All/NanoIngest-macOS/releases/tag/0.2.0-preview.3) · [最新正式版](https://github.com/Start-All/NanoIngest-macOS/releases/latest) · [开发历程](CHANGELOG.md) · [反馈问题](https://github.com/Start-All/NanoIngest-macOS/issues/new/choose) · [MIT](LICENSE)
 
 [![macOS 构建与测试](https://github.com/Start-All/NanoIngest-macOS/actions/workflows/ci.yml/badge.svg?branch=preview%2F0.2.0)](https://github.com/Start-All/NanoIngest-macOS/actions/workflows/ci.yml?query=branch%3Apreview%2F0.2.0)
 
@@ -12,21 +12,21 @@
 
 [日常概览](docs/media/overview-zh-Hans.png) · [首次设置](docs/media/setup-zh-Hans.png) · [导入账本](docs/media/ledger-zh-Hans.png) · [离线补传演示](docs/demo.md)
 
-[观看 14.6 秒动效演示 · 中文浅色](https://github.com/Start-All/NanoIngest-macOS/releases/download/0.2.0-preview.2/NanoIngest-Motion-zh-Hans.mp4) · [English in Dark Mode](https://github.com/Start-All/NanoIngest-macOS/releases/download/0.2.0-preview.2/NanoIngest-Motion-en.mp4)
+[观看 Build 14 动效演示 · 中文浅色](https://github.com/Start-All/NanoIngest-macOS/releases/download/0.2.0-preview.2/NanoIngest-Motion-zh-Hans.mp4) · [English in Dark Mode](https://github.com/Start-All/NanoIngest-macOS/releases/download/0.2.0-preview.2/NanoIngest-Motion-en.mp4)
 
 设备和目标会在开始传输时移到进度环下方，结束后回到原位。蓝环显示写入进度，绿环显示回读进度。校验是否通过以导入账本为准。打开「系统设置 → 辅助功能 → 显示 → 减弱动态效果」后，进度直接更新，侧边栏选中背景不再滑动。
 
-截图展示当前预览分支的侧边栏。工作区依次是「概览」「待传队列」「导入账本」「运行日志」，开始传输后「概览」会显示为「自动导入」。管理分组提供「导入规则」和「存储与网络」。左下角的「设置」打开通用偏好设置，问号打开帮助与权限。已发布的 Build 14 和上方视频沿用较早的布局。
+截图展示 Build 15 的侧边栏。工作区依次是「概览」「待传队列」「导入账本」「运行日志」，开始传输后「概览」会显示为「自动导入」。管理分组提供「导入规则」和「存储与网络」。左下角的「设置」打开通用偏好设置，问号打开帮助与权限。上方两段视频展示的是 Build 14 的早期布局。
 
 ## 选择版本
 
-当前可下载的预览版为 **0.2.0-preview.2 · Build 14**，支持简体中文和英文。下载包适用于 **Apple Silicon、macOS 14 或更高版本**。应用采用临时签名，未经过 Apple 公证，macOS 可能阻止打开。可先[从源码构建](#从源码构建)。发布页提供安装包的 SHA-256。
+当前可下载的预览版为 **0.2.0-preview.3 · Build 15**，支持简体中文和英文。下载包适用于 **Apple Silicon、macOS 14 或更高版本**。应用采用临时签名，未经过 Apple 公证，macOS 可能阻止打开。可先[从源码构建](#从源码构建)。发布页提供安装包的 SHA-256。
 
-**从当前预览分支构建时**，覆盖已有文件、补传和准备自动删除原件的直传都会强制执行 SHA-256 回读。若授权书签指向了其他目录，应用会要求重新选择。编辑 Telegram 令牌或聊天 ID 后，请核对收件人并重新开启发送。上述[维护改动](CHANGELOG.md)尚未包含在下载包中。
+**Build 15** 在覆盖已有文件、从待传区补传和直传后自动删除原件前，都会回读副本并核对 SHA-256。若授权书签指向了其他目录，应用会要求重新选择。编辑 Telegram 令牌或聊天 ID 后，请核对收件人并重新开启发送。[查看完整更新](CHANGELOG.md)
 
 | 版本 | 适用场景 |
 | --- | --- |
-| [0.2.0 预发布版 · Build 14](https://github.com/Start-All/NanoIngest-macOS/releases/tag/0.2.0-preview.2) | 查看传输进度、回读校验和独立待传队列 |
+| [0.2.0 预发布版 · Build 15](https://github.com/Start-All/NanoIngest-macOS/releases/tag/0.2.0-preview.3) | 使用新版侧边栏、导入账本和待传队列，查看每份副本的校验结果 |
 | [0.1.1 正式版 · Build 11](https://github.com/Start-All/NanoIngest-macOS/releases/tag/0.1.1) | 使用原有中文界面。[查看该版设计说明](NanoIngest-0.1.1-design.md) |
 | [0.1.2 预览版 · Build 12](https://github.com/Start-All/NanoIngest-macOS/releases/tag/0.1.2-preview.1) | 查看上一版双语界面。[更早的 1.x 开发快照](CHANGELOG.md)仅供源码查阅 |
 
@@ -34,8 +34,8 @@
 
 ## 第一次导入
 
-1. 下载发布页中的 `NanoIngest-0.2.0.zip`。在下载目录运行 `shasum -a 256 NanoIngest-0.2.0.zip`，与发布页核对后解压，将应用放到“应用程序”。
-2. 如果使用 NAS，先用访达挂载共享。启动应用，在「概览」中点「选择目标文件夹」。随时可以从菜单栏重新打开窗口。
+1. 从 Build 15 发布页下载 `NanoIngest-0.2.0.zip`。在下载目录运行 `shasum -a 256 NanoIngest-0.2.0.zip`，与发布页核对后解压，将应用放到“应用程序”。
+2. 如果使用 NAS，先用访达挂载共享。启动应用，在「概览」中点「选择目标文件夹」。从菜单栏可重新打开窗口。在「设置 → 通用」中可核对版本号 `0.2.0-preview.3 (15)`。
 3. 连接相机，在设备上选「文件传输」和「内置存储」。访达中出现相机后，点「选择相机文件夹」，选中 `DCIM`。默认扫描 `DJI_001` 下的 MP4 和 MOV 文件。
 4. 两个文件夹选好且自动导入已开启时，应用会检查已连接的相机。希望先确认设置，可先关闭「自动导入」，再点「立即检查」。按 macOS 提示授权选中的位置，可在「帮助与权限」测试读取和写入。
 5. 在「导入账本」选中文件，打开「文件信息」，核对目标路径与实际校验方式。在访达打开目标副本确认内容，再决定如何处理原件。
@@ -64,7 +64,7 @@
 ## 导入规则
 
 - **传输方式**可选优先直传、总是先暂存或只直传。默认优先直传，目标离线时使用 `~/Movies/NanoIngestQueue`，上限 100 GB。队列统计只包含账本里的待传副本。变更待传目录或对应目标前请先完成补传。
-- **同名文件**默认在内容不同的情况下自动编号，也可跳过或替换。复制先写同目录临时文件，完成所选校验后再改名。
+- **同名文件**默认在内容不同的情况下自动编号，也可跳过或替换。应用先写入同目录下的临时文件，校验后再改名。覆盖和补传始终执行 SHA-256 回读。
 - **删除相机原件**默认关闭。开启后，只有直接写入新副本、强制通过 SHA-256 校验、账本保存成功且处理同一原件的规则都允许删除时，才会尝试删除。暂存、补传和跳过都会保留相机原件。
 - **自动弹出**分为传输完成后弹出和没有新素材时延迟 10 秒弹出，两项默认均关闭。后者要求扫描成功且匹配规则全部同意，可在概览或菜单栏取消倒计时。
 
@@ -87,7 +87,7 @@
 | 没找到相机 | 先确认访达能看到设备，再查「导入规则 → 设备匹配与扫描范围」中的卷名、UUID、可移除设备、USB 和相对目录。用「帮助与权限」测试读取。 |
 | 目标离线 | 在「存储与网络」检查本地待传区和上限。只直传模式不会暂存。目标恢复后若仍未补传，确认原规则已启用，且原目标和待传目录都可访问。 |
 | 希望自动连接 NAS | 挂载共享后启用「需要时请求连接 SMB」。可指定 `smb://nas.example/Media`，请在访达完成认证。Bonjour 默认使用主机名，可填写实际广播的服务名称。 |
-| 传输或校验失败 | 保留相机和待传副本，打开「运行日志」。预览分支可从工作区直接进入，Build 14 可从「偏好设置 → 通用」进入。日志只保留本次启动以来最近 60 项操作。设置或账本无法读取时，请先备份原文件。 |
+| 传输或校验失败 | 保留相机和待传副本，从「工作区 → 运行日志」查看本次启动以来最近 60 项操作。设置或账本无法读取时，请先备份原文件。 |
 | 更换应用语言 | 在 macOS 的「系统设置 → 通用 → 语言与地区 → 应用程序」选择 NanoIngest，指定简体中文或英文后重启应用。 |
 
 ## 设置和隐私

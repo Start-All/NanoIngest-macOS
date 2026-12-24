@@ -2,7 +2,7 @@
 
 [English](#english) · [使用指南](../README.md) · [0.1.1 设计记录](../NanoIngest-0.1.1-design.md) · [开发指南](../CONTRIBUTING.md)
 
-本文对应 `preview/0.2.0` 分支，包含 Build 14 发布后的[维护改动](../CHANGELOG.md)。用户选好相机和目标后，应用要能识别新素材、按规则归档、说明副本是否可用，并在目标离线时保留可恢复的任务。设备挂载、写入完成、校验通过、账本保存和安全弹出各有独立的结果。
+本文介绍 [0.2.0-preview.3 · Build 15](../CHANGELOG.md) 的导入与恢复流程。用户选好相机和目标后，应用要能识别新素材、按规则归档、说明副本是否可用，并在目标离线时保留可恢复的任务。设备挂载、写入完成、校验通过、账本保存和安全弹出各有独立的结果。
 
 ## 从接入到写入
 
@@ -50,7 +50,7 @@
 
 [User guide](english.md) · [0.1.1 design notes](design.en.md) · [Contributing](contributing.en.md)
 
-This document covers `preview/0.2.0`, including the [changes since Build 14](changelog.en.md). NanoIngest finds new clips, organizes them, records the evidence for each copy and keeps offline work recoverable. Mounting, writing, verification, persistence and ejection have separate outcomes.
+This guide covers import and recovery in [0.2.0-preview.3 · Build 15](changelog.en.md). NanoIngest finds new clips, organizes them, records the evidence for each copy and keeps offline work recoverable. Mounting, writing, verification, persistence and ejection have separate outcomes.
 
 ### From connection to copy
 
