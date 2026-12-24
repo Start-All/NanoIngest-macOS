@@ -3,13 +3,14 @@ import Charts
 import NanoIngestCore
 
 struct SessionHeader: View {
-    @EnvironmentObject private var model: AppModel
     @Environment(\.compactOverview) private var short
-    private var sample: TransferProgress? { model.progress }
+    let sample: TransferProgress
+    let rate: TransferRate
+    let resuming: Bool
+    let recording: Bool
 
     private var headline: String {
-        if let sample { return sample.headline(resuming: model.statistics.resuming) }
-        return model.statistics.resuming ? String(localized: "正在补传") : String(localized: "正在导入")
+        recording ? String(localized: "正在更新导入账本") : sample.headline(resuming: resuming)
     }
 
     var body: some View {
@@ -17,32 +18,26 @@ struct SessionHeader: View {
             let compact = box.size.width < 750
             let diameter: CGFloat = compact ? 104 : short ? 116 : 142
             HStack(spacing: compact ? 14 : 19) {
-                if let sample {
-                    FileGauge(progress: sample, checking: sample.readBackBytes != nil, size: diameter)
-                } else {
-                    ProgressView().controlSize(.large).frame(width: diameter + 12, height: diameter + 12)
-                }
+                FileGauge(progress: sample, size: diameter, stream: rate.stream)
                 VStack(alignment: .leading, spacing: compact ? 9 : 12) {
                     Text(headline)
                         .font(.system(size: compact ? 21 : 27, weight: .bold))
                         .lineLimit(2).minimumScaleFactor(0.78)
                         .accessibilityAddTraits(.isHeader)
-                    if let sample {
-                        Text(sample.filename)
-                            .font(.system(size: compact ? 14 : 16)).lineLimit(1)
-                            .truncationMode(.middle).help(sample.filename)
-                        let done = FileSize.text(sample.readBackBytes ?? sample.completedBytes)
-                        Text("\(done) / \(FileSize.text(sample.totalBytes))")
-                            .font(.system(size: compact ? 14 : 16))
-                            .foregroundStyle(.secondary).monospacedDigit()
-                            .lineLimit(1).minimumScaleFactor(0.8)
-                    } else {
-                        Text("正在更新导入账本").foregroundStyle(.secondary)
-                    }
+                    Text(sample.filename)
+                        .font(.system(size: compact ? 14 : 16)).lineLimit(1)
+                        .truncationMode(.middle).help(sample.filename)
+                    let done = FileSize.text(sample.readBackBytes ?? sample.completedBytes)
+                    Text("\(done) / \(FileSize.text(sample.totalBytes))")
+                        .font(.system(size: compact ? 14 : 16))
+                        .foregroundStyle(.secondary).monospacedDigit()
+                        .lineLimit(1).minimumScaleFactor(0.8)
                 }
                 .frame(maxWidth: .infinity, alignment: .leading)
                 Divider()
-                RatePlot(rate: model.statistics.rate)
+                RatePlot(rate: rate, measuring: !recording)
+                    .id(rate.reading)
+                    .transition(.identity)
                     .frame(width: box.size.width * (compact ? 0.385 : 0.482))
             }
         }
@@ -52,40 +47,67 @@ struct SessionHeader: View {
 }
 
 private struct FileGauge: View {
-    @Environment(\.accessibilityReduceMotion) private var reduceMotion
+    @Environment(\.interfaceMotion) private var motion
     let progress: TransferProgress
-    let checking: Bool
-    var size: CGFloat = 126
+    let size: CGFloat
+    let stream: UUID
 
     var body: some View {
-        let value = progress.fraction
+        let checking = progress.readBackBytes != nil
         let tint: Color = checking ? .green : .accentColor
         ZStack {
             Circle().stroke(tint.opacity(0.19), lineWidth: size * 0.077)
+                .animation(motion.feedback, value: checking)
+            GaugeReading(value: progress.fraction, size: size, tint: tint)
+                .animation(motion.progress, value: progress.fraction)
+                .id(stream)
+                .transition(.identity)
+        }
+        .frame(width: size, height: size)
+        .padding(6)
+        .accessibilityElement(children: .ignore)
+        .accessibilityLabel(checking ? String(localized: "校验进度") : String(localized: "当前文件进度"))
+        .accessibilityValue(progress.displayedFraction.formatted(.percent))
+    }
+}
+
+/// One interpolated value drives both the arc and its number. Withhold 100% until
+/// the engine confirms the end of the phase. Accessibility reads the actual sample.
+struct GaugeReading: View, Animatable {
+    var value: Double
+    let size: CGFloat
+    let tint: Color
+
+    var animatableData: Double {
+        get { value }
+        set { value = newValue }
+    }
+
+    var displayedFraction: Double {
+        TransferProgress.displayedFraction(value)
+    }
+
+    var body: some View {
+        ZStack {
             Circle()
                 .trim(from: 0, to: value)
                 .stroke(tint, style: StrokeStyle(lineWidth: size * 0.077, lineCap: .round))
                 .rotationEffect(.degrees(-90))
-                .animation(reduceMotion ? nil : .linear(duration: 0.18), value: value)
-            Text(value, format: .percent.precision(.fractionLength(0)))
+            Text(displayedFraction, format: .percent.precision(.fractionLength(0)))
                 .font(.system(size: size * 0.262, weight: .bold))
                 .monospacedDigit()
                 .minimumScaleFactor(0.72)
                 .lineLimit(1)
                 .padding(10)
         }
-        .frame(width: size, height: size)
-        .padding(6)
-        .id([progress.filename, checking.description, progress.writingToQueue.description])
-        .accessibilityElement(children: .ignore)
-        .accessibilityLabel(checking ? String(localized: "校验进度") : String(localized: "当前文件进度"))
-        .accessibilityValue(value.formatted(.percent))
     }
 }
 
 private struct RatePlot: View {
     @Environment(\.compactOverview) private var short
+    @Environment(\.interfaceMotion) private var motion
     let rate: TransferRate
+    let measuring: Bool
     private var checking: Bool { rate.reading }
 
     var body: some View {
@@ -97,7 +119,8 @@ private struct RatePlot: View {
         VStack(alignment: .leading, spacing: 5) {
             Text(checking ? String(localized: "校验速度") : String(localized: "写入速度"))
                 .font(.system(size: 14)).foregroundStyle(.secondary)
-            Text(rate.current.map(Self.formatted) ?? "—")
+            let speed = measuring ? rate.current : nil
+            Text(speed.map(Self.formatted) ?? "—")
                 .font(.system(size: 28, weight: .bold))
                 .monospacedDigit().lineLimit(1).minimumScaleFactor(0.8)
             Chart(points) { point in
@@ -121,6 +144,7 @@ private struct RatePlot: View {
                 }
             }
             .frame(height: short ? 62 : 90)
+            .animation(motion.progress, value: points.last?.uptime)
             .accessibilityHidden(true)
         }
         .accessibilityElement(children: .combine)

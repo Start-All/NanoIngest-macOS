@@ -2,6 +2,7 @@ import SwiftUI
 import NanoIngestCore
 
 struct ReceiptStatus: View {
+    @Environment(\.interfaceMotion) private var motion
     let file: ImportLedgerRecord
 
     private var indicator: (String, Color) {
@@ -17,10 +18,13 @@ struct ReceiptStatus: View {
     var body: some View {
         HStack(spacing: 5) {
             Image(systemName: indicator.0)
+                .contentTransition(motion.reduced ? .identity : .symbolEffect(.replace))
                 .foregroundStyle(indicator.1)
                 .frame(width: 16)
             Text(file.statusName)
+                .contentTransition(motion.reduced ? .identity : .opacity)
         }
+        .animation(motion.feedback, value: file.statusName)
         .lineLimit(1)
         .accessibilityElement(children: .combine)
         .help(file.checkDescription)

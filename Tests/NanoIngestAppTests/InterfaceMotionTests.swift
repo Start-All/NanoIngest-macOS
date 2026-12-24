@@ -35,7 +35,7 @@ final class InterfaceMotionTests: XCTestCase {
                 destinationIdentity: rule.destination.displayPath, destinationRelativePath: "A.mov", status: status))
             stats.finish([])
             let model = AppModel(preview: settings, statistics: stats)
-            model.activity = .complete
+            model.presentImportResult()
             return model
         }
 
@@ -53,7 +53,87 @@ final class InterfaceMotionTests: XCTestCase {
         verified.activity = .issue
         XCTAssertFalse(verified.showsVerifiedCompletion)
         verified.activity = .complete
+        verified.statusText = "Ejected"
+        XCTAssertFalse(verified.showsVerifiedCompletion)
+        verified.presentImportResult()
+        XCTAssertTrue(verified.showsVerifiedCompletion)
         verified.ledgerIssue = "Offline"
         XCTAssertFalse(verified.showsVerifiedCompletion)
+    }
+
+    func testProgressMovesForwardWithinOneStreamAndResetsAcrossBoundaries() {
+        var rate = TransferRate()
+        var update = TransferProgress(profileName: "Camera", filename: "A.MP4", completedBytes: 0,
+                                      totalBytes: 500, profileID: UUID())
+        var stream = rate.stream
+        rate.observe(update, uptime: 1)
+        update.completedBytes = 500
+        rate.observe(update, uptime: 2)
+        XCTAssertEqual(rate.stream, stream)
+        XCTAssertEqual(rate.current, 500)
+        update.readBackBytes = 0
+        rate.observe(update, uptime: 3)
+        XCTAssertNotEqual(rate.stream, stream)
+        stream = rate.stream
+        XCTAssertNil(rate.current)
+        update.readBackBytes = 500
+        rate.observe(update, uptime: 4)
+        XCTAssertEqual(rate.stream, stream)
+        update.readBackBytes = nil
+        update.completedBytes = 0
+        rate.observe(update, uptime: 5)
+        XCTAssertNotEqual(rate.stream, stream)
+        stream = rate.stream
+        update.completedBytes = 300
+        rate.observe(update, uptime: 6)
+        update.completedBytes = 0
+        rate.observe(update, uptime: 7)
+        XCTAssertNotEqual(rate.stream, stream, "A same-name file can follow a copy without read-back")
+        stream = rate.stream
+        update.writingToQueue = true
+        rate.observe(update, uptime: 8)
+        XCTAssertNotEqual(rate.stream, stream)
+        stream = rate.stream
+        XCTAssertTrue(rate.series.isEmpty)
+        update.profileID = UUID()
+        rate.observe(update, uptime: 9)
+        XCTAssertNotEqual(rate.stream, stream)
+    }
+
+    func testRapidPhaseAndSessionChangesCannotReuseAReading() {
+        var stats = TransferStatistics()
+        let rule = UUID()
+        stats.begin(profileID: rule, resuming: false)
+        var p = TransferProgress(profileName: "Camera", filename: "A.MP4", completedBytes: 0,
+                                 totalBytes: 500, profileID: rule)
+        stats.observe(p, uptime: 0)
+        p.completedBytes = 500
+        stats.observe(p, uptime: 1)
+        XCTAssertEqual(stats.rate.current, 500)
+        p.readBackBytes = 0
+        stats.observe(p, uptime: 1.1)
+        p.readBackBytes = 500
+        stats.observe(p, uptime: 1.2)
+        p.readBackBytes = nil
+        p.filename = "B.MP4"
+        p.completedBytes = 0
+        stats.observe(p, uptime: 1.3)
+        XCTAssertNil(stats.rate.current)
+        let stream = stats.rate.stream
+        stats.begin(profileID: rule, resuming: true)
+        XCTAssertNotEqual(stats.rate.stream, stream)
+        XCTAssertNil(stats.rate.current)
+    }
+
+    @MainActor
+    func testGaugeDoesNotRoundAnIncompletePhaseUpToOneHundredPercent() {
+        var gauge = GaugeReading(value: 0, size: 100, tint: .blue)
+        for value in [0.0, 0.2, 0.67, 0.9, 0.995, 0.9999] {
+            gauge.animatableData = value
+            XCTAssertEqual(gauge.animatableData, value)
+            XCTAssertLessThanOrEqual(gauge.displayedFraction, 0.99)
+        }
+        gauge.animatableData = 1
+        XCTAssertEqual(gauge.displayedFraction, 1)
     }
 }

@@ -102,9 +102,7 @@ enum Samples {
             model.statusText = scene == "offline" ? String(localized: "目标离线") : String(localized: "等待补传")
             model.activity = .staged
         } else {
-            model.statusText = String(localized: "处理完成")
-            model.activity = .complete
-            model.detailText = stats.completionSummary
+            model.presentImportResult()
         }
         switch scene {
         case "inspector":

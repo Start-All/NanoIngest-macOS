@@ -5,6 +5,7 @@ struct OverviewLibrary: View {
     @Environment(\.compactOverview) private var compact
     @EnvironmentObject private var model: AppModel
     @EnvironmentObject private var state: LibraryState
+    @Environment(\.interfaceMotion) private var motion
 
     var body: some View {
         HStack(alignment: .top, spacing: 18) {
@@ -26,11 +27,13 @@ struct OverviewLibrary: View {
                         ForEach(model.library.recent.prefix(4)) { file in
                             if file.id != model.library.recent.first?.id { Divider() }
                             RecentReceipt(file: file)
+                                .transition(motion.reveal)
                         }
                     }
                     Spacer(minLength: 0)
                 }
             }
+            .animation(motion.feedback, value: model.library.recent.first?.id)
             .padding(.horizontal, 20).padding(.vertical, 18)
             .frame(minHeight: 244, maxHeight: .infinity, alignment: .topLeading)
             .overviewPanel()
@@ -78,6 +81,7 @@ private struct RecentReceipt: View {
 private struct QueueOverview: View {
     @EnvironmentObject private var model: AppModel
     @EnvironmentObject private var state: LibraryState
+    @Environment(\.interfaceMotion) private var motion
     private var count: Int { model.library.queued.count }
     private var limit: Int { model.configuration.stagingLimitGB }
 
@@ -97,6 +101,7 @@ private struct QueueOverview: View {
             HStack(alignment: .firstTextBaseline, spacing: 6) {
                 Text(model.library.queuedBytes == 0 ? "0 KB" : FileSize.text(model.library.queuedBytes))
                     .font(.system(size: 25, weight: .semibold, design: .rounded))
+                    .countChange(model.library.queuedBytes)
                 if limit > 0 {
                     Text("/ \(limit) GB").font(.callout).foregroundStyle(.secondary)
                 }
@@ -106,16 +111,18 @@ private struct QueueOverview: View {
             if limit > 0 {
                 ProgressView(value: min(1, Double(model.library.queuedBytes) / (Double(limit) * 1_000_000_000)))
                     .tint(.blue).accessibilityLabel("本地待传区")
+                    .animation(motion.selection, value: model.library.queuedBytes)
             }
             if count == 0 {
                 Text("队列为空。目标离线时，可以先把文件暂存在此 Mac 上。")
                     .foregroundStyle(.secondary).fixedSize(horizontal: false, vertical: true)
             } else {
-                Text(FileCount.queued(count)).font(.headline)
+                Text(FileCount.queued(count)).font(.headline).countChange(count)
                 Button("查看队列") { state.navigate(.queue) }
             }
             Spacer(minLength: 0)
         }
+        .animation(motion.feedback, value: count == 0)
         .padding(.horizontal, 20).padding(.vertical, 18)
     }
 }

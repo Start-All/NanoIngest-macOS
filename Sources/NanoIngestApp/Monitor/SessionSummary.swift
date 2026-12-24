@@ -5,16 +5,17 @@ struct SessionSummary: View {
     @EnvironmentObject private var model: AppModel
     @EnvironmentObject private var state: LibraryState
     @Environment(\.compactOverview) private var compact
-    private var stats: TransferStatistics { model.statistics }
+    let stats: TransferStatistics
 
     var body: some View {
         VStack(alignment: .leading, spacing: compact ? 9 : 15) {
             SectionHeading(title: title, link: String(localized: "查看记录")) { state.show(.all) }
             SummaryBlock {
-                SummaryLabel(symbol: stats.resuming ? "arrow.up" : "arrow.down", title: filedLabel, value: filedValue)
+                SummaryLabel(symbol: stats.resuming ? "arrow.up" : "arrow.down", title: filedLabel, value: filedValue, count: stats.copies)
                 Divider()
                 SummaryLabel(symbol: "checkmark.shield", color: verificationColor,
-                             title: String(localized: "完整性校验"), value: verification)
+                             title: String(localized: "完整性校验"), value: verification,
+                             count: stats.verified, confirmed: stats.verified > 0)
                 if stats.skipped > 0 {
                     Divider()
                     SummaryLabel(symbol: "forward.end", color: .secondary, title: String(localized: "已跳过"),
@@ -69,6 +70,7 @@ struct SessionSummary: View {
 }
 
 struct AttentionList: View {
+    @Environment(\.interfaceMotion) private var motion
     @EnvironmentObject private var model: AppModel
     @EnvironmentObject private var state: LibraryState
     @Environment(\.compactOverview) private var compact
@@ -115,6 +117,7 @@ struct AttentionList: View {
                                  title: String(localized: "没有待处理项目"), value: "")
                 }
             }
+            .animation(motion.feedback, value: count)
         }
     }
 

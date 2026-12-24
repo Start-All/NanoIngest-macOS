@@ -11,7 +11,7 @@ struct IngestMenu: View {
     var body: some View {
         Text(model.menuStatus)
         if let progress = model.progress {
-            Text(progress.filename + "  " + progress.fraction.formatted(.percent.precision(.fractionLength(0))))
+            Text(progress.filename + "  " + progress.displayedFraction.formatted(.percent.precision(.fractionLength(0))))
         } else if !model.library.queued.isEmpty {
             Text(String(localized: "本地待传区已用 \(FileSize.text(model.library.queuedBytes))"))
         }

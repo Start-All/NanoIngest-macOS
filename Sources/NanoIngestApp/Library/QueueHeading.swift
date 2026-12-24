@@ -3,12 +3,19 @@ import NanoIngestCore
 
 struct QueueHeading: View {
     @EnvironmentObject private var model: AppModel
-    @EnvironmentObject private var state: LibraryState
+    @Environment(\.interfaceMotion) private var motion
+
+    private var transfer: TransferProgress? {
+        guard let sample = model.currentRoute, model.activity == .resuming || sample.writingToQueue else { return nil }
+        return sample
+    }
 
     var body: some View {
         VStack(alignment: .leading, spacing: 13) {
             HStack(spacing: 16) {
-                Image(systemName: "tray.full.fill")
+                Image(systemName: model.library.queued.isEmpty ? "tray.fill" : "tray.full.fill")
+                    .contentTransition(motion.reduced ? .identity : .symbolEffect(.replace))
+                    .animation(motion.feedback, value: model.library.queued.isEmpty)
                     .font(.system(size: 31)).symbolRenderingMode(.hierarchical)
                     .foregroundStyle(.tint).accessibilityHidden(true)
                 VStack(alignment: .leading, spacing: 4) {
@@ -24,12 +31,15 @@ struct QueueHeading: View {
                     VStack(alignment: .trailing, spacing: 8) { buttons }
                 }
             }
-            if let progress = model.progress, model.activity == .resuming || progress.writingToQueue {
-                TransferLine(progress: progress, resuming: model.activity == .resuming)
+            if let transfer {
+                TransferLine(progress: transfer, stream: model.statistics.rate.stream,
+                             recording: model.progress == nil, resuming: model.activity == .resuming)
+                    .transition(motion.reveal)
             }
         }
         .lineLimit(2)
         .padding(20)
+        .animation(motion.selection, value: transfer != nil)
         .overlay(alignment: .bottom) { Divider() }
     }
 
@@ -49,7 +59,7 @@ struct QueueUsage: View {
         HStack {
             Text("本地待传区").font(.headline)
             Text(limit > 0 ? "\(used) / \(limit) GB" : used)
-                .foregroundStyle(.secondary).monospacedDigit()
+                .foregroundStyle(.secondary).countChange(model.library.queuedBytes)
         }.lineLimit(1)
     }
 }

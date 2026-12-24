@@ -1,6 +1,15 @@
 import Foundation
 import NanoIngestCore
 
+extension TransferProgress {
+    /// Don't round a nearly finished file up to 100% before the last sample.
+    static func displayedFraction(_ value: Double) -> Double {
+        value >= 1 ? 1 : min(0.99, max(0, value))
+    }
+
+    var displayedFraction: Double { Self.displayedFraction(fraction) }
+}
+
 /// Byte counters come from the transfer thread. Delayed UI delivery must not
 /// inflate throughput, and read-back must never inflate the imported byte count.
 struct TransferRate: Sendable {
@@ -13,11 +22,14 @@ struct TransferRate: Sendable {
 
     private(set) var samples: [Point] = []
     private(set) var lastProgress: TransferProgress?
+    /// Replace on a new stream, including a same-named file in another directory.
+    /// A fresh gauge must never animate backwards from the previous measurement.
+    private(set) var stream = UUID()
+    private(set) var current: Double?
     private var intervalStart: TimeInterval?
     private var accumulated = 0.0
     static let horizon: TimeInterval = 30
     var reading: Bool { lastProgress?.readBackBytes != nil }
-    var current: Double? { samples.last?.readBack == reading ? samples.last?.bytesPerSecond : nil }
     var series: [Point] { samples.filter { $0.readBack == reading } }
 
     mutating func observe(_ update: TransferProgress, uptime: TimeInterval) {
@@ -27,23 +39,29 @@ struct TransferRate: Sendable {
             return
         }
         guard uptime >= start else { return }
-        if (update.readBackBytes != nil) != reading {
+        samples.removeAll { uptime - $0.uptime > Self.horizon }
+        let offset = update.readBackBytes ?? update.completedBytes
+        let prior = old.readBackBytes ?? old.completedBytes
+        let changedPhase = (update.readBackBytes != nil) != reading
+        let changedRoute = update.profileID != old.profileID || update.writingToQueue != old.writingToQueue
+        let newFile = update.filename != old.filename || update.totalBytes != old.totalBytes
+            || update.destinationSubfolder != old.destinationSubfolder || offset < prior
+        if changedPhase || changedRoute || newFile {
+            stream = UUID()
+            current = nil
+            if changedRoute { samples.removeAll(keepingCapacity: true) }
             intervalStart = uptime
             accumulated = 0
             lastProgress = update
             return
         }
-        if update.profileID == old.profileID && update.filename == old.filename &&
-            update.writingToQueue == old.writingToQueue {
-            let offset = update.readBackBytes ?? update.completedBytes
-            let prior = old.readBackBytes ?? old.completedBytes
-            if offset > prior { accumulated += Double(offset - prior) }
-        }
+        if offset > prior { accumulated += Double(offset - prior) }
         lastProgress = update
         let elapsed = uptime - start
         guard elapsed >= 0.4 else { return }
-        samples.append(Point(uptime: uptime, bytesPerSecond: accumulated / elapsed, readBack: reading))
-        samples.removeAll { uptime - $0.uptime > Self.horizon }
+        let speed = accumulated / elapsed
+        current = speed
+        samples.append(Point(uptime: uptime, bytesPerSecond: speed, readBack: reading))
         accumulated = 0
         intervalStart = uptime
     }

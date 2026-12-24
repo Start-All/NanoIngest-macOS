@@ -76,8 +76,12 @@ private struct OverviewContent: View {
     var body: some View {
         let spacing: CGFloat = live ? (compact ? 16 : 27) : (compact ? 15 : 24)
         VStack(alignment: .leading, spacing: spacing) {
-            if live {
-                SessionHeader().transition(motion.reveal)
+            // Pass values into the departing views so their last frame survives
+            // clearing the model's progress and starting a subsequent scan.
+            if live, let sample = model.currentRoute {
+                SessionHeader(sample: sample, rate: model.statistics.rate,
+                              resuming: model.statistics.resuming, recording: model.progress == nil)
+                    .transition(motion.reveal)
             } else {
                 OverviewHeading().transition(motion.reveal)
             }
@@ -87,7 +91,7 @@ private struct OverviewContent: View {
             }
             if live {
                 VStack(alignment: .leading, spacing: spacing) {
-                    SessionSummary()
+                    SessionSummary(stats: model.statistics)
                     AttentionList()
                 }
                 .transition(motion.reveal)
@@ -120,24 +124,34 @@ struct SummaryBlock<Content: View>: View {
 }
 
 struct SummaryLabel: View {
+    @Environment(\.interfaceMotion) private var motion
     @Environment(\.compactOverview) private var compact
     let symbol: String
     var color: Color = .accentColor
     let title: String
     let value: String
+    var count: Int? = nil
+    var confirmed = false
 
     var body: some View {
         HStack(spacing: 12) {
-            Image(systemName: symbol)
-                .font(.system(size: 19, weight: .semibold))
-                .frame(width: 24)
-                .foregroundStyle(color)
-                .accessibilityHidden(true)
+            Group {
+                if motion.reduced {
+                    Image(systemName: symbol)
+                } else {
+                    Image(systemName: symbol)
+                        .symbolEffect(.bounce, options: .nonRepeating, value: confirmed)
+                }
+            }
+            .font(.system(size: 19, weight: .semibold))
+            .frame(width: 24)
+            .foregroundStyle(color)
+            .accessibilityHidden(true)
             Text(title).font(.system(size: 16, weight: .medium))
             Spacer(minLength: 12)
             Text(value).font(.system(size: 16))
                 .foregroundStyle(.primary.opacity(0.85))
-                .monospacedDigit()
+                .countChange(count ?? 0)
                 .multilineTextAlignment(.trailing)
                 .lineLimit(2).truncationMode(.middle)
         }

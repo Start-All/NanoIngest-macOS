@@ -40,7 +40,12 @@ final class AppModel: ObservableObject {
     @Published var recentEvents: [TransferEvent] = []
     @Published var mountedVolumes: [VolumeDescriptor] = []
     @Published var waitingForEject: VolumeDescriptor?
-    @Published var statusText = String(localized: "等待设备")
+    // A later status (eject, NAS, ledger edits) can reuse .complete without
+    // representing a verified transfer. Retire the receipt with its headline.
+    private(set) var presentingImportResult = false
+    @Published var statusText = String(localized: "等待设备") {
+        didSet { presentingImportResult = false }
+    }
     @Published var detailText = String(localized: "连接并在 Osmo Nano 上选择文件传输")
     @Published var activity: ImportActivity = .idle
     @Published private(set) var scanFeedback: ScanFeedback?
@@ -278,12 +283,17 @@ final class AppModel: ObservableObject {
             detailText = failure.message
             sendNotification(title: String(localized: "NanoIngest 需要注意"), body: detailText)
         } else {
-            activity = statistics.staged > 0 ? .staged : .complete
-            statusText = String(localized: "处理完成")
-            detailText = statistics.completionSummary
+            presentImportResult()
             sendNotification(title: String(localized: "NanoIngest 处理完成"), body: detailText)
         }
         scheduleAccessCheck()
+    }
+
+    func presentImportResult() {
+        activity = statistics.staged > 0 ? .staged : .complete
+        statusText = String(localized: "处理完成")
+        detailText = statistics.completionSummary
+        presentingImportResult = true
     }
 
     func resetStatistics() { statistics = TransferStatistics() }
