@@ -140,7 +140,6 @@ private struct TransferSession {
             throw NanoIngestError.stagingLimitExceeded
         }
         let url = try configuration.stagingFolder.resolvedURL()
-        guard configuration.stagingFolder.identifies(url) else { throw QueueRouteError.queue }
         let boundary = try CameraBoundary(url, volume: volume)
         let queue = try MediaFolder(url, createQueue: true)
         // Conflict policies apply at the destination. Every pending transfer needs its own file.
@@ -178,7 +177,6 @@ private struct TransferSession {
             do {
                 guard let destination = try MediaFolder.destination(profile.destination) else { continue }
                 let location = try configuration.stagingFolder.resolvedURL()
-                guard configuration.stagingFolder.identifies(location) else { throw QueueRouteError.queue }
                 let queue = try MediaFolder(location)
                 for record in records {
                     if Task.isCancelled { return events }

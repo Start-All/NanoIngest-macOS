@@ -43,7 +43,7 @@ zsh scripts/build-app.sh
 python3 scripts/check-package.py dist/NanoIngest-0.2.0.zip
 ```
 
-Build 14 包含 XCTest 用例和原有 14 项自测。测试进程失败时会返回非零退出码。打包脚本读取 [Info.plist](Packaging/Info.plist) 中的版本，生成图标，构建应用并在解压后再次验签。签名前脚本会移除调试符号并拦截常见的本地构建路径。默认采用临时签名。已安装 Developer ID Application 证书时，可通过环境变量 `NANOINGEST_SIGNING_IDENTITY` 指定签名身份。是否完成公证需要单独核实。
+Build 14 包含 XCTest 用例和原有 14 项自测。测试进程失败时会返回非零退出码。打包脚本读取 [Info.plist](Packaging/Info.plist) 中的版本，生成图标，检查 ZIP 条目、资源与主程序权限，解压后再次验签。所有检查通过后才替换上一次构建的 ZIP。签名前脚本会移除调试符号并拦截常见的本地构建路径。默认采用临时签名。已安装 Developer ID Application 证书时，可通过环境变量 `NANOINGEST_SIGNING_IDENTITY` 指定签名身份。是否完成公证需要单独核实。
 
 [GitHub Actions](.github/workflows/ci.yml) 会检查 `main` 和 `preview/**` 的推送，以及面向 `main` 的拉取请求。新增界面文字请用 `String(localized:)`，同步更新 [英文](Packaging/en.lproj) 和 [简体中文](Packaging/zh-Hans.lproj) 资源。保留格式参数。查看[模拟演示生成方法](docs/demo.md)可以检查文字排版。编译器导出的 `.stringsdata` 可能带有本地源码路径，请勿上传。
 
@@ -51,7 +51,7 @@ Build 14 包含 XCTest 用例和原有 14 项自测。测试进程失败时会�
 
 暂存准备提交的文件后，在仓库根目录运行 `python3 scripts/check-privacy.py`。如需检查仓库外的发布草稿，将环境变量 `NOTES` 设为文件路径，再加上参数 `--notes "$NOTES"`。可以重复使用该参数，逐份检查草稿或日志。脚本只在本地读取 Git 暂存区和指定的文件，未暂存的内容不在检查范围内。
 
-检查项包括非示例 SMB 主机、内网地址、本机路径、设备标识、凭据和过时的项目链接。发现可疑文本时，脚本只输出 Git 对象短编号、行号和风险类型。将 `BLOB` 设为提示的编号，运行 `git ls-files --stage | grep "$BLOB"` 可在本机定位文件。请勿公开这条命令的输出。截图、动图及 ZIP 仍需单独复查。CI 在上传后才会复查文本，请在推送前先运行本地检查。
+检查项包括非示例 SMB 主机、内网地址、本机路径、设备标识、凭据和过时的项目链接。发现可疑文本时，脚本只输出 Git 对象短编号、行号和风险类型。将 `BLOB` 设为提示的编号，运行 `git ls-files --stage | grep "$BLOB"` 可在本机定位文件。请勿公开这条命令的输出。脚本还会核对 `docs/media` 中演示图片的文件格式、元数据和结尾，拒绝非预期的二进制文件。仍需人工查看画面，并使用 `scripts/check-package.py` 单独检查 ZIP。CI 在上传后复查，请在推送前先运行本地检查。
 
 ### 实机复核清单
 

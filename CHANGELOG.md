@@ -6,6 +6,17 @@ The 1.x tags reconstruct one day of development. The [0.1.1 release](https://git
 
 [English changelog](docs/changelog.en.md) · [使用指南](README.md)
 
+## 0.2.0 预览分支 · 尚未发布
+
+[与预发布版比较](https://github.com/Start-All/NanoIngest-macOS/compare/0.2.0-preview.2...preview/0.2.0) · [导入与恢复](docs/architecture.md)
+
+- 覆盖已有目标、从待传区写入目标和直传后自动删除原件前，强制执行 SHA-256 回读。重传时比对账本中已有的摘要。原件或目标变动、目录被替换或书签与所选路径不符时，中止有风险的操作并保留来源。
+- 防止目录模板或待传路径绕回相机。相机中途断开或清理失败时保留错误提示。同一轮后续补传成功不会盖掉之前的错误。
+- 修复同秒记录排序和旧选择误操作。暂停自动导入时保留已排队的手动检查。重置失败时尝试恢复配置，退出时等待传输及账本操作完成。
+- 侧边栏保留工作区与管理两组，设置和帮助固定在底部。优化账本密度、窄窗口待传区、停用规则和多目标状态。传输时显示当前规则与实际校验方式。
+- SMB 连接检查区分同名共享。编辑 Telegram 令牌或聊天 ID 后自动关闭发送，确认收件人后可重新开启。修复长消息截断及清理失败漏报。
+- 发布前检查模拟素材的元数据、应用包权限与可执行文件。新包通过验证后才替换已有 ZIP。
+
 ## 0.2.0 预发布版 · Build 14
 
 [查看预发布版](https://github.com/Start-All/NanoIngest-macOS/releases/tag/0.2.0-preview.2) · [比较 Build 13 与 14](https://github.com/Start-All/NanoIngest-macOS/compare/0.2.0-preview.1...0.2.0-preview.2) · [动效演示](docs/demo.md)

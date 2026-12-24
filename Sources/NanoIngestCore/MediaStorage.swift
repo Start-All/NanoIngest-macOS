@@ -72,9 +72,6 @@ final class MediaFolder {
         }
         do {
             let folder = try MediaFolder(reference.resolvedURL())
-            guard reference.identifies(folder.url) else {
-                throw NanoIngestError.destinationUnavailable(reference.displayPath)
-            }
             if faccessat(folder.descriptor, ".", W_OK, 0) != 0 {
                 throw NanoIngestError.destinationUnavailable(
                     String(localized: "\(folder.url.path) 存在，但 NanoIngest 没有写入权限")

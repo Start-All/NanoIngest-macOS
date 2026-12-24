@@ -18,7 +18,9 @@ The screenshots show the current preview branch. **Workspace** lists Overview, T
 
 ## Choose a build
 
-This guide covers **0.2.0-preview.2 · Build 14** in English and Simplified Chinese. The download requires **Apple Silicon and macOS 14 or later**. It has an ad hoc signature and no Apple notarization. macOS may block it. You can [build from source](#build-and-test). The release page lists the SHA-256 digest of the ZIP.
+The current preview download is **0.2.0-preview.2 · Build 14** with English and Simplified Chinese interfaces. The download requires **Apple Silicon and macOS 14 or later**. It has an ad hoc signature and no Apple notarization. macOS may block it. You can [build from source](#build-and-test). The release page lists the SHA-256 digest of the ZIP.
+
+**When you build the preview branch from source**, replacements, queue deliveries and direct copies scheduled for automatic original removal always use SHA-256 read-back. If a bookmark points elsewhere, select the folder again. Editing a Telegram token or chat ID turns off automatic sending until you check the recipient and enable it again. These [maintenance changes](changelog.en.md) are pending release.
 
 | Build | Use |
 | --- | --- |
@@ -81,9 +83,9 @@ The default templates are `{yyyy}/{yyyy-MM-dd}` and `{originalName}`. Preview th
 | Problem | Try this |
 | --- | --- |
 | Camera not found | Check Finder, then **Import Rules → Device matching and scan scope**. Review volume name, UUID, removable and USB filters and the relative directory. Test read access under **Help & Access**. |
-| Destination offline | Review the local queue and limit in **Preferences → Storage & Network**. Direct-only mode cannot stage files. If delivery stalls, check that the original rule is enabled and both the original destination and queue are accessible. |
+| Destination offline | Review the local queue and limit in **Storage & Network**. Direct-only mode cannot stage files. If delivery stalls, check that the original rule is enabled and both the original destination and queue are accessible. |
 | Automatically connect to a NAS | Mount the share, then enable **Connect to SMB when needed**. Use a URL such as `smb://nas.example/Media`. Authenticate in Finder. Bonjour defaults to the hostname. Enter the advertised service name if it differs. |
-| Transfer or verification failed | Keep camera originals and staged copies. Open **Preferences → General → Activity Log** for the last 60 events since launch. Back up unreadable settings or ledger files before attempting recovery. |
+| Transfer or verification failed | Keep camera originals and staged copies. Open **Activity Log** in Workspace for the last 60 events since launch. In Build 14, open it from **Preferences → General**. Back up unreadable settings or ledger files before attempting recovery. |
 | Change language | In **System Settings → General → Language & Region → Applications**, select NanoIngest and choose English or Simplified Chinese. Quit and reopen the app. |
 
 ## Settings and privacy

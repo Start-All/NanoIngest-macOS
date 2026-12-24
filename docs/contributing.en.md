@@ -42,7 +42,7 @@ zsh scripts/build-app.sh
 python3 scripts/check-package.py dist/NanoIngest-0.2.0.zip
 ```
 
-Build 14 includes XCTest coverage and the original 14 self-tests. A failing test exits with a nonzero status. The packaging script reads [Info.plist](../Packaging/Info.plist), builds the icon, copies both language folders and the license, strips local paths and checks the signature again after unpacking. By default it uses ad hoc signing. A developer with an installed signing identity can set `NANOINGEST_SIGNING_IDENTITY`. Check notarization separately.
+Build 14 includes XCTest coverage and the original 14 self-tests. A failing test exits with a nonzero status. The packaging script reads [Info.plist](../Packaging/Info.plist), builds the icon, copies both language folders and the license, strips local paths and validates the ZIP members and executable permissions, then checks the signature again after unpacking. The new ZIP replaces the previous package only after all checks pass. By default it uses ad hoc signing. A developer with an installed signing identity can set `NANOINGEST_SIGNING_IDENTITY`. Check notarization separately.
 
 For a new message, use `String(localized:)` and add matching entries under [en.lproj](../Packaging/en.lproj) and [zh-Hans.lproj](../Packaging/zh-Hans.lproj). Preserve interpolation arguments. Render [sample screens](demo.md#english) to check text fit. Keep compiler output local because it can include source paths.
 
@@ -50,7 +50,7 @@ For a new message, use `String(localized:)` and add matching entries under [en.l
 
 Stage the intended changes, then run `python3 scripts/check-privacy.py` from the repository root. To include a release draft saved outside the repository, add `--notes "$NOTES"` with `NOTES` set to its path. Repeat the option for each draft or log. The check reads the Git index and those files locally. It leaves unstaged edits out.
 
-Look for unexpected SMB hosts, private addresses, local paths, identifiers, credentials and outdated project links. The check reports a short Git object ID, a line number and the category. To find the file locally, use `git ls-files --stage | grep "$BLOB"` after setting `BLOB` to the reported ID. Keep that output private. Review screenshots, animation frames and ZIPs separately. CI repeats the text check after upload, so run it locally first.
+Look for unexpected SMB hosts, private addresses, local paths, identifiers, credentials and outdated project links. The check reports a short Git object ID, a line number and the category. To find the file locally, use `git ls-files --stage | grep "$BLOB"` after setting `BLOB` to the reported ID. Keep that output private. The script also checks the format, metadata and endings of demo images in `docs/media` and rejects unexpected binaries. Review visible content manually and run `scripts/check-package.py` on the ZIP. CI repeats the checks after upload, so run them locally first.
 
 ## Hardware checks
 

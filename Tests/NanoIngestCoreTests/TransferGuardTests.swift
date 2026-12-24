@@ -209,4 +209,39 @@ final class TransferGuardTests: XCTestCase {
         XCTAssertFalse(FileManager.default.fileExists(atPath: f.camera.appendingPathComponent("New").path))
         XCTAssertEqual(try Data(contentsOf: original), Data("clip".utf8))
     }
+
+    func testSourceBookmarkCannotAuthorizeAnotherFolderOnTheSameCamera() async throws {
+        let f = try ImportFixture()
+        let alternate = f.camera.appendingPathComponent("Other", isDirectory: true)
+        let clips = alternate.appendingPathComponent("DJI_001", isDirectory: true)
+        try FileManager.default.createDirectory(at: clips, withIntermediateDirectories: true)
+        let original = clips.appendingPathComponent("foreign.MP4")
+        try Data([4]).write(to: original)
+        var source = f.profile.source.authorizationFolder
+        source.bookmarkData = try FolderReference.make(from: alternate).bookmarkData
+        f.profile.source.authorizationFolder = source
+        f.profile.deleteSourceAfterVerifiedImport = true
+        XCTAssertThrowsError(try source.readableSource(folders: ["DJI_001"]))
+        XCTAssertThrowsError(try source.existingFileURL(relativePath: "DJI_001/foreign.MP4"))
+        XCTAssertThrowsError(try source.testWrite(createQueue: false))
+        let result = await f.importFiles()
+        XCTAssertEqual(result.map(\.status), [.failed])
+        XCTAssertEqual(try Data(contentsOf: original), Data([4]))
+        XCTAssertTrue(try FileManager.default.contentsOfDirectory(atPath: f.share.path).isEmpty)
+    }
+
+    func testMatchingSourceBookmarkAndPathAliasesRemainUsable() async throws {
+        let f = try ImportFixture()
+        try f.clip()
+        let dcim = f.camera.appendingPathComponent("DCIM", isDirectory: true)
+        let alias = f.root.appendingPathComponent("Selected")
+        try FileManager.default.createSymbolicLink(at: alias, withDestinationURL: dcim)
+        var source = try FolderReference.make(from: dcim)
+        source.displayPath = alias.path
+        XCTAssertTrue(try source.readableSource(folders: ["DJI_001"]))
+        source.displayPath = dcim.path
+        f.profile.source.authorizationFolder = source
+        let result = await f.importFiles()
+        XCTAssertEqual(result.map(\.status), [.imported])
+    }
 }

@@ -95,10 +95,6 @@ struct ImportPlan {
     }
 }
 
-extension FolderReference {
-    var identity: String { NSString(string: displayPath).expandingTildeInPath }
-}
-
 extension IngestProfile {
     func event(from source: String, to destinationPath: String? = nil, record: ImportLedgerRecord? = nil,
                device: String = "", bytes: Int64 = 0, status: TransferStatus = .failed, message: String) -> TransferEvent {

@@ -4,6 +4,17 @@
 
 [0.1.1 · Build 11](https://github.com/Start-All/NanoIngest-macOS/releases/tag/0.1.1) is the latest stable release. The 1.x tags describe earlier experiments. The release version changed to 0.1.1 while the internal build number continued.
 
+## 0.2.0 preview branch · Unreleased
+
+[Compare with the preview release](https://github.com/Start-All/NanoIngest-macOS/compare/0.2.0-preview.2...preview/0.2.0) · [Import and recovery](architecture.md#english)
+
+- Replacements, queue deliveries and direct writes before automatic original removal require SHA-256 read-back. Retries check the recorded digest when available. Changed originals, replaced destination folders and mismatched bookmarks stop unsafe operations and preserve the source.
+- Prevent folder templates and queue paths from routing files back to the camera. A later delivery in the same run can no longer hide a camera disconnect or cleanup failure.
+- Order receipts consistently within a second and guard against stale selections. Pausing automation preserves explicit scans. A failed ledger reset triggers settings recovery. Quitting waits for transfers and ledger edits.
+- Group navigation under Workspace and Manage with Settings and Help pinned below. Adjust ledger spacing, compact queue controls and status for disabled rules and multiple destinations. Live transfers show the relevant rule and verification mode.
+- Distinguish same-named SMB shares on different servers. Editing a Telegram token or chat ID disables automatic sending until you enable it again. Preserve essential details in long messages and report cleanup failures.
+- Validate demo metadata, ZIP permissions and executable content. Replace an existing ZIP only after the new archive passes validation.
+
 ## 0.2.0 preview · Build 14
 
 [Preview release](https://github.com/Start-All/NanoIngest-macOS/releases/tag/0.2.0-preview.2) · [Compare Builds 13 and 14](https://github.com/Start-All/NanoIngest-macOS/compare/0.2.0-preview.1...0.2.0-preview.2) · [Motion demo](demo.md#english)
