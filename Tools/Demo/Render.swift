@@ -12,6 +12,42 @@ private final class SampleWindow: NSWindow {
     override var isMainWindow: Bool { true }
 }
 
+// ImageIO quantizes #F9F9F9 and white into one GIF color. Reserve a distinct
+// entry for this gray during quantization, then restore it in the shared palette.
+// Work on the RGBX export buffer only, never on the SwiftUI view or its PNG.
+private enum DemoPalette {
+    static let gray = UInt32(bigEndian: 0xF9F9F900)
+    static let marker = UInt32(bigEndian: 0xFF00FF00)
+    static let mask = UInt32(bigEndian: 0xFFFFFF00)
+
+    static func reserveGray(in context: CGContext) -> Bool {
+        let pixels = context.data!.assumingMemoryBound(to: UInt32.self)
+        var used = false
+        for i in 0..<(context.width * context.height) {
+            let rgb = pixels[i] & mask
+            precondition(rgb != marker, "Choose an unused GIF palette marker")
+            if rgb == gray {
+                pixels[i] = marker
+                used = true
+            }
+        }
+        return used
+    }
+
+    static func restoreGray(in data: inout Data) {
+        // As checked by scripts/check-privacy.py, the GIF has one global
+        // 256-entry RGB table after the header and logical screen descriptor.
+        let start = 13, end = start + 256 * 3
+        precondition(data.count >= end && data[10] == 0xf7)
+        let matches = stride(from: start, to: end, by: 3).filter {
+            data[$0] == 255 && data[$0 + 1] == 0 && data[$0 + 2] == 255
+        }
+        precondition(matches.count == 1, "GIF encoder lost the reserved gray")
+        let index = matches[0]
+        data.replaceSubrange(index..<(index + 3), with: [249, 249, 249])
+    }
+}
+
 @main
 @MainActor
 struct RenderImports {
@@ -190,9 +226,11 @@ struct RenderImports {
         }
 
         typealias Frame = (scene: String, queued: Int, percent: Int?, seconds: Double)
-        func saveAnimation(_ name: String, _ timeline: [Frame]) {
+        func saveAnimation(_ name: String, _ timeline: [Frame]) throws {
             let url = output.appendingPathComponent("\(name)-\(language).gif")
-            let gif = CGImageDestinationCreateWithURL(url as CFURL, UTType.gif.identifier as CFString, timeline.count, nil)!
+            let buffer = NSMutableData()
+            var reserved = false
+            let gif = CGImageDestinationCreateWithData(buffer, UTType.gif.identifier as CFString, timeline.count, nil)!
             CGImageDestinationSetProperties(gif, [
                 kCGImagePropertyGIFDictionary: [kCGImagePropertyGIFLoopCount: 0]
             ] as CFDictionary)
@@ -200,17 +238,21 @@ struct RenderImports {
                 autoreleasepool {
                     let image = capture(scene, percent: progress, pending: queued)
                     let w = 1120, h = Int((Double(image.height) * Double(w) / Double(image.width)).rounded())
-                    let context = CGContext(data: nil, width: w, height: h, bitsPerComponent: 8, bytesPerRow: 0,
+                    let context = CGContext(data: nil, width: w, height: h, bitsPerComponent: 8, bytesPerRow: w * 4,
                                             space: CGColorSpaceCreateDeviceRGB(),
-                                            bitmapInfo: CGImageAlphaInfo.noneSkipLast.rawValue)!
+                                            bitmapInfo: CGBitmapInfo.byteOrder32Big.rawValue | CGImageAlphaInfo.noneSkipLast.rawValue)!
                     context.interpolationQuality = .high
                     context.draw(image, in: CGRect(x: 0, y: 0, width: w, height: h))
+                    if !dark && DemoPalette.reserveGray(in: context) { reserved = true }
                     CGImageDestinationAddImage(gif, context.makeImage()!, [
                         kCGImagePropertyGIFDictionary: [kCGImagePropertyGIFDelayTime: seconds]
                     ] as CFDictionary)
                 }
             }
             precondition(CGImageDestinationFinalize(gif))
+            var data = buffer as Data
+            if reserved { DemoPalette.restoreGray(in: &data) }
+            try data.write(to: url, options: .atomic)
         }
 
         if let selection = env["DEMO_VIEWS"] {
@@ -236,7 +278,7 @@ struct RenderImports {
             camera.append(("recorded", 0, 100, 0.8))
             camera.append(("imported", 0, nil, 1.6))
             camera.append(("receipt", 0, nil, 2))
-            saveAnimation("import", camera)
+            try saveAnimation("import", camera)
 
             var timeline: [Frame] = [("offline", 2, nil, 2.6)]
             for pending in [2, 1] {
@@ -248,7 +290,7 @@ struct RenderImports {
                 }
             }
             timeline.append(("complete", 0, nil, 3))
-            saveAnimation("offline", timeline)
+            try saveAnimation("offline", timeline)
         }
         let after = try FileManager.default.contentsOfDirectory(atPath: path)
         precondition(after.isEmpty)
