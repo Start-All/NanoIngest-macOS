@@ -43,14 +43,6 @@ struct AccessReport: Sendable {
     let configuration: AppConfiguration
     let profiles: [UUID: RuleAccess]
     let staging: PermissionCheck
-
-    func aggregate(_ key: KeyPath<RuleAccess, PermissionCheck>) -> PermissionCheck {
-        let values = configuration.profiles.filter(\.enabled).compactMap { profiles[$0.id]?[keyPath: key] }
-        for state in [PermissionState.actionRequired, .unavailable, .notConfigured, .checking, .granted] {
-            if let check = values.first(where: { $0.state == state }) { return check }
-        }
-        return .notConfigured(String(localized: "没有启用的导入规则"))
-    }
 }
 
 /// This actor never probes unrelated protected directories. Missing network and
@@ -59,9 +51,14 @@ actor PermissionSupport {
     func inspect(_ settings: AppConfiguration) -> AccessReport? {
         var updated = settings
         var profiles = [UUID: RuleAccess]()
-        for i in updated.profiles.indices where updated.profiles[i].enabled {
+        for i in updated.profiles.indices {
             guard !Task.isCancelled else { return nil }
             var rule = updated.profiles[i]
+            guard rule.enabled else {
+                let disabled = PermissionCheck.notConfigured(String(localized: "（已停用）"))
+                profiles[rule.id] = RuleAccess(source: disabled, destination: disabled)
+                continue
+            }
             rule.destination = rule.destination.refreshedIfStale
             rule.source.authorizationFolder = rule.source.authorizationFolder.refreshedIfStale
             profiles[rule.id] = RuleAccess(source: checkSource(rule.source),

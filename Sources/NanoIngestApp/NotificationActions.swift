@@ -5,18 +5,34 @@ import UserNotifications
 extension AppModel {
     func setNotificationsEnabled(_ enabled: Bool) {
         configuration.notificationsEnabled = enabled
-        if enabled {
-            notificationAccess = .checking(String(localized: "正在请求 macOS 通知权限…"))
-            requestNotificationPermission()
-        } else {
-            refreshNotificationPermission()
+        notificationTask?.cancel()
+        guard enabled else { refreshNotificationPermission(); return }
+        notificationAccess = .checking(String(localized: "正在请求 macOS 通知权限…"))
+        notificationTask = Task {
+            defer { if !Task.isCancelled { notificationTask = nil } }
+            guard !Task.isCancelled else { return }
+            do {
+                let granted = try await UNUserNotificationCenter.current().requestAuthorization(options: [.alert, .sound])
+                guard !Task.isCancelled, configuration.notificationsEnabled else { return }
+                notificationAccess = granted
+                    ? .granted(String(localized: "macOS 通知已允许"))
+                    : .actionRequired(String(localized: "macOS 通知已被拒绝；可在系统设置中重新允许"))
+            } catch {
+                guard !Task.isCancelled, configuration.notificationsEnabled else { return }
+                notificationAccess = .actionRequired(error.localizedDescription)
+                presentedError = error.localizedDescription
+            }
         }
     }
 
-    func requestNotificationAccess() {
-        configuration.notificationsEnabled = true
-        notificationAccess = .checking(String(localized: "正在请求 macOS 通知权限…"))
-        requestNotificationPermission()
+    func updateTelegramCredential(_ key: WritableKeyPath<TelegramSettings, String>, to value: String) {
+        var account = configuration.telegram
+        guard value != account[keyPath: key] else { return }
+        // SecureField writes every keystroke. Never send an import event to a
+        // partially edited chat ID, even if the intermediate number is valid.
+        account.enabled = false
+        account[keyPath: key] = value
+        configuration.telegram = account
     }
 
     func clearTelegramToken() {
@@ -30,34 +46,19 @@ extension AppModel {
         deliver(composer.test())
     }
 
-    func requestNotificationPermission() {
-        UNUserNotificationCenter.current().requestAuthorization(
-            options: [.alert, .sound]
-        ) { [weak self] granted, error in
-            Task { @MainActor [weak self] in
-                if let error {
-                    self?.notificationAccess = .actionRequired(
-                        error.localizedDescription
-                    )
-                    self?.presentedError = error.localizedDescription
-                } else if granted {
-                    self?.notificationAccess = .granted(
-                        String(localized: "macOS 通知已允许")
-                    )
-                } else {
-                    self?.notificationAccess = .actionRequired(
-                        String(localized: "macOS 通知已被拒绝；可在系统设置中重新允许")
-                    )
-                }
-            }
-        }
-    }
-
-    func refreshNotificationPermission() {
-        Task {
-            let settings = await UNUserNotificationCenter.current()
-                .notificationSettings()
-            switch settings.authorizationStatus {
+    func refreshNotificationPermission(read: @escaping @MainActor () async -> UNAuthorizationStatus = {
+        await UNUserNotificationCenter.current().notificationSettings().authorizationStatus
+    }) {
+        // The system dialog can reactivate the app before its reply arrives.
+        if configuration.notificationsEnabled, notificationAccess.state == .checking,
+           notificationTask?.isCancelled == false { return }
+        notificationTask?.cancel()
+        notificationTask = Task {
+            defer { if !Task.isCancelled { notificationTask = nil } }
+            guard !Task.isCancelled else { return }
+            let status = await read()
+            guard !Task.isCancelled else { return }
+            switch status {
             case .authorized, .provisional, .ephemeral:
                 notificationAccess = .granted(String(localized: "macOS 通知已允许"))
             case .denied:

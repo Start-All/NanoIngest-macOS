@@ -8,6 +8,7 @@ struct LedgerSummary {
     private(set) var queued = [ImportLedgerRecord]()
     private(set) var recent = [ImportLedgerRecord]()
     private(set) var queuedBytes: Int64 = 0
+    private(set) var queuedByRule: [UUID: Int] = [:]
     private(set) var cameraRetryCount = 0
 
     init(_ records: [ImportLedgerRecord] = []) {
@@ -15,6 +16,7 @@ struct LedgerSummary {
             if row.status == .staged {
                 queued.append(row)
                 queuedBytes += row.sourceByteCount
+                queuedByRule[row.profileID, default: 0] += 1
             } else if row.canRequestRetryOrCancel && row.retryRequestedAt != nil {
                 cameraRetryCount += 1
             }

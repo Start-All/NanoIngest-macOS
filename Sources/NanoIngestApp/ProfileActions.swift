@@ -4,7 +4,8 @@ import NanoIngestCore
 
 extension AppModel {
     @discardableResult
-    func addProfile() -> UUID {
+    func addProfile() -> UUID? {
+        guard canChangeFolders else { return nil }
         var profile = IngestProfile()
         profile.name = String(localized: "新导入规则")
         profile.source.volumeName = ""
@@ -14,18 +15,20 @@ extension AppModel {
 
     @discardableResult
     func duplicateProfile(_ profileID: UUID) -> UUID? {
-        guard var copy = configuration.profiles.first(where: { $0.id == profileID }) else {
+        guard canChangeFolders, var copy = configuration.profiles.first(where: { $0.id == profileID }) else {
             return nil
         }
         copy.id = UUID()
         copy.name += String(localized: " 副本")
         copy.enabled = false
+        // Deletion consent belongs to the original rule and its source.
+        copy.deleteSourceAfterVerifiedImport = false
         configuration.profiles.append(copy)
         return copy.id
     }
 
     func removeProfile(_ profileID: UUID) {
-        guard !readingLedger, !isWorking, blockingIssue == nil else { return }
+        guard canChangeFolders else { return }
         guard !ledgerRecords.contains(where: { $0.status == .staged && $0.profileID == profileID }) else {
             presentedError = String(localized: "此规则仍有待传文件。请先补传，或在账本中移除相关记录并保留暂存副本。")
             return
@@ -81,7 +84,7 @@ extension AppModel {
         }
     }
 
-    var canChangeFolders: Bool { !isWorking && !readingLedger && blockingIssue == nil }
+    var canChangeFolders: Bool { !isWorking && !readingLedger && maintenanceTask == nil && blockingIssue == nil }
 
     func pairSource(for profileID: UUID) {
         chooseFolder(title: String(localized: "选择 Nano 的 DCIM 文件夹")) { [weak self] reference in
@@ -103,7 +106,7 @@ extension AppModel {
                     return
                 }
                 self.updateProfile(profileID) { profile in
-                    profile.source.pair(reference, on: volume)
+                    profile.pairSource(reference, on: volume)
                 }
             } catch {
                 self.presentedError = error.localizedDescription
@@ -136,6 +139,7 @@ extension AppModel {
         title: String,
         completion: (FolderReference) -> Void
     ) {
+        guard canChangeFolders else { return }
         let panel = NSOpenPanel()
         panel.title = title
         panel.prompt = String(localized: "选择")
@@ -154,6 +158,18 @@ extension AppModel {
         } catch {
             presentedError = String(localized: "无法保存文件夹权限：\(error.localizedDescription)")
         }
+    }
+}
+
+extension IngestProfile {
+    mutating func pairSource(_ folder: FolderReference, on volume: VolumeDescriptor) {
+        // An old rule can run immediately after a new camera is paired.
+        // Never extend its deletion permission to a different source.
+        if source.authorizationFolder.displayPath != folder.displayPath || source.volumeUUID.isEmpty
+            || source.volumeUUID.caseInsensitiveCompare(volume.volumeUUID) != .orderedSame {
+            deleteSourceAfterVerifiedImport = false
+        }
+        source.pair(folder, on: volume)
     }
 }
 

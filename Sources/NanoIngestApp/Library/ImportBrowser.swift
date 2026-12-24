@@ -236,7 +236,7 @@ struct ImportBrowser: View {
             } else {
                 Spacer()
                 if !model.isWorking {
-                    Text(model.destinationAccess.state == .unavailable && !model.library.queued.isEmpty
+                    Text(model.allQueueDestinationsOffline
                          ? String(localized: "目标离线") : model.statusText).lineLimit(1).truncationMode(.middle)
                         .help(model.detailText)
                 }

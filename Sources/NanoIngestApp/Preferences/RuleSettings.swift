@@ -30,7 +30,7 @@ struct RuleSettings: View {
                 RuleEditor(rule: Binding(get: {
                     model.configuration.profiles.first { $0.id == rule.id } ?? rule
                 }, set: { value in
-                    if let i = model.configuration.profiles.firstIndex(where: { $0.id == rule.id }), !model.isWorking {
+                    if model.canChangeFolders, let i = model.configuration.profiles.firstIndex(where: { $0.id == rule.id }) {
                         model.configuration.profiles[i] = value
                     }
                 }))
@@ -39,6 +39,7 @@ struct RuleSettings: View {
             }
         }
         .formStyle(.grouped)
+        .onAppear { state.profileID = rule?.id }
         .toolbar {
             ToolbarItemGroup(placement: .primaryAction) {
                 Button("添加导入规则", systemImage: "plus") { state.profileID = model.addProfile() }
@@ -62,7 +63,9 @@ struct RuleSettings: View {
                   primaryButton: .destructive(Text("删除")) {
                       guard !model.isWorking else { return }
                       model.removeProfile(profile.id)
-                      state.profileID = model.configuration.profiles.first?.id
+                      if !model.configuration.profiles.contains(where: { $0.id == profile.id }) {
+                          state.profileID = model.configuration.profiles.first?.id
+                      }
                   }, secondaryButton: .cancel())
         }
     }
@@ -106,6 +109,10 @@ private struct RuleEditor: View {
             Picker("同名文件", selection: $rule.conflictPolicy) {
                 ForEach(ConflictPolicy.allCases) { mode in Text(mode.displayName).tag(mode) }
             }
+            if rule.verification != .sha256 {
+                Text("替换已有文件和补传时始终执行 SHA-256 校验。")
+                    .font(.callout).foregroundStyle(.secondary)
+            }
             if rule.conflictPolicy == .replace {
                 Label("同名文件内容不同时会替换目标，请保留需要的旧副本。", systemImage: "exclamationmark.triangle")
                     .font(.callout).foregroundStyle(.orange)
@@ -125,7 +132,11 @@ private struct RuleEditor: View {
             } message: {
                 Text("所有匹配规则都允许时，成功直传并通过 SHA-256 校验的原件会被永久删除。暂存和跳过不会删除原件。")
             }
-            if rule.deleteSourceAfterVerifiedImport {
+            .disabled(rule.transferMode == .alwaysStage && !rule.deleteSourceAfterVerifiedImport)
+            if rule.deleteSourceAfterVerifiedImport && rule.transferMode == .alwaysStage {
+                Label("暂存会保留原件。切换到直传前，请检查删除设置。", systemImage: "exclamationmark.triangle")
+                    .font(.callout).foregroundStyle(.orange)
+            } else if rule.canDeleteOriginals {
                 Label("已开启永久删除。直传时将强制执行 SHA-256 校验。", systemImage: "exclamationmark.triangle")
                     .font(.callout).foregroundStyle(.orange)
             }
@@ -198,18 +209,32 @@ private struct SourceOptions: View {
         VStack(alignment: .leading) {
             Text("相对目录，每行一个")
             TextEditor(text: $folders).font(.body.monospaced()).frame(minHeight: 60)
-                .onAppear { folders = source.relativeFolders.joined(separator: "\n") }
+                .onChange(of: source.relativeFolders, initial: true) { _, values in
+                    if Self.folderList(folders) != values { folders = values.joined(separator: "\n") }
+                }
                 .onChange(of: folders) { _, input in
-                    source.relativeFolders = input.split(whereSeparator: \.isNewline)
-                        .map { $0.trimmingCharacters(in: .whitespaces) }.filter { !$0.isEmpty }
+                    let values = Self.folderList(input)
+                    if values != source.relativeFolders { source.relativeFolders = values }
                 }
         }
         TextField("扩展名，用逗号分隔", text: $types)
-            .onAppear { types = source.fileExtensions.joined(separator: ", ") }
-            .onChange(of: types) { _, input in
-                source.fileExtensions = input.split { $0 == "," || $0 == "，" }
-                    .map { $0.trimmingCharacters(in: CharacterSet(charactersIn: ". ")).lowercased() }
-                    .filter { !$0.isEmpty }
+            .onChange(of: source.fileExtensions, initial: true) { _, values in
+                if Self.extensionList(types) != values { types = values.joined(separator: ", ") }
             }
+            .onChange(of: types) { _, input in
+                let values = Self.extensionList(input)
+                if values != source.fileExtensions { source.fileExtensions = values }
+            }
+    }
+
+    private static func folderList(_ input: String) -> [String] {
+        input.split(whereSeparator: \.isNewline)
+            .map { $0.trimmingCharacters(in: .whitespaces) }.filter { !$0.isEmpty }
+    }
+
+    private static func extensionList(_ input: String) -> [String] {
+        input.split { $0 == "," || $0 == "，" }
+            .map { $0.trimmingCharacters(in: CharacterSet(charactersIn: ". ")).lowercased() }
+            .filter { !$0.isEmpty }
     }
 }

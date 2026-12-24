@@ -9,8 +9,20 @@ extension AppModel {
     private enum LedgerAction { case retry, cancel, remove }
 
     private func modify(_ action: LedgerAction, selected: Set<UUID>) {
-        guard !selected.isEmpty else { return }
-        Task {
+        guard !selected.isEmpty, canChangeFolders else { return }
+        if action == .retry {
+            let rules = Dictionary(uniqueKeysWithValues: configuration.profiles.map { ($0.id, $0) })
+            let records = ledgerRecords.filter { selected.contains($0.id) }
+            guard records.count == selected.count, records.allSatisfy({ record in
+                guard let rule = rules[record.profileID], rule.isPaired else { return false }
+                return (rule.destination.displayPath as NSString).expandingTildeInPath == record.destinationIdentity
+            }) else {
+                presentedError = String(localized: "原导入规则或目标不可用。请恢复原设置后再请求重传。")
+                return
+            }
+        }
+        maintenanceTask = Task {
+            defer { maintenanceTask = nil }
             do {
                 switch action {
                 case .retry:

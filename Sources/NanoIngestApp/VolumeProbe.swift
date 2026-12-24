@@ -7,7 +7,7 @@ import NanoIngestCore
 actor VolumeProbe {
     private let session = DASessionCreate(kCFAllocatorDefault)
     private let keys: Set<URLResourceKey> = [
-        .volumeNameKey, .volumeUUIDStringKey, .volumeIsLocalKey, .volumeIsRemovableKey
+        .volumeURLKey, .volumeNameKey, .volumeUUIDStringKey, .volumeIsLocalKey, .volumeIsRemovableKey
     ]
 
     func all() -> [VolumeDescriptor]? {
@@ -24,6 +24,9 @@ actor VolumeProbe {
             guard (info[kDADiskDescriptionVolumePathKey as String] as? URL)?.standardizedFileURL.path == path.path
                 else { return nil }
             details = info
+        } else if values.volume?.standardizedFileURL.path != path.path {
+            // The path may now be an ordinary directory on its parent filesystem.
+            return nil
         }
         func string(_ key: CFString, fallback: String? = nil) -> String {
             let value = VolumeDescriptionParser.string(from: details[key as String])

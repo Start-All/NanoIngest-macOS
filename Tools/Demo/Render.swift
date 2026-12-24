@@ -148,8 +148,9 @@ struct RenderImports {
         if let selection = env["DEMO_VIEWS"] {
             for scene in selection.split(separator: ",").map(String.init) {
                 precondition(!scene.isEmpty && scene.allSatisfy { $0.isASCII && $0.isLetter })
-                let moving = ["direct", "resume", "resumeCheck", "staging", "verify"].contains(scene)
-                let queued = ["direct", "resume", "resumeCheck", "offline", "storage", "inspector", "queue"].contains(scene)
+                let moving = ["direct", "resume", "resumeCheck", "staging", "verify", "queueTransfer", "queueInspector"].contains(scene)
+                let queued = ["direct", "verify", "resume", "resumeCheck", "offline", "storage", "inspector",
+                              "queue", "queueTransfer", "queueInspector"].contains(scene)
                 save(scene, capture(scene, percent: moving ? 67 : nil, pending: queued ? 2 : 0))
             }
         } else {

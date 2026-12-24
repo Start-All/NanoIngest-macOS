@@ -44,7 +44,7 @@ struct ImportMonitor: View {
                 .help("打开目标文件夹")
                 Menu("更多操作", systemImage: "slider.horizontal.3") {
                     Toggle("接入相机时自动导入", isOn: $model.configuration.importOnConnect)
-                        .disabled(model.blockingIssue != nil)
+                        .disabled(!model.canToggleAutomaticImport)
                     if let profile = model.primaryProfile {
                         Button("编辑规则", systemImage: "slider.horizontal.3") { state.editRule(profile.id) }
                     }

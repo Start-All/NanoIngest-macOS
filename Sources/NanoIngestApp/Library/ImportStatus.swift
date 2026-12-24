@@ -3,6 +3,18 @@ import NanoIngestCore
 
 extension IngestProfile {
     var isPaired: Bool { source.authorizationFolder.isConfigured && destination.isConfigured }
+    var canDeleteOriginals: Bool { deleteSourceAfterVerifiedImport && transferMode != .alwaysStage }
+
+    var verificationDescription: String {
+        if canDeleteOriginals && verification != .sha256 {
+            if transferMode == .directWithStaging {
+                return String(localized: "直传强制 SHA-256，暂存按规则校验")
+            }
+            return VerificationMode.sha256.displayName
+        }
+        return verification.displayName
+    }
+
     var displayName: String {
         let label = name.trimmingCharacters(in: .whitespacesAndNewlines)
         return label.isEmpty ? String(localized: "未命名规则") : label
@@ -50,20 +62,29 @@ extension AppModel {
 
     var blockingIssue: String? { configurationIssue ?? ledgerIssue }
     var automaticRules: [IngestProfile] { configuration.profiles.filter { $0.enabled && $0.isPaired } }
-    var canScan: Bool { !isWorking && scanFeedback != .checking && blockingIssue == nil && !automaticRules.isEmpty }
-    var canResume: Bool {
-        guard !isWorking, blockingIssue == nil else { return false }
-        let enabled = Set(configuration.profiles.filter(\.enabled).map(\.id))
-        return library.queued.contains { enabled.contains($0.profileID) }
+    var canToggleAutomaticImport: Bool { maintenanceTask == nil && blockingIssue == nil }
+    var canScan: Bool {
+        canChangeFolders && scanFeedback != .checking && !automaticRules.isEmpty
+    }
+    var enabledQueueCount: Int {
+        configuration.profiles.reduce(0) { sum, profile in
+            guard profile.enabled, profile.destination.isConfigured else { return sum }
+            return sum + (library.queuedByRule[profile.id] ?? 0)
+        }
+    }
+    var canResume: Bool { canChangeFolders && enabledQueueCount > 0 }
+    var queueNeedsRule: Bool { !library.queued.isEmpty && enabledQueueCount == 0 }
+    var allQueueDestinationsOffline: Bool {
+        !library.queuedByRule.isEmpty && library.queuedByRule.keys.allSatisfy { ruleAccess[$0]?.destination.state == .unavailable }
     }
     var needsPairing: Bool {
         blockingIssue == nil && !configuration.profiles.contains(where: \.isPaired) && ledgerRecords.isEmpty
     }
     var primaryProfile: IngestProfile? {
-        if let id = progress?.profileID, let current = configuration.profiles.first(where: { $0.id == id }) {
+        if let id = currentRoute?.profileID, let current = configuration.profiles.first(where: { $0.id == id }) {
             return current
         }
-        if isWorking, let id = statistics.profileID, let current = configuration.profiles.first(where: { $0.id == id }) {
+        if isWorking, activity == .importing || activity == .resuming, let id = statistics.profileID, let current = configuration.profiles.first(where: { $0.id == id }) {
             return current
         }
         let available = automaticRules
@@ -71,7 +92,7 @@ extension AppModel {
             ?? configuration.profiles.first(where: \.enabled) ?? configuration.profiles.first
     }
     var pendingAction: String {
-        let count = library.queued.count
+        let count = enabledQueueCount
         let suffix = count == 0 ? "" : String(localized: "（\(count)）")
         return String(localized: "立即补传\(suffix)")
     }
@@ -84,6 +105,7 @@ extension AppModel {
         if activity == .issue { return String(localized: "部分文件未能导入") }
         if let scanFeedback { return scanFeedback.title }
         if needsPairing { return String(localized: "设置自动导入") }
+        if queueNeedsRule { return String(localized: "待传规则已停用") }
         if !configuration.importOnConnect { return String(localized: "自动导入已暂停") }
         if automaticRules.isEmpty { return String(localized: "未启用导入规则") }
         if !library.queued.isEmpty {

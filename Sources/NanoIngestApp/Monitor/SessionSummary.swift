@@ -49,7 +49,7 @@ struct SessionSummary: View {
     private var verification: String {
         if stats.copies == 0 {
             if stats.skipped > 0 { return String(localized: "未写入新副本") }
-            return model.primaryProfile?.verification.displayName ?? "—"
+            return model.currentRoute?.verification?.displayName ?? model.primaryProfile?.verificationDescription ?? "—"
         }
         return stats.verificationSummary
     }
@@ -59,7 +59,7 @@ struct SessionSummary: View {
     }
 
     private var sourceWarning: Bool {
-        !stats.resuming && model.primaryProfile?.deleteSourceAfterVerifiedImport == true
+        !stats.resuming && model.currentRoute?.writingToQueue != true && model.primaryProfile?.canDeleteOriginals == true
     }
 
     private var retention: String {

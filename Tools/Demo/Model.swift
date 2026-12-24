@@ -37,7 +37,7 @@ enum Samples {
                 status: i < pending ? .staged : (same ? .skipped : .imported),
                 mediaDate: time, mediaTimeZoneIdentifier: "Etc/UTC", updatedAt: updated)
         }
-        let resuming = ["resume", "resumeCheck", "complete"].contains(scene)
+        let resuming = ["resume", "resumeCheck", "complete", "queueInspector", "queueTransfer"].contains(scene)
         var stats = TransferStatistics()
         stats.begin(profileID: profile.id, resuming: resuming, date: now.addingTimeInterval(-260))
         let delivered = files.filter { $0.status == .imported }
@@ -80,16 +80,17 @@ enum Samples {
         model.ledgerRecords = files
         let camera = VolumeDescriptor(mountURL: URL(fileURLWithPath: "/Volumes/CameraDemo", isDirectory: true),
             volumeName: "Osmo Nano", deviceVendor: "DJI", deviceModel: "Osmo Nano", deviceProtocol: "USB", isRemovable: true)
+        let offline = scene == "offline" || scene == "staging"
         let attached = !resuming && !["offline", "idle", "queue"].contains(scene)
         let target = VolumeDescriptor(mountURL: URL(fileURLWithPath: "/Volumes/ExampleNAS", isDirectory: true),
                                       volumeName: "ExampleNAS", isNetwork: true)
-        model.mountedVolumes = (attached ? [camera] : []) + (scene == "offline" ? [] : [target])
-        model.sourceAccess = attached ? .granted(String(localized: "Nano 的 DCIM 授权位置和素材目录均可读取"))
+        model.mountedVolumes = (attached ? [camera] : []) + (offline ? [] : [target])
+        let sourceAccess: PermissionCheck = attached ? .granted(String(localized: "Nano 的 DCIM 授权位置和素材目录均可读取"))
             : .unavailable(String(localized: "Nano 当前未连接，或已授权路径已经移动"))
-        model.destinationAccess = scene == "offline" ? .unavailable(String(localized: "NAS 当前未挂载，目标将在连接后重新检查"))
+        let destinationAccess: PermissionCheck = offline ? .unavailable(String(localized: "NAS 当前未挂载，目标将在连接后重新检查"))
             : .granted(String(localized: "NAS 目标存在且系统报告为可写"))
         model.stagingAccess = .granted(String(localized: "本地待传文件夹存在且系统报告为可写"))
-        model.ruleAccess[profile.id] = RuleAccess(source: model.sourceAccess, destination: model.destinationAccess)
+        model.ruleAccess[profile.id] = RuleAccess(source: sourceAccess, destination: destinationAccess)
         model.notificationAccess = .notConfigured(String(localized: "未启用 macOS 通知"))
         if scene == "idle" {
             model.activity = .idle
@@ -117,7 +118,11 @@ enum Samples {
             model.detailText = String(localized: "SHA-256 不一致")
         case "rules": state.navigate(.rules)
         case "history": state.navigate(.history)
-        case "queue": state.navigate(.queue)
+        case "queue", "queueTransfer": state.navigate(.queue)
+        case "queueInspector":
+            state.navigate(.queue)
+            state.selected = [.file(model.ledgerRecords[0].id)]
+            state.inspector = true
         case "settings": state.preferences(.general)
         case "storage": state.preferences(.storage)
         case "notifications": state.preferences(.notifications)

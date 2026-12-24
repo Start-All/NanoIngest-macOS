@@ -13,12 +13,14 @@ final class AccessTests: XCTestCase {
         var rule = IngestProfile(destination: FolderReference(displayPath: destination.path))
         rule.source.authorizationFolder = FolderReference(displayPath: base.appendingPathComponent("offline").path)
         let missing = IngestProfile(destination: FolderReference(displayPath: base.appendingPathComponent("share").path))
-        let configuration = AppConfiguration(profiles: [rule, missing], stagingFolder: FolderReference(displayPath: queue.path))
+        let disabled = IngestProfile(enabled: false, destination: rule.destination)
+        let configuration = AppConfiguration(profiles: [rule, missing, disabled], stagingFolder: FolderReference(displayPath: queue.path))
         let report = await access.inspect(configuration)
         XCTAssertEqual(report?.profiles[rule.id]?.destination.state, .granted)
         XCTAssertEqual(report?.profiles[rule.id]?.source.state, .unavailable)
         XCTAssertEqual(report?.profiles[missing.id]?.source.state, .notConfigured)
         XCTAssertEqual(report?.profiles[missing.id]?.destination.state, .unavailable)
+        XCTAssertEqual(report?.profiles[disabled.id]?.destination.state, .notConfigured)
         XCTAssertFalse(FileManager.default.fileExists(atPath: queue.path))
         let probe = await access.checkStorage(configuration.stagingFolder, queue: true, test: true)
         XCTAssertEqual(probe.state, .granted)
@@ -95,5 +97,42 @@ final class AccessTests: XCTestCase {
         volume.volumeUUID = UUID().uuidString
         XCTAssertTrue(gate.shouldEmit(volume))
         XCTAssertFalse(gate.shouldEmit(volume))
+    }
+
+    @MainActor
+    func testSuccessfulWriteTestCannotMaskAnotherRuleBeingOffline() async throws {
+        let base = FileManager.default.temporaryDirectory.appendingPathComponent(UUID().uuidString)
+        try FileManager.default.createDirectory(at: base, withIntermediateDirectories: true)
+        defer { try? FileManager.default.removeItem(at: base) }
+        let first = IngestProfile(destination: FolderReference(displayPath: base.path))
+        let other = IngestProfile(destination: FolderReference(displayPath: base.appendingPathComponent("Missing").path))
+        let model = AppModel(dataDirectory: base, preview: AppConfiguration(profiles: [first, other]))
+        let offline = PermissionCheck.unavailable("offline")
+        model.ruleAccess[other.id] = RuleAccess(source: .checking(), destination: offline)
+        model.testDestination(for: first.id)
+        let deadline = ContinuousClock.now.advanced(by: .seconds(5))
+        while model.ruleAccess[first.id]?.destination.state != .granted && ContinuousClock.now < deadline {
+            try await Task.sleep(for: .milliseconds(5))
+        }
+        XCTAssertEqual(model.ruleAccess[first.id]?.destination.state, .granted)
+        XCTAssertEqual(model.ruleAccess[other.id]?.destination, offline)
+    }
+
+    func testPairingAnotherCameraOrFolderDoesNotTransferDeletionConsent() {
+        let root = URL(fileURLWithPath: "/Volumes/CameraDemo")
+        var volume = VolumeDescriptor(mountURL: root, volumeName: "CameraDemo", volumeUUID: UUID().uuidString,
+                                      isRemovable: true)
+        let folder = FolderReference(displayPath: root.appendingPathComponent("DCIM").path)
+        var rule = IngestProfile()
+        rule.pairSource(folder, on: volume)
+        rule.deleteSourceAfterVerifiedImport = true
+        rule.pairSource(folder, on: volume)
+        XCTAssertTrue(rule.deleteSourceAfterVerifiedImport)
+        volume.volumeUUID = UUID().uuidString
+        rule.pairSource(folder, on: volume)
+        XCTAssertFalse(rule.deleteSourceAfterVerifiedImport)
+        rule.deleteSourceAfterVerifiedImport = true
+        rule.pairSource(FolderReference(displayPath: folder.displayPath + "/DJI_001"), on: volume)
+        XCTAssertFalse(rule.deleteSourceAfterVerifiedImport)
     }
 }

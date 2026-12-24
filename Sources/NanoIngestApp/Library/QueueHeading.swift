@@ -5,30 +5,37 @@ struct QueueHeading: View {
     @EnvironmentObject private var model: AppModel
     @Environment(\.interfaceMotion) private var motion
 
+    @State private var compact = false
+
     private var transfer: TransferProgress? {
         guard let sample = model.currentRoute, model.activity == .resuming || sample.writingToQueue else { return nil }
         return sample
     }
 
+    private var detail: String {
+        if model.library.queued.isEmpty { return String(localized: "没有等待补传的文件") }
+        if model.queueNeedsRule { return String(localized: "请启用待传文件对应的导入规则。") }
+        if model.enabledQueueCount < model.library.queued.count {
+            return String(localized: "部分规则已停用。只有启用的规则会自动补传。")
+        }
+        return String(localized: "目标可用后会自动补传，无需重新连接相机。")
+    }
+
     var body: some View {
         VStack(alignment: .leading, spacing: 13) {
-            HStack(spacing: 16) {
-                Image(systemName: model.library.queued.isEmpty ? "tray.fill" : "tray.full.fill")
-                    .contentTransition(motion.reduced ? .identity : .symbolEffect(.replace))
-                    .animation(motion.feedback, value: model.library.queued.isEmpty)
-                    .font(.system(size: 31)).symbolRenderingMode(.hierarchical)
-                    .foregroundStyle(.tint).accessibilityHidden(true)
-                VStack(alignment: .leading, spacing: 4) {
-                    QueueUsage()
-                    Text(model.library.queued.isEmpty ? String(localized: "没有等待补传的文件")
-                         : String(localized: "目标可用后会自动补传，无需重新连接相机。"))
-                        .font(.system(size: 14)).foregroundStyle(.secondary)
-                        .lineLimit(2)
+            if compact {
+                VStack(alignment: .leading, spacing: 12) {
+                    summary
+                    ViewThatFits(in: .horizontal) {
+                        HStack { buttons }
+                        VStack(alignment: .leading, spacing: 8) { buttons }
+                    }
                 }
-                Spacer(minLength: 0)
-                ViewThatFits(in: .horizontal) {
-                    HStack { buttons }
-                    VStack(alignment: .trailing, spacing: 8) { buttons }
+            } else {
+                HStack(spacing: 16) {
+                    summary
+                    Spacer(minLength: 0)
+                    HStack { buttons }.fixedSize()
                 }
             }
             if let transfer {
@@ -37,10 +44,27 @@ struct QueueHeading: View {
                     .transition(motion.reveal)
             }
         }
-        .lineLimit(2)
+        .frame(maxWidth: .infinity, alignment: .leading)
         .padding(20)
+        .onGeometryChange(for: Bool.self) { $0.size.width < 600 } action: { compact = $0 }
         .animation(motion.selection, value: transfer != nil)
         .overlay(alignment: .bottom) { Divider() }
+    }
+
+    private var summary: some View {
+        HStack(spacing: 16) {
+            Image(systemName: model.library.queued.isEmpty ? "tray.fill" : "tray.full.fill")
+                .contentTransition(motion.reduced ? .identity : .symbolEffect(.replace))
+                .animation(motion.feedback, value: model.library.queued.isEmpty)
+                .font(.system(size: 31)).symbolRenderingMode(.hierarchical)
+                .foregroundStyle(.tint).accessibilityHidden(true)
+            VStack(alignment: .leading, spacing: 4) {
+                QueueUsage()
+                Text(detail)
+                    .font(.system(size: 14)).foregroundStyle(.secondary)
+                    .lineLimit(4)
+            }
+        }
     }
 
     @ViewBuilder private var buttons: some View {
@@ -56,10 +80,12 @@ struct QueueUsage: View {
     var body: some View {
         let used = FileSize.text(model.library.queuedBytes)
         let limit = model.configuration.stagingLimitGB
-        HStack {
-            Text("本地待传区").font(.system(size: 17, weight: .semibold))
-            Text(limit > 0 ? "\(used) / \(limit) GB" : used)
-                .foregroundStyle(.secondary).countChange(model.library.queuedBytes)
-        }.lineLimit(1)
+        let title = Text("本地待传区").font(.system(size: 17, weight: .semibold))
+        let amount = Text(limit > 0 ? "\(used) / \(limit) GB" : used)
+            .foregroundStyle(.secondary).countChange(model.library.queuedBytes)
+        ViewThatFits(in: .horizontal) {
+            HStack { title; amount }
+            VStack(alignment: .leading, spacing: 4) { title; amount }
+        }
     }
 }

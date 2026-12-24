@@ -15,7 +15,7 @@ extension AppModel {
     func bonjourServiceAppeared(_ serviceName: String) {
         guard monitoringStarted, configuration.autoConnectSMB else { return }
         localNetworkAccess = .granted(String(localized: "Bonjour 已发现本地网络中的 SMB 服务"))
-        if !isWorking && activity != .issue {
+        if !library.queued.isEmpty && !isWorking && activity != .issue {
             statusText = String(localized: "检测到 \(serviceName)")
             detailText = String(localized: "SMB 服务已出现，正在处理待传任务")
         }
@@ -43,9 +43,9 @@ extension AppModel {
         }
     }
 
-    func connectSMBIfNeeded() {
+    func connectSMBIfNeeded(for profiles: [IngestProfile]? = nil) {
         guard configuration.autoConnectSMB else { return }
-        requestSMBConnection(manual: false)
+        requestSMBConnection(manual: false, profiles: profiles)
     }
 
     func suggestSMBIfNeeded() {
@@ -60,19 +60,22 @@ extension AppModel {
         }
     }
 
-    func requestSMBConnection(manual: Bool) {
+    private func requestSMBConnection(manual: Bool, profiles: [IngestProfile]? = nil) {
+        guard monitoringStarted else { return }
         guard let share = SMBShare(configuration.smbURL) else {
             if manual {
                 presentedError = String(localized: "请先填写有效的 SMB 地址，例如 smb://nas.example/Media")
             }
             return
         }
+        let rules = profiles ?? configuration.profiles
         Task {
-            let mounted = await networkShares.contains(share, profiles: configuration.profiles)
-            guard manual || (monitoringStarted && configuration.autoConnectSMB),
-                  share == SMBShare(configuration.smbURL) else { return }
-            guard connectionGate.request(share, manual: manual, mounted: mounted) else {
-                if manual && mounted && !isWorking && activity != .issue {
+            let status = await networkShares.connectionStatus(share, profiles: rules, manual: manual)
+            guard monitoringStarted, share.url == SMBShare(configuration.smbURL)?.url,
+                  manual || (configuration.autoConnectSMB && rules.allSatisfy(configuration.profiles.contains)),
+                  status != .unnecessary else { return }
+            guard connectionGate.request(share, manual: manual, mounted: status == .mounted) else {
+                if manual && status == .mounted && !isWorking && activity != .issue {
                     statusText = String(localized: "NAS 已连接")
                     detailText = String(localized: "目标网络卷当前可用，不需要重新连接 SMB")
                 }
@@ -97,7 +100,7 @@ extension AppModel {
             return
         }
         if configuration.autoConnectSMB {
-            let override = configuration.bonjourServiceName
+            let override = configuration.bonjourServiceName.trimmingCharacters(in: .whitespacesAndNewlines)
             let name = SMBShare(configuration.smbURL)?.discoveryName(override: override) ?? override
             if bonjourMonitor.start(serviceName: name) {
                 localNetworkAccess = .checking(String(localized: "正在启动 Bonjour…"))

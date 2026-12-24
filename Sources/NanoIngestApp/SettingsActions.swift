@@ -19,7 +19,7 @@ extension AppModel {
     }
 
     func resetToInitialState() {
-        guard !isWorking else {
+        guard !isWorking, maintenanceTask == nil, !readingLedger else {
             presentedError = String(localized: "传输进行中，完成后才能重置 NanoIngest")
             return
         }
@@ -27,6 +27,7 @@ extension AppModel {
         do {
             if SMAppService.mainApp.status == .enabled {
                 try SMAppService.mainApp.unregister()
+                configuration.launchAtLogin = false
             }
         } catch {
             presentedError = String(localized: "无法关闭登录项，重置已取消：\(error.localizedDescription)")
@@ -36,15 +37,16 @@ extension AppModel {
         stopMonitoring()
         isWorking = true
 
-        Task {
+        maintenanceTask = Task {
             defer {
+                maintenanceTask = nil
                 isWorking = false
                 startMonitoring()
             }
             do {
-                try await database.reset()
                 let initialConfiguration = AppConfiguration()
-                try installConfiguration(initialConfiguration)
+                try await settings.reset(to: initialConfiguration, database: database)
+                applySavedSettings(initialConfiguration)
                 ledgerRecords = []
                 mountedVolumes = []
                 telegramNotifiedMountPaths.removeAll()
@@ -83,15 +85,27 @@ extension AppModel {
         panel.nameFieldStringValue = "NanoIngest-configuration.json"
         panel.allowedContentTypes = [.json]
         guard panel.runModal() == .OK, let url = panel.url else { return }
+        exportSettings(to: url, includeTelegram: includeSecrets.state == .on)
+    }
+
+    func exportSettings(to url: URL, includeTelegram: Bool) {
+        let directory = url.deletingLastPathComponent().standardizedFileURL.resolvingSymlinksInPath()
+        let state = supportURL.standardizedFileURL.resolvingSymlinksInPath()
+        if directory.path.caseInsensitiveCompare(state.path) == .orderedSame,
+           ["configuration.json", "ledger.json", "history.json"].contains(url.lastPathComponent.lowercased()) {
+            presentedError = String(localized: "请选择其他备份位置，不能覆盖应用正在使用的设置或账本。")
+            return
+        }
         do {
-            try SettingsFile(url: url).export(configuration, includeTelegram: includeSecrets.state == .on)
+            try SettingsFile(url: url).export(configuration, includeTelegram: includeTelegram)
         } catch {
             presentedError = String(localized: "无法导出设置：\(error.localizedDescription)")
         }
     }
 
     func importConfiguration() {
-        guard !isWorking else { return }
+        guard !isWorking, !readingLedger, maintenanceTask == nil else { return }
+        if let ledgerIssue { presentedError = ledgerIssue; return }
         let panel = NSOpenPanel()
         panel.title = String(localized: "导入 NanoIngest 设置")
         panel.prompt = String(localized: "导入")
@@ -104,8 +118,9 @@ extension AppModel {
             confirmation.informativeText = String(localized: "仅导入可信的设置文件。规则可能允许删除源文件、替换目标或向 Telegram 发送消息。导入不会更改系统登录项。")
             confirmation.addButton(withTitle: String(localized: "导入"))
             confirmation.addButton(withTitle: String(localized: "取消"))
-            guard confirmation.runModal() == .alertFirstButtonReturn, !isWorking, !readingLedger else { return }
-            try imported.validateQueue(library.queued, previousFolder: configurationIssue == nil ? configuration.stagingFolder : nil)
+            guard confirmation.runModal() == .alertFirstButtonReturn, !isWorking, !readingLedger,
+                  maintenanceTask == nil else { return }
+            if let ledgerIssue { presentedError = ledgerIssue; return }
             imported.launchAtLogin = SMAppService.mainApp.status == .enabled
             try installConfiguration(imported)
             statusText = String(localized: "设置已导入")
@@ -118,10 +133,11 @@ extension AppModel {
     }
 
     func installConfiguration(_ replacement: AppConfiguration) throws {
+        try replacement.validateQueue(library.queued, previousFolder: configurationIssue == nil ? configuration.stagingFolder : nil)
         try settings.replace(with: replacement)
         outbox.cancel()
-        configurationIssue = nil
-        configuration = replacement
+        telegramStatusText = String(localized: "尚未测试")
+        applySavedSettings(replacement)
     }
 
     func flushSettings() throws {

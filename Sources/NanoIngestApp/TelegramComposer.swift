@@ -74,14 +74,17 @@ struct TelegramComposer {
         let uploaded = groups[.imported] ?? []
         let skipped = groups[.skipped]?.count ?? 0
         let staged = groups[.staged] ?? []
-        let failed = groups[.failed] ?? []
+        // An imported copy can still carry a failure to remove its original.
+        // Keep the copy count accurate and report the cleanup error separately.
+        let failed = events.filter { $0.status == .failed || $0.sourceRemoval == .failed }
         let device = devices(events.map(\.sourceDeviceName))
         let profiles = summary(events.map(\.profileName), fallback: String(localized: "导入规则"))
         let rules = String(localized: "规则：\(profiles)")
         let skipLine = String(localized: "已跳过：\(skipped)")
         let sentLine = String(localized: "已上传：\(uploaded.count)")
         let failureLine = String(localized: "失败：\(failed.count)")
-        let dates = [String(localized: "媒体日期：")] + datesOfUploads(uploaded)
+        let labels = datesOfUploads(uploaded)
+        let dates = labels.isEmpty ? [] : [String(localized: "媒体日期：")] + breakdown(labels)
         if resuming {
             guard settings.notifyOnStagingFlush else { return [] }
             let title = failed.isEmpty ? String(localized: "✅ NanoIngest 补传完成") : String(localized: "⚠️ NanoIngest 补传异常")
@@ -90,7 +93,7 @@ struct TelegramComposer {
             return [notice(lines, String(localized: "补传结果通知发送成功"), errors: failed)]
         }
         var notices = [TelegramNotice]()
-        if settings.notifyOnSuccess && (!uploaded.isEmpty || skipped > 0) {
+        if settings.notifyOnSuccess && (uploaded.contains { $0.sourceRemoval != .failed } || skipped > 0) {
             notices.append(notice([String(localized: "✅ NanoIngest 传输完成"), device, rules, ""]
                 + dates + ["", sentLine, skipLine], String(localized: "传输完成通知发送成功")))
         }
@@ -99,7 +102,7 @@ struct TelegramComposer {
             let details = reasons.keys.sorted().map { String(localized: "\($0)：\(reasons[$0]?.count ?? 0)") }
             notices.append(notice([String(localized: "📦 NanoIngest 素材已进入待传区"),
                                    devices(staged.map(\.sourceDeviceName)), rules, "", String(localized: "原因：")]
-                + details + ["", String(localized: "本次新增待传：\(staged.count)")],
+                + breakdown(details) + ["", String(localized: "本次新增待传：\(staged.count)")],
                                   String(localized: "待传区通知发送成功")))
         }
         if settings.notifyOnFailure, !failed.isEmpty {
@@ -109,6 +112,16 @@ struct TelegramComposer {
                                   String(localized: "处理异常通知发送成功"), errors: failed))
         }
         return notices
+    }
+
+    /// Reserve space for device and rule names, totals, errors and the timestamp.
+    private func breakdown(_ lines: [String]) -> [String] {
+        var remaining = 2_200
+        for (index, line) in lines.enumerated() {
+            remaining -= line.utf16.count + 1
+            if remaining < 0 { return Array(lines.prefix(index)) + ["…"] }
+        }
+        return lines
     }
 
     private func datesOfUploads(_ events: [TransferEvent]) -> [String] {
@@ -123,20 +136,20 @@ struct TelegramComposer {
             let label = String(localized: "\(String(year))年\(month)月\(day)日")
             counts[key, default: (label, 0)].count += 1
         }
-        if counts.isEmpty { return [String(localized: "无新上传")] }
+        if events.isEmpty { return [String(localized: "无新上传")] }
         return counts.sorted { $0.key < $1.key }.map {
             String(localized: "\($0.value.label)：\($0.value.count)")
         }
     }
 
     private func notice(_ lines: [String], _ confirmation: String, errors: [TransferEvent] = []) -> TelegramNotice {
-        var text = String(lines.joined(separator: "\n").prefix(3_350))
+        var text = lines.joined(separator: "\n").telegramPrefix(3_350)
         for (index, event) in errors.enumerated() {
             let name = (event.sourcePath as NSString).lastPathComponent
             let rule = field(event.profileName)
             let subject = event.byteCount > 0 && !name.isEmpty ? field(name) : String(localized: "规则“\(rule)”")
             let detail = String(localized: "\(index + 1). \(subject)：\(field(event.message))")
-            if text.count + detail.count > 3_740 {
+            if text.utf16.count + detail.utf16.count > 3_740 {
                 text += "\n" + String(localized: "另有 \(errors.count - index) 条错误因消息长度限制未列出")
                 break
             }
@@ -151,19 +164,24 @@ struct TelegramComposer {
     }
 
     private func summary(_ values: [String], fallback: String) -> String {
+        // A large import often consists of thousands of files from one device.
+        var raw = Set<String>()
         var seen = Set<String>()
-        let unique = values.map(field).filter { !$0.isEmpty && seen.insert($0).inserted }
-        return unique.isEmpty ? fallback : String(unique.joined(separator: String(localized: "、")).prefix(240))
+        let unique = values.filter { raw.insert($0).inserted }.map(field)
+            .filter { !$0.isEmpty && seen.insert($0).inserted }
+        return unique.isEmpty ? fallback : unique.joined(separator: String(localized: "、")).telegramPrefix(240)
     }
 
     private func field(_ input: String) -> String {
         var value = input.split(whereSeparator: \.isWhitespace).joined(separator: " ")
-        for secret in [settings.botToken, settings.chatID] where !secret.isEmpty {
+        for raw in [settings.botToken, settings.chatID] {
+            let secret = raw.trimmingCharacters(in: .whitespacesAndNewlines)
+            guard !secret.isEmpty else { continue }
             value = value.replacingOccurrences(of: secret, with: "•••")
         }
         // Framework error strings may contain a complete local path or server URL.
         value = value.replacingOccurrences(of: #"(?i)(?:(?:smb|https?|file)://|/).*"#,
                                             with: "…", options: .regularExpression)
-        return value.count <= 350 ? value : String(value.prefix(349)) + "…"
+        return value.utf16.count <= 350 ? value : value.telegramPrefix(349) + "…"
     }
 }

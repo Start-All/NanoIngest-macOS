@@ -1,5 +1,18 @@
 import Foundation
 
+extension String {
+    /// Keep a complete grapheme at the cutoff. A single Character (for example
+    /// a joined emoji) can contain several code points and UTF-16 units.
+    func telegramPrefix(_ limit: Int) -> String {
+        guard utf16.count > limit else { return self }
+        var available = limit
+        return String(prefix { character in
+            available -= character.utf16.count
+            return available >= 0
+        })
+    }
+}
+
 private final class NoTelegramRedirects: NSObject, URLSessionTaskDelegate, Sendable {
     func urlSession(_ session: URLSession, task: URLSessionTask,
                     willPerformHTTPRedirection response: HTTPURLResponse, newRequest request: URLRequest,
@@ -55,7 +68,7 @@ enum TelegramClient {
         request.setValue("application/json", forHTTPHeaderField: "Content-Type")
         request.httpBody = try JSONSerialization.data(withJSONObject: [
             "chat_id": cleanChatID,
-            "text": String(text.prefix(4_000))
+            "text": text.telegramPrefix(4_000)
         ])
 
         return request

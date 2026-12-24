@@ -51,6 +51,8 @@ struct OverviewHeading: View {
             Button("帮助与权限") { state.sheet = .access }
         } else if model.needsPairing {
             Button("如何连接相机？") { state.sheet = .access }.buttonStyle(.link)
+        } else if model.queueNeedsRule {
+            Button("导入规则…") { state.navigate(.rules) }
         } else if model.automaticRules.isEmpty {
             Button("设置自动导入") { state.navigate(.rules) }
         } else if !model.library.queued.isEmpty {
@@ -67,6 +69,7 @@ struct OverviewHeading: View {
         if model.isWorking { return model.statusText }
         if model.activity == .issue || model.statistics.cleanupFailures > 0 { return String(localized: "需要处理") }
         if let feedback = model.scanFeedback { return feedback.title }
+        if model.queueNeedsRule { return String(localized: "待传规则已停用") }
         if !model.configuration.importOnConnect || model.automaticRules.isEmpty {
             return String(localized: "自动导入已暂停")
         }
@@ -90,6 +93,7 @@ struct OverviewHeading: View {
                 ? String(localized: "选择相机和目标文件夹，接入设备后会自动导入新视频。")
                 : String(localized: "选择两个文件夹后，点按“立即检查”手动导入。")
         }
+        if model.queueNeedsRule { return String(localized: "请启用待传文件对应的导入规则。") }
         if model.automaticRules.isEmpty { return String(localized: "请启用一条导入规则。") }
         if !model.configuration.importOnConnect {
             return String(localized: "可随时点按“立即检查”手动导入。已暂存的文件仍会自动补传。")

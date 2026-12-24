@@ -27,7 +27,7 @@ struct IngestMenu: View {
         .keyboardShortcut("1")
 
         Toggle("接入相机时自动导入", isOn: $model.configuration.importOnConnect)
-            .disabled(model.blockingIssue != nil)
+            .disabled(!model.canToggleAutomaticImport)
 
         if !model.library.recent.isEmpty {
             Menu("最近文件") {

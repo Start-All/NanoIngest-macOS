@@ -73,7 +73,12 @@ final class ImportCoordinator {
             resume()
             return
         }
-        guard activeDevice != key || transfer?.isCancelled == true, !jobs.contains(where: { $0.device == key }) else { return }
+        guard activeDevice != key || transfer?.isCancelled == true else { return }
+        if let queued = jobs.firstIndex(where: { $0.device == key }) {
+            // An explicit request must survive a later pause of automatic imports.
+            if manual { jobs[queued] = .camera(volume, manual: true) }
+            return
+        }
         jobs.append(.camera(volume, manual: manual))
         startWorker()
     }
@@ -112,7 +117,12 @@ final class ImportCoordinator {
         worker?.cancel()
     }
 
-    func waitForWork() async { await worker?.value }
+    var hasPendingWork: Bool { worker != nil }
+
+    func waitForWork() async {
+        // A cancelled worker can hand new mount events to its replacement.
+        while let worker { await worker.value }
+    }
 
     private func readyProfiles(for volume: VolumeDescriptor) -> [IngestProfile] {
         configuration.profiles.filter {
@@ -145,7 +155,7 @@ final class ImportCoordinator {
                 guard mounted[volume.id] == volume, !profiles.isEmpty else { continue }
                 snapshot.profiles = profiles
                 activeDevice = volume.id
-                manual = false
+                manual = explicit
                 camera = volume
                 cancelCountdown()
                 emit(.checking(volume, profiles))
@@ -190,8 +200,18 @@ final class ImportCoordinator {
             let receipt: TransferEngine.ReceiptHandler = { continuation.yield(.stored($0)) }
             let start: TransferEngine.StartHandler = { continuation.yield(.start($0)) }
             if let camera {
-                return await engine.processVolume(camera, configuration: snapshot, onRecordStored: receipt,
-                                                  progress: progress, onTransferStarted: start)
+                var events = await engine.processVolume(camera, configuration: snapshot, onRecordStored: receipt,
+                                                       progress: progress, onTransferStarted: start)
+                // A detach between files or while waiting for the ledger leaves
+                // no per-file failure. Never report that pass as empty or complete.
+                if Task.isCancelled, !events.contains(where: { $0.status == .failed }),
+                   let profile = snapshot.profiles.first {
+                    events.append(TransferEvent(profileID: profile.id, profileName: profile.name,
+                                                sourceDeviceName: camera.volumeName, sourcePath: camera.mountURL.path,
+                                                destinationPath: "", byteCount: 0, status: .failed,
+                                                message: String(localized: "相机已断开，导入中断。请重新连接后检查剩余文件。")))
+                }
+                return events
             }
             return await engine.flushStaging(configuration: snapshot, onRecordStored: receipt,
                                              progress: progress, onTransferStarted: start)
@@ -211,7 +231,7 @@ final class ImportCoordinator {
 
     private func considerEject(_ camera: VolumeDescriptor, profiles: [IngestProfile], events: [TransferEvent]) {
         guard !profiles.isEmpty, configuration.profiles.filter({ $0.matches(camera) }) == profiles,
-              !events.contains(where: { $0.status == .failed }) else { return }
+              !events.contains(where: { $0.status == .failed || $0.sourceRemoval == .failed }) else { return }
         if !events.isEmpty {
             let allowed = Set(profiles.filter(\.autoEject).map(\.id))
             if events.contains(where: { allowed.contains($0.profileID) }) {

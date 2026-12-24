@@ -1,6 +1,6 @@
 import Combine
 import XCTest
-import NanoIngestCore
+@testable import NanoIngestCore
 @testable import NanoIngestApp
 
 @MainActor
@@ -13,12 +13,15 @@ private final class TestRig {
     var trace: [String] = []
     var idleDelay: Duration = .seconds(10)
     var onIdleEject: (() -> Void)?
+    var onChecking: (() -> Void)?
     lazy var coordinator = ImportCoordinator(database: database, configuration: settings,
                                               idleDelay: idleDelay) { [weak self] change in
         guard let self else { return }
         switch change {
         case .busy(let active): trace.append(active ? "busy" : "ready")
-        case .checking: trace.append("scan")
+        case .checking:
+            trace.append("scan")
+            onChecking?()
         case .checkingQueue: trace.append("queue")
         case .started(_, let resume): trace.append(resume ? "resume" : "start")
         case .stored: trace.append("record")
@@ -321,5 +324,188 @@ final class CoordinatorTests: XCTestCase {
         rig.coordinator.mounted(rig.camera)
         await rig.coordinator.waitForWork()
         XCTAssertTrue(rig.trace.isEmpty)
+    }
+
+    @MainActor
+    func testPausingCannotWithdrawAnExplicitCheckCoalescedWithAMount() async throws {
+        let rig = try TestRig(clip: true)
+        try rig.connectNAS()
+        defer { rig.coordinator.stop() }
+        rig.coordinator.mounted(rig.camera)
+        rig.coordinator.mounted(rig.camera, manual: true)
+        rig.settings.importOnConnect = false
+        rig.coordinator.configure(rig.settings)
+        await rig.coordinator.waitForWork()
+        XCTAssertEqual(rig.trace.filter { $0 == "scan" }.count, 1)
+        XCTAssertEqual(rig.trace.filter { $0 == "imported" }.count, 1)
+    }
+
+    @MainActor
+    func testStopAndImmediateRestartDrainsReplacementWorker() async throws {
+        let rig = try TestRig(clip: true)
+        try rig.connectNAS()
+        defer { rig.coordinator.stop() }
+        rig.coordinator.mounted(rig.camera)
+        rig.coordinator.stop()
+        rig.coordinator.mounted(rig.camera)
+        await rig.coordinator.waitForWork()
+        XCTAssertEqual(rig.trace.last, "ready")
+        XCTAssertEqual(rig.trace.filter { $0 == "imported" }.count, 1)
+    }
+
+    @MainActor
+    func testRetryRequiresTheOriginalRouteButCancellationAndRemovalRemainAvailable() async throws {
+        let rig = try TestRig(clip: true)
+        try rig.connectNAS()
+        rig.settings.profiles[0].autoEject = false
+        let model = AppModel(dataDirectory: rig.root.appendingPathComponent("State"), preview: rig.settings)
+        defer { model.coordinator.stop() }
+        model.coordinator.mounted(rig.camera)
+        XCTAssertTrue(model.hasPendingWork)
+        await model.waitForPendingWork()
+        try await awaitSnapshot(model)
+        let item = try XCTUnwrap(model.ledgerRecords.first)
+        let ids: Set<UUID> = [item.id]
+
+        model.configuration.profiles[0].destination = FolderReference(displayPath: rig.root.path)
+        model.requestRetransfer(recordIDs: ids)
+        XCTAssertNotNil(model.presentedError)
+        XCTAssertFalse(model.hasPendingWork)
+        model.configuration.profiles = []
+        model.presentedError = nil
+        model.requestRetransfer(recordIDs: ids)
+        XCTAssertNotNil(model.presentedError)
+        XCTAssertFalse(model.hasPendingWork)
+
+        model.presentedError = nil
+        model.configuration = rig.settings
+        model.requestRetransfer(recordIDs: ids)
+        XCTAssertTrue(model.hasPendingWork)
+        XCTAssertFalse(model.canChangeFolders)
+        await model.waitForPendingWork()
+        try await awaitSnapshot(model)
+        XCTAssertNotNil(model.ledgerRecords.first?.retryRequestedAt)
+        XCTAssertNil(model.presentedError)
+
+        model.configuration.profiles = []
+        model.cancelRetransfer(recordIDs: ids)
+        await model.waitForPendingWork()
+        try await awaitSnapshot(model)
+        XCTAssertEqual(model.ledgerRecords.first?.id, item.id)
+        XCTAssertNil(model.ledgerRecords.first?.retryRequestedAt)
+        model.removeLedgerRecords(recordIDs: ids)
+        await model.waitForPendingWork()
+        try await awaitSnapshot(model)
+        XCTAssertTrue(model.ledgerRecords.isEmpty)
+        XCTAssertTrue(FileManager.default.fileExists(atPath: rig.nas.appendingPathComponent("tiny.MP4").path))
+    }
+
+    @MainActor
+    func testDuplicatingARuleNeedsSeparateCleanupConsentAndIdleState() throws {
+        let rig = try TestRig(clip: false)
+        rig.settings.profiles[0].deleteSourceAfterVerifiedImport = true
+        let original = rig.settings.profiles[0]
+        let model = AppModel(dataDirectory: rig.root.appendingPathComponent("State"), preview: rig.settings)
+        model.isWorking = true
+        XCTAssertNil(model.addProfile())
+        XCTAssertNil(model.duplicateProfile(original.id))
+        model.removeProfile(original.id)
+        XCTAssertEqual(model.configuration.profiles, [original])
+        model.isWorking = false
+        let duplicate = try XCTUnwrap(model.duplicateProfile(original.id))
+        XCTAssertNotEqual(duplicate, original.id)
+        let copy = try XCTUnwrap(model.configuration.profiles.first { $0.id == duplicate })
+        XCTAssertFalse(copy.enabled)
+        XCTAssertFalse(copy.deleteSourceAfterVerifiedImport)
+        XCTAssertEqual(copy.source, original.source)
+        XCTAssertEqual(copy.destination, original.destination)
+        XCTAssertTrue(model.configuration.profiles[0].deleteSourceAfterVerifiedImport)
+    }
+
+    @MainActor
+    func testLedgerEditPublishesAndReleasesTheManualActionLock() async throws {
+        let rig = try TestRig(clip: true)
+        rig.settings.profiles[0].autoEject = false
+        try Data([2]).write(to: rig.camera.mountURL.appendingPathComponent("DCIM/DJI_001/second.MP4"))
+        let model = AppModel(dataDirectory: rig.root.appendingPathComponent("State"), preview: rig.settings)
+        defer { model.coordinator.stop() }
+        model.coordinator.mounted(rig.camera)
+        try await awaitSnapshot(model)
+        XCTAssertEqual(model.library.queued.count, 2)
+        var editing: [Bool] = []
+        let observer = model.$maintenanceTask.sink { editing.append($0 != nil) }
+        defer { observer.cancel() }
+        let first = try XCTUnwrap(model.library.queued.first)
+        model.removeLedgerRecords(recordIDs: [first.id])
+        XCTAssertFalse(model.canScan)
+        XCTAssertFalse(model.canToggleAutomaticImport)
+        XCTAssertFalse(model.canResume)
+        await model.waitForPendingWork()
+        try await awaitSnapshot(model)
+        XCTAssertEqual(editing, [false, true, false])
+        XCTAssertEqual(model.library.queued.count, 1)
+        XCTAssertTrue(model.canScan)
+        XCTAssertTrue(model.canToggleAutomaticImport)
+        XCTAssertTrue(model.canResume)
+        XCTAssertTrue(model.canChangeFolders)
+    }
+
+    @MainActor
+    func testInstallingSettingsCannotOrphanTheQueue() async throws {
+        let rig = try TestRig(clip: true)
+        rig.settings.profiles[0].autoEject = false
+        let model = AppModel(dataDirectory: rig.root.appendingPathComponent("State"), preview: rig.settings)
+        defer { model.coordinator.stop() }
+        model.coordinator.mounted(rig.camera)
+        try await awaitSnapshot(model)
+        XCTAssertEqual(model.library.queued.count, 1)
+        var conflicting = rig.settings
+        conflicting.stagingFolder = FolderReference(displayPath: rig.root.path)
+        XCTAssertThrowsError(try model.installConfiguration(conflicting))
+        conflicting = rig.settings
+        conflicting.profiles[0].destination = FolderReference(displayPath: rig.root.path)
+        XCTAssertThrowsError(try model.installConfiguration(conflicting))
+        XCTAssertFalse(FileManager.default.fileExists(atPath: model.settings.file.url.path))
+        XCTAssertEqual(model.configuration, rig.settings)
+    }
+
+    @MainActor
+    func testDisconnectWaitingForLedgerDoesNotReportEmptyCamera() async throws {
+        let rig = try TestRig(clip: true)
+        defer { rig.coordinator.stop() }
+        let began = expectation(description: "Camera accepted during a ledger edit")
+        rig.onChecking = { began.fulfill() }
+        await rig.database.sessions.perform {
+            await MainActor.run { rig.coordinator.mounted(rig.camera) }
+            await self.fulfillment(of: [began], timeout: 5)
+            await MainActor.run { rig.coordinator.unmounted(rig.camera.mountURL) }
+        }
+        await rig.coordinator.waitForWork()
+        XCTAssertEqual(rig.trace, ["scan", "busy", "failed", "ready"])
+        let rows = await rig.database.ledgerSnapshot()
+        XCTAssertTrue(rows.isEmpty)
+    }
+
+    @MainActor
+    func testFailedSourceCleanupDoesNotTriggerSuccessfulEject() async throws {
+        let rig = try TestRig(clip: true)
+        try rig.connectNAS()
+        rig.settings.profiles[0].deleteSourceAfterVerifiedImport = true
+        let published = rig.nas.appendingPathComponent("tiny.MP4")
+        let database = ImportDatabase(baseURL: rig.root.appendingPathComponent("State")) { data, url in
+            try PrivateFileStore.replace(data, at: url)
+            try Data([2]).write(to: published, options: .atomic)
+        }
+        var cleanup: SourceRemoval?
+        var eject = false
+        let coordinator = ImportCoordinator(database: database, configuration: rig.settings) { change in
+            if case .finished(let events, _, _) = change { cleanup = events.first?.sourceRemoval }
+            if case .eject = change { eject = true }
+        }
+        defer { coordinator.stop() }
+        coordinator.mounted(rig.camera)
+        await coordinator.waitForWork()
+        XCTAssertEqual(cleanup, .failed)
+        XCTAssertFalse(eject)
     }
 }

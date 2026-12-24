@@ -13,9 +13,14 @@ final class AppModel: ObservableObject {
     @Published var configuration: AppConfiguration {
         didSet {
             guard !isPreview, configurationIssue == nil, configuration != oldValue else { return }
-            if oldValue.telegram != configuration.telegram { outbox.cancel() }
-            settings.enqueue(configuration) { [weak self] message in
-                self?.presentedError = String(localized: "无法保存设置：\(message)")
+            if oldValue.telegram != configuration.telegram {
+                outbox.cancel()
+                telegramStatusText = String(localized: "尚未测试")
+            }
+            if !installingSettings {
+                settings.enqueue(configuration) { [weak self] message in
+                    self?.presentedError = String(localized: "无法保存设置：\(message)")
+                }
             }
             guard hasStarted else { return }
             coordinator.configure(configuration)
@@ -55,8 +60,6 @@ final class AppModel: ObservableObject {
     @Published var isWorking = false
     @Published var telegramStatusText = String(localized: "尚未测试")
     @Published var ruleAccess: [UUID: RuleAccess] = [:]
-    @Published var sourceAccess = PermissionCheck.checking()
-    @Published var destinationAccess = PermissionCheck.checking()
     @Published var stagingAccess = PermissionCheck.checking()
     @Published var localNetworkAccess = PermissionCheck.notConfigured(String(localized: "未启用 NAS 自动发现"))
     @Published var notificationAccess = PermissionCheck.checking()
@@ -72,12 +75,32 @@ final class AppModel: ObservableObject {
     var hasStarted = false
     var monitoringStarted = false
     var accessTask: Task<Void, Never>?
+    var notificationTask: Task<Void, Never>?
     var detection: Task<Void, Never>?
     var connectionGate = ConnectionGate()
     var telegramNotifiedMountPaths = Set<String>()
     var composer: TelegramComposer { TelegramComposer(configuration.telegram) }
     private var ledgerTask: Task<Void, Never>?
     @Published private(set) var readingLedger = false
+    @Published var maintenanceTask: Task<Void, Never>?
+    private var installingSettings = false
+
+    /// The writer has already committed this configuration synchronously.
+    func applySavedSettings(_ value: AppConfiguration) {
+        installingSettings = true
+        defer { installingSettings = false }
+        configurationIssue = nil
+        configuration = value
+    }
+
+    var hasPendingWork: Bool { maintenanceTask != nil || coordinator.hasPendingWork }
+
+    func waitForPendingWork() async {
+        while hasPendingWork {
+            await maintenanceTask?.value
+            await coordinator.waitForWork()
+        }
+    }
 
     lazy var coordinator = ImportCoordinator(database: database, configuration: configuration) { [weak self] change in
         self?.update(change)
@@ -132,7 +155,6 @@ final class AppModel: ObservableObject {
         coordinator.configure(configuration)
         volumeMonitor.start()
         volumeMonitor.scanMountedVolumes()
-        updateNetworkDiscovery()
         suggestSMBIfNeeded()
         coordinator.resume()
         refreshPermissionStatus()
@@ -144,6 +166,7 @@ final class AppModel: ObservableObject {
         volumeMonitor.stop()
         bonjourMonitor.stop()
         accessTask?.cancel()
+        notificationTask?.cancel()
         detection?.cancel()
         ledgerTask?.cancel()
         readingLedger = false
@@ -179,7 +202,7 @@ final class AppModel: ObservableObject {
     }
 
     func retryStagingNow() {
-        guard monitoringStarted else { return }
+        guard canResume, monitoringStarted else { return }
         coordinator.resume(manual: true)
     }
 
@@ -190,7 +213,6 @@ final class AppModel: ObservableObject {
         coordinator.cancelCountdown()
         coordinator.resume()
         refreshPermissionStatus()
-        updateNetworkDiscovery()
     }
 
     private func handleMount(_ volume: VolumeDescriptor, manual: Bool) {
@@ -225,7 +247,7 @@ final class AppModel: ObservableObject {
         case .checking(let volume, let profiles):
             if let notice = composer.connected(volume, profiles: profiles),
                telegramNotifiedMountPaths.insert(volume.id).inserted { deliver(notice) }
-            connectSMBIfNeeded()
+            connectSMBIfNeeded(for: profiles)
             activity = .scanning
             statusText = String(localized: "正在检查 \(volume.volumeName)")
             detailText = String(localized: "确认是否存在需要传输的新素材")

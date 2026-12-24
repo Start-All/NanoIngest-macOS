@@ -34,6 +34,7 @@ extension AppModel {
         guard hasStarted else { return }
         scheduleAccessCheck(immediate: true)
         refreshNotificationPermission()
+        updateNetworkDiscovery()
     }
 
     func scheduleAccessCheck(immediate: Bool = false) {
@@ -47,10 +48,12 @@ extension AppModel {
                   self.configuration.profiles == configuration.profiles,
                   self.configuration.stagingFolder == configuration.stagingFolder else { return }
             self.ruleAccess = report.profiles
-            self.sourceAccess = report.aggregate(\.source)
-            self.destinationAccess = report.aggregate(\.destination)
             self.stagingAccess = report.staging
-            if report.configuration != configuration {
+            if report.configuration != configuration, self.canChangeFolders {
+                // Refreshing a bookmark must not redirect a pending delivery.
+                do {
+                    try report.configuration.validateQueue(self.library.queued, previousFolder: configuration.stagingFolder)
+                } catch { return }
                 var current = self.configuration
                 current.profiles = report.configuration.profiles
                 current.stagingFolder = report.configuration.stagingFolder
@@ -61,24 +64,22 @@ extension AppModel {
 
     func testSourceAccess(for profileID: UUID) {
         guard let rule = configuration.profiles.first(where: { $0.id == profileID }) else { return }
-        sourceAccess = .checking()
+        updateAccess(for: profileID, source: .checking())
         Task {
             let result = await access.checkSource(rule.source)
             guard configuration.profiles.contains(rule) else { return }
-            sourceAccess = result
-            ruleAccess[profileID] = RuleAccess(source: result, destination: ruleAccess[profileID]?.destination ?? .checking())
+            updateAccess(for: profileID, source: result)
             reportTest(result)
         }
     }
 
     func testDestination(for profileID: UUID) {
         guard let rule = configuration.profiles.first(where: { $0.id == profileID }) else { return }
-        destinationAccess = .checking()
+        updateAccess(for: profileID, destination: .checking())
         Task {
             let result = await access.checkStorage(rule.destination, queue: false, test: true)
             guard configuration.profiles.contains(rule) else { return }
-            destinationAccess = result
-            ruleAccess[profileID] = RuleAccess(source: ruleAccess[profileID]?.source ?? .checking(), destination: result)
+            updateAccess(for: profileID, destination: result)
             reportTest(result)
         }
     }
@@ -132,8 +133,15 @@ extension AppModel {
         }
     }
 
+    private func updateAccess(for id: UUID, source: PermissionCheck? = nil, destination: PermissionCheck? = nil) {
+        let previous = ruleAccess[id]
+        ruleAccess[id] = RuleAccess(source: source ?? previous?.source ?? .checking(),
+                                    destination: destination ?? previous?.destination ?? .checking())
+    }
+
     private func reportTest(_ result: PermissionCheck) {
         if result.state == .granted {
+            guard !isWorking, activity != .issue else { return }
             statusText = String(localized: "检查通过")
             detailText = result.detail
         } else {

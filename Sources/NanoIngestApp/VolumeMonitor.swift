@@ -15,7 +15,7 @@ final class VolumeMonitor {
     private var session: DASession?
     private var observers: [NSObjectProtocol] = []
     private var gate = MountEventDeduplicator()
-    private var known: [String: URL] = [:]
+    private var known: [String: VolumeDescriptor] = [:]
     private var pending: [String: Task<Void, Never>] = [:]
     private var inventory: Task<Void, Never>?
     private var revision = 0
@@ -96,7 +96,7 @@ final class VolumeMonitor {
             defer { if requested { self.manualScanFinished(result) } }
             guard let values = result else { return }
             let visible = Set(values.map(\.id))
-            for (key, url) in self.known where !visible.contains(key) { self.changed(url, removed: true) }
+            for (key, volume) in self.known where !visible.contains(key) { self.changed(volume.mountURL, removed: true) }
             for volume in values { self.emit(volume, force: force || requested, manual: requested) }
         }
     }
@@ -131,13 +131,13 @@ final class VolumeMonitor {
 
     private func emit(_ volume: VolumeDescriptor, force: Bool, manual: Bool = false) {
         if gate.shouldEmit(volume) || force {
-            known[volume.id] = volume.mountURL
+            known[volume.id] = volume
             mountHandler(volume, manual)
         }
     }
 
     func eject(_ volume: VolumeDescriptor, completion: @escaping (String?) -> Void) {
-        guard !volume.isNetwork, volume.id != "/", known[volume.id] != nil, let session,
+        guard !volume.isNetwork, volume.id != "/", known[volume.id] == volume, let session,
               let disk = DADiskCreateFromVolumePath(kCFAllocatorDefault, session, volume.mountURL as CFURL),
               let info = DADiskCopyDescription(disk) as? [String: Any],
               (info[kDADiskDescriptionVolumePathKey as String] as? URL)?.standardizedFileURL.path == volume.id,

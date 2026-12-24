@@ -115,22 +115,28 @@ final class AppDelegate: NSObject, NSApplicationDelegate {
 
     func applicationShouldTerminate(_ sender: NSApplication) -> NSApplication.TerminateReply {
         let model = AppModel.shared
+        guard model.hasPendingWork else {
+            return canQuit(model) ? .terminateNow : .terminateCancel
+        }
+        Task {
+            await model.waitForPendingWork()
+            sender.reply(toApplicationShouldTerminate: canQuit(model))
+        }
+        return .terminateLater
+    }
+
+    private func canQuit(_ model: AppModel) -> Bool {
         do {
             try model.flushSettings()
+            return true
         } catch {
             let alert = NSAlert()
             alert.messageText = String(localized: "最近的设置尚未保存")
             alert.informativeText = error.localizedDescription
             alert.addButton(withTitle: String(localized: "取消"))
             alert.addButton(withTitle: String(localized: "仍然退出"))
-            guard alert.runModal() != .alertFirstButtonReturn else { return .terminateCancel }
+            return alert.runModal() == .alertSecondButtonReturn
         }
-        guard model.isWorking else { return .terminateNow }
-        Task {
-            await model.coordinator.waitForWork()
-            sender.reply(toApplicationShouldTerminate: true)
-        }
-        return .terminateLater
     }
 
     func applicationWillTerminate(_ notification: Notification) { AppModel.shared.stopMonitoring() }

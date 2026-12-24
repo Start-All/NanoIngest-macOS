@@ -147,4 +147,46 @@ final class WorkspaceTests: XCTestCase {
                            destinationIdentity: "/Volumes/ExampleNAS/Clips", destinationRelativePath: "sample.MP4",
                            stagedRelativePath: "example/sample.MP4", status: .staged)
     }
+
+    @MainActor
+    func testQueueStatusOnlyUsesRulesWithQueuedFiles() {
+        let file = queuedFile()
+        var off = IngestProfile(id: file.profileID, enabled: false,
+                                destination: FolderReference(displayPath: file.destinationIdentity))
+        off.source.authorizationFolder = FolderReference(displayPath: "/Volumes/CameraDemo/DCIM")
+        var other = off
+        other.id = UUID()
+        other.enabled = true
+        let model = AppModel(preview: AppConfiguration(profiles: [off, other]))
+        model.ledgerRecords = [file]
+        model.ruleAccess[other.id] = RuleAccess(source: .checking(), destination: .unavailable("Offline"))
+        model.ruleAccess[off.id] = RuleAccess(source: .checking(), destination: .granted("OK"))
+        XCTAssertFalse(model.allQueueDestinationsOffline)
+        XCTAssertEqual(model.enabledQueueCount, 0)
+        XCTAssertTrue(model.queueNeedsRule)
+        XCTAssertFalse(model.canResume)
+        model.configuration.profiles[0].enabled = true
+        XCTAssertTrue(model.canResume)
+        XCTAssertEqual(model.enabledQueueCount, 1)
+        XCTAssertFalse(model.queueNeedsRule)
+        model.ruleAccess[off.id] = RuleAccess(source: .checking(), destination: .unavailable("Offline"))
+        XCTAssertTrue(model.allQueueDestinationsOffline)
+        model.ledgerRecords = []
+        XCTAssertFalse(model.allQueueDestinationsOffline)
+        XCTAssertFalse(model.queueNeedsRule)
+    }
+
+    func testOriginalsAndVerificationRespectActualTransferMode() {
+        var rule = IngestProfile(transferMode: .alwaysStage, verification: .none,
+                                 deleteSourceAfterVerifiedImport: true)
+        XCTAssertFalse(rule.canDeleteOriginals)
+        XCTAssertEqual(rule.verificationDescription, VerificationMode.none.displayName)
+        rule.transferMode = .directOnly
+        XCTAssertTrue(rule.canDeleteOriginals)
+        XCTAssertEqual(rule.verificationDescription, VerificationMode.sha256.displayName)
+        rule.transferMode = .directWithStaging
+        XCTAssertNotEqual(rule.verificationDescription, VerificationMode.none.displayName)
+        rule.deleteSourceAfterVerifiedImport = false
+        XCTAssertEqual(rule.verificationDescription, VerificationMode.none.displayName)
+    }
 }

@@ -7,7 +7,13 @@ struct NotificationSettings: View {
     private var telegram: Binding<TelegramSettings> { $model.configuration.telegram }
     private var canTest: Bool {
         let account = model.configuration.telegram
-        return !account.botToken.isEmpty && !account.chatID.isEmpty
+        return !account.botToken.trimmingCharacters(in: .whitespacesAndNewlines).isEmpty
+            && !account.chatID.trimmingCharacters(in: .whitespacesAndNewlines).isEmpty
+    }
+
+    private func credential(_ key: WritableKeyPath<TelegramSettings, String>) -> Binding<String> {
+        Binding(get: { model.configuration.telegram[keyPath: key] },
+                set: { model.updateTelegramCredential(key, to: $0) })
     }
 
     var body: some View {
@@ -23,8 +29,8 @@ struct NotificationSettings: View {
 
         Section {
             Toggle("发送 Telegram 通知", isOn: telegram.enabled)
-            SecureField("Bot Token", text: telegram.botToken)
-            SecureField("Chat ID", text: telegram.chatID)
+            SecureField("Bot Token", text: credential(\.botToken))
+            SecureField("Chat ID", text: credential(\.chatID))
             HStack {
                 Button("发送测试消息", action: model.testTelegram).disabled(!canTest)
                 Text(model.telegramStatusText).font(.callout).foregroundStyle(.secondary)
@@ -42,7 +48,7 @@ struct NotificationSettings: View {
         } header: {
             Text(verbatim: "Telegram")
         } footer: {
-            Text("令牌和聊天 ID 以明文保存在本机配置中。通知可能包含设备名、规则名和日期。发送测试消息前，请确认收件人并在 Telegram 中启动机器人。")
+            Text("令牌和聊天 ID 以明文保存在本机配置中。修改任一项会关闭自动发送。请先核对收件人并发送测试消息，再开启通知。通知可能包含设备名、规则名、日期、文件名和错误信息。")
         }
         .disabled(model.configurationIssue != nil)
         if model.configuration.telegram.enabled {

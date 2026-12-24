@@ -26,6 +26,7 @@ struct PreferencesView: View {
             }
         }
         .formStyle(.grouped)
+        .disabled(model.maintenanceTask != nil)
         .id(state.preference)
         .transition(motion.reduced ? .identity : .opacity)
         .animation(motion.feedback, value: state.preference)
@@ -78,7 +79,7 @@ private struct GeneralSettings: View {
         }
         Section("设备与访问权限") {
             Toggle("接入相机时自动导入", isOn: $model.configuration.importOnConnect)
-                .disabled(model.blockingIssue != nil)
+                .disabled(!model.canToggleAutomaticImport)
             LabeledContent("文件夹、网络和通知") {
                 Button("帮助与权限") { state.sheet = .access }
             }

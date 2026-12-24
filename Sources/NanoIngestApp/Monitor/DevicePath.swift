@@ -91,9 +91,9 @@ struct CameraEndpoint: View {
         let first = (profile.source.authorizationFolder.displayPath as NSString).lastPathComponent
         let folder = profile.source.relativeFolders.first ?? ""
         let path = [first, folder == "." ? "" : folder].filter { !$0.isEmpty }.joined(separator: " / ")
-        let needsAccess = model.ruleAccess[profile.id]?.source.state == .actionRequired
-        Endpoint(icon: "camera", name: name, hint: path, camera: true, leading: leading,
-                 status: camera == nil ? .unavailable : needsAccess ? .actionRequired : .granted,
+        let permission = model.ruleAccess[profile.id]?.source.state ?? .checking
+        Endpoint(icon: "camera", name: name, hint: path, camera: true, leading: leading, disabled: !profile.enabled,
+                 status: camera == nil ? .unavailable : permission,
                  help: String(localized: "查看设备")) { state.sheet = .camera(profile.id) }
     }
 }
@@ -106,7 +106,7 @@ struct DestinationEndpoint: View {
     var body: some View {
         let info = location
         let permission = model.ruleAccess[profile.id]?.destination.state ?? .checking
-        Endpoint(icon: info.icon, name: info.name, hint: info.path, status: permission,
+        Endpoint(icon: info.icon, name: info.name, hint: info.path, disabled: !profile.enabled, status: permission,
                  help: profile.destination.displayPath) {
             if permission == .granted { model.reveal(profile.destination) }
             else { state.editRule(profile.id) }
@@ -122,7 +122,7 @@ struct DestinationEndpoint: View {
             let volume = model.mountedVolumes.first { $0.mountURL.lastPathComponent == name }
             icon = volume?.isNetwork == true ? "server.rack" : "externaldrive"
         }
-        let folder = parts.last.map(String.init) ?? ""
+        let folder = parts.first == "Volumes" && parts.count == 2 ? "" : parts.last.map(String.init) ?? ""
         let path = ([folder] + (model.currentRoute?.destinationSubfolder ?? "").split(separator: "/").map(String.init))
             .filter { !$0.isEmpty }.joined(separator: " / ")
         return (icon, name, path)
@@ -137,6 +137,7 @@ private struct Endpoint: View {
     let hint: String
     var camera = false
     var leading = false
+    var disabled = false
     let status: PermissionState
     let help: String
     let action: () -> Void
@@ -146,7 +147,7 @@ private struct Endpoint: View {
             HStack(spacing: compact ? 9 : 17) {
                 Image(systemName: icon)
                     .font(.system(size: compact ? 28 : camera ? 32 : 38, weight: .medium))
-                    .frame(width: compact ? 34 : 46).foregroundStyle(.blue).accessibilityHidden(true)
+                    .frame(width: compact ? 40 : 46).foregroundStyle(.blue).accessibilityHidden(true)
                 VStack(alignment: .leading, spacing: compact ? 4 : 5) {
                     HStack(spacing: compact ? 5 : 8) {
                         Text(name).font(.system(size: compact ? 16 : 19, weight: .semibold))
@@ -168,6 +169,7 @@ private struct Endpoint: View {
     }
 
     private var availability: (String, Color) {
+        if disabled { return (String(localized: "已停用"), .secondary) }
         switch status {
         case .granted: return (camera ? String(localized: "已连接") : String(localized: "在线"), .green)
         case .checking: return (String(localized: "检查中"), .secondary)

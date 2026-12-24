@@ -28,10 +28,20 @@ final class TelegramOutbox {
                  completion: @escaping Completion) {
         guard settings.enabled || notice.isTest else { return }
         pending.append(Item(notice: notice, account: settings, completion: completion))
+        startWorker()
+    }
+
+    private func startWorker() {
         guard worker == nil else { return }
         worker = Task { [weak self] in
-            while let self, !Task.isCancelled {
-                guard !self.pending.isEmpty else { self.worker = nil; return }
+            guard let self else { return }
+            defer {
+                self.worker = nil
+                // A request may still be unwinding when a new account is
+                // enabled. Wait until it returns before starting the next one.
+                if !self.pending.isEmpty { self.startWorker() }
+            }
+            while !Task.isCancelled && !self.pending.isEmpty {
                 let item = self.pending.removeFirst()
                 do {
                     try await self.transport(item.account.botToken, item.account.chatID, item.notice.text)
@@ -46,8 +56,9 @@ final class TelegramOutbox {
     func cancel() {
         pending.removeAll()
         worker?.cancel()
-        worker = nil
     }
 
-    func drain() async { await worker?.value }
+    func drain() async {
+        while let worker { await worker.value }
+    }
 }
