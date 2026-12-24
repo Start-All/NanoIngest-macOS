@@ -47,6 +47,26 @@ final class SettingsWriterTests: XCTestCase {
     }
 
     @MainActor
+    func testEmptyRuleBackupCannotReplaceTheCurrentSettings() throws {
+        let directory = FileManager.default.temporaryDirectory.appendingPathComponent(UUID().uuidString)
+        defer { try? FileManager.default.removeItem(at: directory) }
+        let current = SettingsFile(url: directory.appendingPathComponent("configuration.json"))
+        let original = AppConfiguration(importOnConnect: false)
+        try current.save(original)
+        let bytes = try Data(contentsOf: current.url)
+        let model = AppModel(dataDirectory: directory)
+        let backup = SettingsFile(url: directory.appendingPathComponent("backup.json"))
+        let empty = AppConfiguration(profiles: [])
+        try JSONEncoder().encode(empty).write(to: backup.url)
+
+        XCTAssertThrowsError(try backup.read())
+        XCTAssertThrowsError(try model.installConfiguration(empty))
+        XCTAssertEqual(model.configuration, original)
+        XCTAssertEqual(try Data(contentsOf: current.url), bytes)
+        XCTAssertNotNil(model.primaryProfile)
+    }
+
+    @MainActor
     func testApplicationProtectsUnreadableSettingsUntilExplicitReplacement() async throws {
         let directory = FileManager.default.temporaryDirectory.appendingPathComponent(UUID().uuidString)
         defer { try? FileManager.default.removeItem(at: directory) }

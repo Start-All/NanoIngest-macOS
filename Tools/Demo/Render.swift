@@ -19,8 +19,7 @@ struct RenderImports {
     /// deliberately absent from cacheDisplay when the window is offscreen.
     private static func exportPane<Content: View>(_ view: Content, rect: CGRect, frame: NSView,
                                                   bitmap: NSBitmapImageRep, model: AppModel,
-                                                  state: LibraryState, language: String, dark: Bool,
-                                                  classicSidebar: Bool = false) {
+                                                  state: LibraryState, language: String, dark: Bool) {
         guard rect.width > 0, rect.height > 0 else { return }
         let pane = view
             .environmentObject(model)
@@ -29,8 +28,7 @@ struct RenderImports {
             .environment(\.controlActiveState, .key)
             .environment(\.colorScheme, dark ? .dark : .light)
             .frame(width: rect.width, height: rect.height)
-            .background(Color(nsColor: classicSidebar ? .textBackgroundColor : .windowBackgroundColor))
-            .clipShape(UnevenRoundedRectangle(bottomTrailingRadius: classicSidebar ? 18 : 0))
+            .background(Color(nsColor: .windowBackgroundColor))
             .transaction { $0.disablesAnimations = true }
         let content = NSHostingView(rootView: pane)
         let holder = SampleWindow(contentRect: CGRect(origin: .zero, size: rect.size), styleMask: .borderless,
@@ -141,10 +139,11 @@ struct RenderImports {
                     if let split = parent as? NSSplitView {
                         for view in split.arrangedSubviews where !split.isSubviewCollapsed(view) {
                             let pane = view.convert(view.bounds, to: surface).intersection(window.contentLayoutRect)
-                            if pane.minX == 0 && pane.width < 320 {
+                            // The classic sidebar already renders into the window bitmap.
+                            if style == .native && pane.minX == 0 && pane.width < 320 {
                                 exportPane(WorkspaceSidebar().environment(\.interfaceStyle, style),
                                            rect: pane, frame: surface, bitmap: bitmap, model: model,
-                                           state: state, language: language, dark: dark, classicSidebar: style == .classic)
+                                           state: state, language: language, dark: dark)
                             } else if pane.maxX > rect.width - 30 && pane.width < 450 && state.inspector,
                                       let file = model.ledgerRecords.first(where: { state.selected.contains(.file($0.id)) }) {
                                 exportPane(ImportInspector(file: file, count: 1), rect: pane, frame: surface,

@@ -83,7 +83,7 @@ public struct AppConfiguration: Codable, Hashable, Sendable {
 
     var isValidForStorage: Bool {
         schemaVersion == Self.currentSchemaVersion && stagingLimitGB >= 0
-            && Set(profiles.map(\.id)).count == profiles.count
+            && !profiles.isEmpty && Set(profiles.map(\.id)).count == profiles.count
     }
 
     public init(from decoder: Decoder) throws {

@@ -12,17 +12,25 @@ struct ClassicSidebar: View {
     @State private var hover: Workspace?
 
     var body: some View {
+        GeometryReader { geometry in
+            // Give long labels more room near the 192 pt sidebar minimum.
+            let inset = min(11, max(7, 7 + (geometry.size.width - 192) / 4))
+            sidebar(inset: inset)
+        }
+    }
+
+    private func sidebar(inset: CGFloat) -> some View {
         VStack(alignment: .leading, spacing: 0) {
             ScrollView {
                 VStack(alignment: .leading, spacing: 3) {
-                    heading("工作区")
-                    ForEach(Workspace.workItems, id: \.self) { row($0) }
-                    heading("管理").padding(.top, 16)
-                    ForEach(Workspace.managementItems, id: \.self) { row($0) }
+                    heading("工作区", inset: inset)
+                    ForEach(Workspace.workItems, id: \.self) { row($0, inset: inset) }
+                    heading("管理", inset: inset).padding(.top, 16)
+                    ForEach(Workspace.managementItems, id: \.self) { row($0, inset: inset) }
                 }
             }
             .scrollIndicators(.hidden)
-            row(.preferences(.general))
+            row(.preferences(.general), inset: inset)
                 .padding(.bottom, 17)
         }
         .padding(.horizontal, 11)
@@ -34,14 +42,14 @@ struct ClassicSidebar: View {
         }
     }
 
-    private func heading(_ title: LocalizedStringKey) -> some View {
+    private func heading(_ title: LocalizedStringKey, inset: CGFloat) -> some View {
         Text(title).font(.system(size: 15, weight: .semibold))
             .foregroundStyle(.secondary)
-            .padding(.leading, 11).padding(.bottom, 4).padding(.top, 7)
+            .padding(.leading, inset).padding(.bottom, 4).padding(.top, 7)
             .accessibilityAddTraits(.isHeader)
     }
 
-    private func row(_ screen: Workspace) -> some View {
+    private func row(_ screen: Workspace, inset: CGFloat) -> some View {
         let settings = screen == .preferences(.general)
         let selected = settings ? state.settingsSelected : screen == state.screen
         let transferring = screen == .monitor && model.showsTransfer
@@ -57,7 +65,7 @@ struct ClassicSidebar: View {
                     Image(systemName: symbol)
                         .font(.system(size: 20)).contentTransition(.identity)
                         .foregroundStyle(selected ? Color.accentColor : .primary.opacity(0.75))
-                        .frame(width: 24).padding(.trailing, 12)
+                        .frame(width: 24).padding(.trailing, inset + 1)
                         .accessibilityHidden(true)
                     Text(title)
                         .font(.system(size: 17, weight: selected ? .medium : .regular))
@@ -72,7 +80,7 @@ struct ClassicSidebar: View {
                     }
                 }
                 .animation(motion.feedback, value: count == 0)
-                .padding(.horizontal, 11)
+                .padding(.horizontal, inset)
                 .frame(height: 39)
                 .foregroundStyle(Color.primary)
                 .contentShape(Rectangle())

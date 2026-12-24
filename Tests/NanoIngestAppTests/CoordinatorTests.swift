@@ -273,6 +273,62 @@ final class CoordinatorTests: XCTestCase {
     }
 
     @MainActor
+    func testQueuePreflightFailureBlocksIdleEjectBeforeTheCountdownStarts() async throws {
+        let rig = try TestRig(clip: true)
+        defer { rig.coordinator.stop() }
+        rig.settings.profiles[0].autoEject = false
+        rig.coordinator.mounted(rig.camera)
+        await rig.coordinator.waitForWork()
+        let staged = await rig.database.ledgerSnapshot()
+        var record = try XCTUnwrap(staged.first)
+        record.contentSHA256 = ""
+        try await rig.database.upsert(record)
+
+        try rig.connectNAS()
+        rig.trace = []
+        rig.coordinator.mounted(rig.camera)
+        await rig.coordinator.waitForWork()
+        XCTAssertTrue(rig.trace.contains("failed"))
+        XCTAssertFalse(rig.trace.contains("resume"))
+        XCTAssertFalse(rig.trace.contains("delay"))
+        XCTAssertFalse(rig.trace.contains("idleEject"))
+    }
+
+    @MainActor
+    func testQueueFailureOnReconnectCancelsExistingCountdownAndReportsEachFile() async throws {
+        let rig = try TestRig(clip: true)
+        try Data([2]).write(to: rig.camera.mountURL.appendingPathComponent("DCIM/DJI_001/second.MP4"))
+        rig.settings.profiles[0].autoEject = false
+        rig.coordinator.mounted(rig.camera)
+        await rig.coordinator.waitForWork()
+        rig.coordinator.stop()
+        let staged = await rig.database.ledgerSnapshot()
+        XCTAssertEqual(staged.count, 2)
+        for var record in staged {
+            record.contentSHA256 = ""
+            try await rig.database.upsert(record)
+        }
+
+        // An offline destination alone does not prevent idle ejection.
+        let model = AppModel(dataDirectory: rig.root.appendingPathComponent("State"), preview: rig.settings)
+        defer { model.coordinator.stop() }
+        model.coordinator.mounted(rig.camera)
+        try await awaitSnapshot(model)
+        XCTAssertEqual(model.waitingForEject, rig.camera)
+
+        try rig.connectNAS()
+        model.coordinator.resume()
+        try await awaitSnapshot(model)
+        XCTAssertNil(model.waitingForEject)
+        XCTAssertEqual(model.activity, .issue)
+        XCTAssertTrue(model.statistics.resuming)
+        XCTAssertEqual(model.statistics.failures, 2)
+        XCTAssertEqual(model.library.queued.count, 2)
+        let names = model.recentEvents.map { ($0.sourcePath as NSString).lastPathComponent }
+        XCTAssertEqual(names.sorted(), ["second.MP4", "tiny.MP4"])
+    }
+
+    @MainActor
     func testIdleCountdownEjectsOnceWhenLeftAlone() async throws {
         let rig = try TestRig(clip: false)
         let completed = expectation(description: "Idle eject after countdown")

@@ -184,8 +184,8 @@ private struct TransferSession {
                 }
             } catch {
                 for record in records {
-                    events.append(profile.event(from: configuration.stagingFolder.displayPath, record: record,
-                                                message: error.localizedDescription))
+                    let source = record.queueDisplayPath(in: configuration.stagingFolder.displayPath)
+                    events.append(profile.event(from: source, record: record, message: error.localizedDescription))
                 }
             }
         }
@@ -194,10 +194,10 @@ private struct TransferSession {
 
     private mutating func resume(_ record: ImportLedgerRecord, from queue: MediaFolder,
                                  into target: MediaFolder, profile: IngestProfile, pending: Int) async {
-        var source = queue.url.path
+        var prepared = false
         do {
             let plan = try ImportPlan.queued(record, in: queue, profile: profile)
-            source = plan.input.url.path
+            prepared = true
             if gate.beginIfNeeded() { started(plan.startContext(pending: pending)) }
             let copy = try plan.copy(into: target, progress: progress)
             let row = plan.finalRecord(copy)
@@ -230,10 +230,20 @@ private struct TransferSession {
             stored(row)
             events.append(plan.event(copy, message: message))
         } catch {
-            let message = error.meansUnavailable && source == queue.url.path
+            let source = record.queueDisplayPath(in: queue.url.path)
+            let message = error.meansUnavailable && !prepared
                 ? String(localized: "待传记录存在，但本地暂存文件已经不存在") : error.localizedDescription
             events.append(profile.event(from: source, record: record, message: message))
         }
+    }
+}
+
+private extension ImportLedgerRecord {
+    /// A preflight failure has no ImportPlan. Identify the affected clip in
+    /// the log without opening a file or trusting an unsafe ledger path.
+    func queueDisplayPath(in root: String) -> String {
+        guard (try? MediaFolder.components(stagedRelativePath)) != nil else { return root }
+        return (root as NSString).appendingPathComponent(stagedRelativePath)
     }
 }
 

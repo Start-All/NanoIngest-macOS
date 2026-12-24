@@ -137,6 +137,7 @@ final class InterfaceMotionTests: XCTestCase {
                 model.ruleAccess[profile.id] = RuleAccess(source: access, destination: .granted("OK"))
                 model.refreshMountedVolume(camera)
                 XCTAssertEqual(model.ruleAccess[profile.id]?.source, access)
+                XCTAssertEqual(model.attachedCameraDetail, access.state == .granted ? model.detailText : access.detail)
                 XCTAssertEqual(host.fittingSize, original)
             }
             model.isWorking = true
@@ -147,6 +148,7 @@ final class InterfaceMotionTests: XCTestCase {
             XCTAssertEqual(host.fittingSize, original)
             model.isWorking = false
             model.mountedVolumes = []
+            XCTAssertNil(model.attachedCameraDetail)
             XCTAssertEqual(host.fittingSize, original)
         }
     }

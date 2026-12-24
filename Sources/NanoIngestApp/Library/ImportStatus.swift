@@ -91,6 +91,11 @@ extension AppModel {
         return available.first { rule in mountedVolumes.contains(where: rule.matches) } ?? available.first
             ?? configuration.profiles.first(where: \.enabled) ?? configuration.profiles.first
     }
+    var attachedCameraDetail: String? {
+        guard let profile = primaryProfile, attached(to: profile) != nil else { return nil }
+        let access = ruleAccess[profile.id]?.source ?? .checking()
+        return access.state == .granted ? detailText : access.detail
+    }
     var pendingAction: String {
         let count = enabledQueueCount
         let suffix = count == 0 ? "" : String(localized: "（\(count)）")

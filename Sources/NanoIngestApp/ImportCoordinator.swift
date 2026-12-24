@@ -40,7 +40,7 @@ final class ImportCoordinator {
     private var manualResume = false
     private var revision: UInt = 0
     private var countdown: Task<Void, Never>?
-    private var idleDevice: String?
+    private var idleCandidate: (camera: VolumeDescriptor, profiles: [IngestProfile])?
 
     init(database: ImportDatabase, configuration: AppConfiguration, idleDelay: Duration = .seconds(10),
          emit: @escaping (Change) -> Void) {
@@ -68,7 +68,7 @@ final class ImportCoordinator {
         let key = volume.id
         if let previous = mounted[key], previous != volume { unmounted(previous.mountURL) }
         mounted[key] = volume
-        if idleDevice == key { cancelCountdown() }
+        if idleCandidate?.camera.id == key { cancelCountdown() }
         guard configuration.importOnConnect || manual, !readyProfiles(for: volume).isEmpty else {
             resume()
             return
@@ -88,7 +88,7 @@ final class ImportCoordinator {
         mounted.removeValue(forKey: key)
         jobs.removeAll { $0.device == key }
         if activeDevice == key { transfer?.cancel() }
-        if idleDevice == key { cancelCountdown() }
+        if idleCandidate?.camera.id == key { cancelCountdown() }
     }
 
     func resume(manual: Bool = false) {
@@ -100,10 +100,10 @@ final class ImportCoordinator {
     }
 
     func cancelCountdown() {
+        idleCandidate = nil
         guard countdown != nil else { return }
         countdown?.cancel()
         countdown = nil
-        idleDevice = nil
         emit(.countdown(nil))
     }
 
@@ -141,6 +141,7 @@ final class ImportCoordinator {
             worker = nil
             if busy { emit(.busy(false)) }
             if !jobs.isEmpty { startWorker() }
+            else if !Task.isCancelled { startIdleCountdownIfNeeded() }
         }
         while !jobs.isEmpty && !Task.isCancelled {
             let work = jobs.removeFirst()
@@ -179,6 +180,8 @@ final class ImportCoordinator {
             activeDevice = nil
             transfer = nil
             guard !Task.isCancelled else { return }
+            // A rejected queue item can fail before the engine sends a start callback.
+            if camera == nil && !events.isEmpty { cancelCountdown() }
             emit(.finished(events, resuming: camera == nil, manual: manual))
             if let camera {
                 resume()
@@ -241,13 +244,21 @@ final class ImportCoordinator {
         }
 
         guard profiles.allSatisfy(\.autoEjectWhenNoMedia) else { return }
-        idleDevice = camera.id
+        // An empty camera scan also schedules a queue check. Give the user a
+        // full countdown only once that check has finished without a transfer.
+        idleCandidate = (camera, profiles)
+    }
+
+    private func startIdleCountdownIfNeeded() {
+        guard countdown == nil, let (camera, profiles) = idleCandidate else { return }
         countdown = Task { [weak self, idleDelay] in
             do { try await Task.sleep(for: idleDelay) } catch { return }
+            // A new network event can start another check during the delay.
+            await self?.waitForWork()
             guard let self, !Task.isCancelled, self.mounted[camera.id] == camera,
                   self.readyProfiles(for: camera) == profiles else { return }
             self.countdown = nil
-            self.idleDevice = nil
+            self.idleCandidate = nil
             self.emit(.countdown(nil))
             self.emit(.eject(camera, idle: true))
         }

@@ -114,7 +114,7 @@ struct OverviewHeading: View {
             return String(localized: "副本仍在此 Mac 上。目标可用后自动补传，无需连接相机。")
         }
         if model.activity == .complete { return model.detailText }
-        if let profile = model.primaryProfile, model.attached(to: profile) != nil { return model.detailText }
+        if let detail = model.attachedCameraDetail { return detail }
         return String(localized: "自动导入已开启。在相机上选择文件传输即可开始。")
     }
 }

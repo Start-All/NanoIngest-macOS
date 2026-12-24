@@ -134,10 +134,10 @@ struct TransferStatistics: Sendable {
         }
     }
 
-    mutating func finish(_ events: [TransferEvent], date: Date = Date()) {
+    mutating func finish(_ events: [TransferEvent], resuming: Bool = false, date: Date = Date()) {
         if startedAt == nil || finishedAt != nil {
             guard let first = events.first else { return }
-            begin(profileID: first.profileID, resuming: false, date: first.timestamp)
+            begin(profileID: first.profileID, resuming: resuming, date: first.timestamp)
         }
         failures = events.filter { $0.status == .failed }.count
         removedOriginals = events.filter { $0.sourceRemoval == .removed }.count

@@ -292,7 +292,7 @@ final class AppModel: ObservableObject {
                 refreshLedger()
             }
         case .finished(let events, let resuming, let manual):
-            statistics.finish(events)
+            statistics.finish(events, resuming: resuming)
             finish(events, resuming: resuming, manual: manual)
         case .countdown(let volume):
             waitingForEject = volume
