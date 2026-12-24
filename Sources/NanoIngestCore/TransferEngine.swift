@@ -3,6 +3,7 @@ import Foundation
 /// Public entry points share an exclusive session with ledger edits and resets.
 public actor TransferEngine {
     public typealias ProgressHandler = @Sendable (TransferProgress) -> Void
+    public typealias ReceiptHandler = @Sendable (ImportLedgerRecord) -> Void
     public typealias StartHandler = @Sendable (TransferStartContext) -> Void
 
     private let database: ImportDatabase
@@ -14,20 +15,22 @@ public actor TransferEngine {
     }
 
     public func processVolume(_ volume: VolumeDescriptor, configuration: AppConfiguration,
+                              onRecordStored: @escaping ReceiptHandler = { _ in },
                               progress: @escaping ProgressHandler,
                               onTransferStarted: @escaping StartHandler = { _ in }) async -> [TransferEvent] {
         await database.sessions.perform { [database] in
             var session = TransferSession(database: database, configuration: configuration,
-                                          progress: progress, started: onTransferStarted)
+                                          progress: progress, started: onTransferStarted, stored: onRecordStored)
             return await session.ingest(volume)
         }
     }
 
-    public func flushStaging(configuration: AppConfiguration, progress: @escaping ProgressHandler,
+    public func flushStaging(configuration: AppConfiguration, onRecordStored: @escaping ReceiptHandler = { _ in },
+                             progress: @escaping ProgressHandler,
                              onTransferStarted: @escaping StartHandler = { _ in }) async -> [TransferEvent] {
         await database.sessions.perform { [database] in
             var session = TransferSession(database: database, configuration: configuration,
-                                          progress: progress, started: onTransferStarted)
+                                          progress: progress, started: onTransferStarted, stored: onRecordStored)
             return await session.resume()
         }
     }
@@ -39,6 +42,7 @@ private struct TransferSession {
     let configuration: AppConfiguration
     let progress: TransferEngine.ProgressHandler
     let started: TransferEngine.StartHandler
+    let stored: TransferEngine.ReceiptHandler
     var gate = OneShotStartGate()
     var events = [TransferEvent]()
     var cleanup = SourceCleanup()
@@ -101,6 +105,7 @@ private struct TransferSession {
                 // A failed ledger write is not a NAS outage. Never stage a second copy here.
                 let row = plan.finalRecord(copied)
                 try await database.upsert(row)
+                stored(row)
                 let message = copied.status == .skipped
                     ? String(localized: "目标中已有文件，已按冲突规则跳过")
                     : String(localized: "已传输到目标")
@@ -143,6 +148,7 @@ private struct TransferSession {
         record.updatedAt = Date()
         do {
             try await database.upsert(record)
+            stored(record)
         } catch {
             // This private slot was just created. The original is still on the camera.
             if let stamp = try? copy.destination.stamp() {
@@ -189,7 +195,9 @@ private struct TransferSession {
             source = plan.input.url.path
             if gate.beginIfNeeded() { started(plan.startContext(pending: pending)) }
             let copy = try plan.copy(into: target, progress: progress)
-            try await database.upsert(plan.finalRecord(copy))
+            let row = plan.finalRecord(copy)
+            try await database.upsert(row)
+            stored(row)
             var message = copy.status == .skipped
                 ? String(localized: "目标中已有相同文件")
                 : String(localized: "已从本地待传区传输到目标")

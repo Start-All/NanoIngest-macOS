@@ -1,0 +1,100 @@
+import Foundation
+import NanoIngestCore
+
+/// Byte counters come from the transfer thread. Delayed UI delivery must not
+/// inflate throughput, and read-back must never inflate the imported byte count.
+struct TransferRate: Sendable {
+    struct Point: Identifiable, Equatable, Sendable {
+        let uptime: TimeInterval
+        let bytesPerSecond: Double
+        var id: TimeInterval { uptime }
+    }
+
+    private(set) var samples: [Point] = []
+    private var previous: TransferProgress?
+    private var intervalStart: TimeInterval?
+    private var accumulated = 0.0
+    static let horizon: TimeInterval = 30
+    var current: Double? { samples.last?.bytesPerSecond }
+
+    mutating func observe(_ update: TransferProgress, uptime: TimeInterval) {
+        guard let start = intervalStart, let old = previous else {
+            intervalStart = uptime
+            previous = update
+            return
+        }
+        guard uptime >= start else { return }
+        if update.profileID == old.profileID && update.filename == old.filename &&
+            update.writingToQueue == old.writingToQueue && (update.readBackBytes == nil) == (old.readBackBytes == nil) {
+            let offset = update.readBackBytes ?? update.completedBytes
+            let prior = old.readBackBytes ?? old.completedBytes
+            if offset > prior { accumulated += Double(offset - prior) }
+        }
+        previous = update
+        let elapsed = uptime - start
+        guard elapsed >= 0.4 else { return }
+        samples.append(Point(uptime: uptime, bytesPerSecond: accumulated / elapsed))
+        samples.removeAll { uptime - $0.uptime > Self.horizon }
+        accumulated = 0
+        intervalStart = uptime
+    }
+}
+
+struct TransferStatistics: Sendable {
+    private(set) var startedAt: Date?
+    private(set) var finishedAt: Date?
+    private(set) var profileID: UUID?
+    private(set) var resuming = false
+    private(set) var rate = TransferRate()
+    private(set) var imported = 0
+    private(set) var staged = 0
+    private(set) var skipped = 0
+    private(set) var matched = 0
+    private(set) var verified = 0
+    private(set) var failures = 0
+    private(set) var bytes: Int64 = 0
+    private(set) var recent: [ImportLedgerRecord] = []
+    var copies: Int { imported + staged }
+
+    mutating func begin(profileID: UUID, resuming: Bool, date: Date = Date()) {
+        self = TransferStatistics()
+        self.profileID = profileID
+        self.resuming = resuming
+        startedAt = date
+    }
+
+    mutating func observe(_ update: TransferProgress, uptime: TimeInterval) {
+        profileID = update.profileID ?? profileID
+        rate.observe(update, uptime: uptime)
+    }
+
+    /// Called after the ledger transaction succeeds, not on the final write
+    /// progress event. An exception during verification never counts as a copy.
+    mutating func stored(_ record: ImportLedgerRecord) {
+        profileID = record.profileID
+        switch record.status {
+        case .imported: imported += 1
+        case .staged: staged += 1
+        case .skipped:
+            skipped += 1
+            if record.copyCheck == .identical { matched += 1 }
+        case .failed: return
+        }
+        if record.status == .imported || record.status == .staged {
+            if record.copyCheck == .sha256 { verified += 1 }
+            let sum = bytes.addingReportingOverflow(record.sourceByteCount)
+            bytes = sum.overflow ? Int64.max : sum.partialValue
+        }
+        recent.insert(record, at: 0)
+        if recent.count > 5 { recent.removeLast() }
+    }
+
+    mutating func finish(_ events: [TransferEvent], date: Date = Date()) {
+        if startedAt == nil || finishedAt != nil {
+            guard let first = events.first else { return }
+            begin(profileID: first.profileID, resuming: false, date: first.timestamp)
+        }
+        failures = events.filter { $0.status == .failed }.count
+        finishedAt = date
+    }
+}

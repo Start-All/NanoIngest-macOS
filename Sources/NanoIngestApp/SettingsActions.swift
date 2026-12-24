@@ -50,6 +50,7 @@ extension AppModel {
                 telegramNotifiedMountPaths.removeAll()
                 ledgerIssue = nil
                 recentEvents = []
+                resetStatistics()
                 activity = .idle
                 progress = nil
                 telegramStatusText = String(localized: "尚未测试")

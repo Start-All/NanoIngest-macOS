@@ -10,7 +10,8 @@ final class ImportCoordinator {
         case checking(VolumeDescriptor, [IngestProfile])
         case checkingQueue
         case started(TransferStartContext, resuming: Bool)
-        case progress(TransferProgress)
+        case progress(TransferProgress, uptime: TimeInterval)
+        case stored(ImportLedgerRecord)
         case finished([TransferEvent], resuming: Bool, manual: Bool)
         case countdown(VolumeDescriptor?)
         case eject(VolumeDescriptor, idle: Bool)
@@ -22,7 +23,8 @@ final class ImportCoordinator {
     }
     private enum Callback {
         case start(TransferStartContext)
-        case progress(TransferProgress)
+        case progress(TransferProgress, uptime: TimeInterval)
+        case stored(ImportLedgerRecord)
     }
 
     private let engine: TransferEngine
@@ -178,13 +180,17 @@ final class ImportCoordinator {
         let (stream, continuation) = AsyncStream<Callback>.makeStream()
         let task = Task { [engine] in
             defer { continuation.finish() }
-            let progress: TransferEngine.ProgressHandler = { continuation.yield(.progress($0)) }
+            let progress: TransferEngine.ProgressHandler = {
+                continuation.yield(.progress($0, uptime: ProcessInfo.processInfo.systemUptime))
+            }
+            let receipt: TransferEngine.ReceiptHandler = { continuation.yield(.stored($0)) }
             let start: TransferEngine.StartHandler = { continuation.yield(.start($0)) }
             if let camera {
-                return await engine.processVolume(camera, configuration: snapshot, progress: progress,
-                                                  onTransferStarted: start)
+                return await engine.processVolume(camera, configuration: snapshot, onRecordStored: receipt,
+                                                  progress: progress, onTransferStarted: start)
             }
-            return await engine.flushStaging(configuration: snapshot, progress: progress, onTransferStarted: start)
+            return await engine.flushStaging(configuration: snapshot, onRecordStored: receipt,
+                                             progress: progress, onTransferStarted: start)
         }
         transfer = task
         for await signal in stream {
@@ -192,7 +198,8 @@ final class ImportCoordinator {
             case .start(let context):
                 if camera == nil { cancelCountdown() }
                 emit(.started(context, resuming: camera == nil))
-            case .progress(let sample): emit(.progress(sample))
+            case .progress(let sample, let uptime): emit(.progress(sample, uptime: uptime))
+            case .stored(let record): emit(.stored(record))
             }
         }
         return await task.value

@@ -42,6 +42,8 @@ final class AppModel: ObservableObject {
     @Published var detailText = String(localized: "连接并在 Osmo Nano 上选择文件传输")
     @Published var activity: ImportActivity = .idle
     @Published var progress: TransferProgress?
+    private(set) var statistics = TransferStatistics()
+    private var lastReceiptRefresh = -Double.infinity
     @Published var isWorking = false
     @Published var telegramStatusText = String(localized: "尚未测试")
     @Published var ruleAccess: [UUID: RuleAccess] = [:]
@@ -200,13 +202,24 @@ final class AppModel: ObservableObject {
             detailText = String(localized: "确认是否存在需要传输的新素材")
         case .checkingQueue: connectSMBIfNeeded()
         case .started(let context, let resuming):
+            statistics.begin(profileID: context.profileID, resuming: resuming)
             activity = resuming ? .resuming : .importing
             if resuming { announceResume(context) } else { deliver(composer.start(context)) }
             statusText = String(localized: "正在传输 \(context.filename)")
             detailText = context.profileName
-        case .progress(let sample):
+        case .progress(let sample, let uptime):
+            statistics.observe(sample, uptime: uptime)
             progress = sample
+        case .stored(let receipt):
+            statistics.stored(receipt)
+            progress = nil
+            let now = ProcessInfo.processInfo.systemUptime
+            if now - lastReceiptRefresh >= 1 {
+                lastReceiptRefresh = now
+                refreshLedger()
+            }
         case .finished(let events, let resuming, let manual):
+            statistics.finish(events)
             finish(events, resuming: resuming, manual: manual)
         case .countdown(let volume):
             waitingForEject = volume
@@ -251,6 +264,8 @@ final class AppModel: ObservableObject {
         }
         scheduleAccessCheck()
     }
+
+    func resetStatistics() { statistics = TransferStatistics() }
 
     func refreshLedger() {
         ledgerTask?.cancel()
