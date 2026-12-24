@@ -1,0 +1,144 @@
+<svg xmlns="http://www.w3.org/2000/svg" xmlns:xlink="http://www.w3.org/1999/xlink" width="1280" height="376" viewBox="0 0 1280 376" role="img" aria-labelledby="title description">
+  <title id="title">NanoIngest</title>
+  <desc id="description">A camera sends a clip through NanoIngest to a verified folder.</desc>
+  <defs>
+    <style>
+      .sky { fill: #eaf6ff }
+      .name { fill: #101f38 }
+      .ribbons { opacity: .78 }
+      .signal { color: #1474f8 }
+      .halo { opacity: .98 }
+      @media (prefers-color-scheme: dark) {
+        .sky { fill: #0b1c39 }
+        .name { fill: #f8fbff }
+        .ribbons { opacity: .45 }
+        .signal { color: #78c6ff }
+        .halo { opacity: .13 }
+      }
+    </style>
+    <clipPath id="frame"><rect width="1280" height="376" rx="32"/></clipPath>
+    <linearGradient id="sky" x1="0" y1="0" x2="1" y2=".24">
+      <stop stop-color="#557bfc" stop-opacity=".46"/><stop offset=".4" stop-color="#d0edff" stop-opacity=".1"/>
+      <stop offset=".64" stop-color="#d0edff" stop-opacity="0"/><stop offset="1" stop-color="#48b6ff" stop-opacity=".5"/>
+    </linearGradient>
+    <radialGradient id="glow">
+      <stop stop-color="white"/><stop offset="1" stop-color="white" stop-opacity="0"/>
+    </radialGradient>
+    <linearGradient id="wave" x1="0" y1="1" x2=".75" y2=".25">
+      <stop stop-color="#1776fa"/><stop offset=".55" stop-color="#69c9ff" stop-opacity=".48"/><stop offset="1" stop-color="white" stop-opacity=".04"/>
+    </linearGradient>
+    <linearGradient id="ice" x1="1" y1="1" x2=".26" y2=".28">
+      <stop stop-color="#3977ff"/><stop offset=".54" stop-color="#6fcbff" stop-opacity=".68"/><stop offset="1" stop-color="#ecfcff" stop-opacity="0"/>
+    </linearGradient>
+    <linearGradient id="rim" x2=".32" y2="1">
+      <stop stop-color="#909cac"/><stop offset=".22" stop-color="#374256"/><stop offset=".56" stop-color="#0c101b"/><stop offset="1" stop-color="#535e71"/>
+    </linearGradient>
+    <linearGradient id="body" x2=".88" y2="1">
+      <stop stop-color="#424c5b"/><stop offset=".46" stop-color="#202632"/><stop offset="1" stop-color="#0c111b"/>
+    </linearGradient>
+    <linearGradient id="metal" x1=".2" y1="0" x2=".72" y2="1">
+      <stop stop-color="#c2ccd5"/><stop offset=".22" stop-color="#444d5d"/><stop offset=".48" stop-color="#171b26"/><stop offset=".89" stop-color="#373f4c"/><stop offset="1" stop-color="#808895"/>
+    </linearGradient>
+    <radialGradient id="lens" cx=".45" cy=".53" r=".54">
+      <stop stop-color="#050915"/><stop offset=".4" stop-color="#070e22"/><stop offset=".6" stop-color="#1a3056"/>
+      <stop offset=".75" stop-color="#090b15"/><stop offset=".88" stop-color="#25324a"/><stop offset="1" stop-color="#05070d"/>
+    </radialGradient>
+    <linearGradient id="reflection" x2=".28" y2="1">
+      <stop stop-color="#adcafa"/><stop offset=".3" stop-color="#5487ff" stop-opacity=".7"/>
+      <stop offset="1" stop-color="#966dfe" stop-opacity=".06"/>
+    </linearGradient>
+    <linearGradient id="blue" x2=".12" y2="1">
+      <stop stop-color="#4b9bff"/><stop offset=".5" stop-color="#1572ff"/><stop offset="1" stop-color="#0064f5"/>
+    </linearGradient>
+    <linearGradient id="edge" x2=".28" y2="1">
+      <stop stop-color="#fff" stop-opacity=".84"/><stop offset=".5" stop-color="#edfaff" stop-opacity="0"/><stop offset="1" stop-color="#a2eaff" stop-opacity=".46"/>
+    </linearGradient>
+    <linearGradient id="arrow" x2=".2" y2="1">
+      <stop stop-color="#e0ffff"/><stop offset="1" stop-color="#a8f1ff"/>
+    </linearGradient>
+    <linearGradient id="paper" x2="0" y2="1">
+      <stop stop-color="#fff"/><stop offset="1" stop-color="#a6e0ff"/>
+    </linearGradient>
+    <linearGradient id="folder" x2=".16" y2="1">
+      <stop stop-color="#a4ecff"/><stop offset=".36" stop-color="#6acbff"/><stop offset="1" stop-color="#3094fc"/>
+    </linearGradient>
+    <linearGradient id="green" x2=".15" y2="1">
+      <stop stop-color="#50ebad"/><stop offset="1" stop-color="#05b469"/>
+    </linearGradient>
+    <filter id="shadow" x="-70%" y="-70%" width="240%" height="260%" color-interpolation-filters="sRGB">
+      <feDropShadow dx="0" dy="19" stdDeviation="17" flood-color="#063782" flood-opacity=".22"/>
+      <feDropShadow dx="0" dy="4" stdDeviation="4" flood-color="#092862" flood-opacity=".14"/>
+    </filter>
+    <filter id="smallShadow" x="-50%" y="-50%" width="210%" height="240%" color-interpolation-filters="sRGB">
+      <feDropShadow dx="0" dy="5" stdDeviation="5" flood-color="#021944" flood-opacity=".28"/>
+    </filter>
+    <g id="route" class="signal" fill="none" stroke="currentColor" stroke-linecap="round">
+      <path d="M0 0H86M157 0H252" stroke-width="3" stroke-dasharray="2 12" opacity=".65"/>
+      <path d="M101 -9l9 9-9 9" stroke-width="5" stroke-linejoin="round" opacity=".3"/>
+      <path d="M116 -9l9 9-9 9" stroke-width="5" stroke-linejoin="round" opacity=".65"/>
+      <path d="M131 -9l9 9-9 9" stroke-width="5" stroke-linejoin="round"/>
+    </g>
+  </defs>
+  <g clip-path="url(#frame)">
+    <rect class="sky" width="1280" height="376"/>
+    <rect width="1280" height="376" fill="url(#sky)"/>
+    <ellipse class="halo" cx="640" cy="160" rx="630" ry="372" fill="url(#glow)"/>
+    <g class="ribbons" stroke="#fff" stroke-width="1.6" stroke-opacity=".44">
+      <path d="M-10 8C120 205 331 375 676 413H-10Z" fill="url(#wave)"/>
+      <path d="M-10 171C184 173 325 359 613 400H-10Z" fill="url(#ice)" opacity=".7"/>
+      <path d="M-10 326C207 202 365 358 544 403H-10Z" fill="url(#wave)"/>
+      <path d="M760 394C1072 333 1153 69 1295 47V397Z" fill="url(#ice)"/>
+      <path d="M714 397C970 379 1054 174 1295 207V397Z" fill="url(#wave)" opacity=".84"/>
+      <path d="M871 394C1018 270 1222 315 1295 226V397Z" fill="url(#ice)"/>
+    </g>
+    <use xlink:href="#route" x="305" y="148"/>
+    <use xlink:href="#route" x="728" y="148"/>
+    <!-- Camera -->
+    <g transform="translate(212 182) rotate(-11)" filter="url(#shadow)">
+      <rect x="-66" y="-100" width="132" height="204" rx="34" fill="url(#rim)" stroke="#161e2c" stroke-width="2"/>
+      <rect x="-61" y="-98" width="122" height="195" rx="30" fill="url(#body)" stroke="url(#metal)" stroke-width="2"/>
+      <path d="M-38 -99h17l3 -6q1 -2 5 -2h26q4 0 5 2l3 6" fill="#525c6c" stroke="#222c37"/>
+      <rect x="-53" y="-90" width="106" height="178" rx="25" stroke="#69737e" stroke-opacity=".35" fill="none"/>
+      <g transform="translate(0 -32)">
+        <circle r="56" fill="#060912" filter="url(#smallShadow)"/>
+        <circle r="54" stroke="url(#metal)" stroke-width="3" fill="url(#body)"/>
+        <circle r="49" fill="#0b0f17" stroke="#030712" stroke-width="7" stroke-dasharray=".8 1.9"/>
+        <circle r="44.5" fill="#060810" stroke="url(#rim)" stroke-width="2"/>
+        <circle r="40.5" fill="url(#lens)" stroke="#1a1f2e" stroke-width="1.5"/>
+        <circle r="34.5" stroke="#67768f" stroke-opacity=".58" fill="none"/>
+        <circle r="18" stroke="#25598b" stroke-width="1.7" fill="#060717"/>
+        <circle r="14" fill="#030614" stroke="#161432" stroke-width="3"/>
+        <path d="M-31 -4a32 32 0 0 1 58 -12Q-10 -20 -21 14Q-28 9 -31 -4Z" fill="url(#reflection)"/>
+        <path d="M-15 25Q10 35 29 5A29 29 0 0 1 -15 25" fill="#48c8ff" opacity=".6"/>
+        <ellipse cx="-12" cy="-17" rx="8" ry="3.6" fill="#d7e8ff" opacity=".8" transform="rotate(-20 -12 -17)"/>
+        <circle cx="6" cy="7" r="4" fill="#6866f2" opacity=".46"/>
+        <circle cx="4" cy="5" r="1.8" fill="#82e8ff"/>
+      </g>
+      <circle cx="0" cy="41" r="2.5" fill="#7fffdc"/>
+      <rect x="-15" y="64" width="30" height="5" rx="2.5" fill="#070b13" stroke="url(#rim)"/>
+    </g>
+    <!-- The two layers of the macOS app icon -->
+    <g transform="translate(563 71)" filter="url(#shadow)">
+      <path d="M77 0C109 0 125 0 136 8Q146 15 150 28C154 39 154 53 154 77C154 109 154 125 146 136Q139 146 126 150C115 154 101 154 77 154S39 154 28 150Q15 146 8 136C0 125 0 109 0 77S0 29 8 18Q15 8 28 4C39 0 53 0 77 0Z" fill="url(#blue)" stroke="url(#edge)" stroke-width="2.5"/>
+      <g transform="scale(.15039)" filter="url(#smallShadow)" stroke="white" stroke-width="5">
+        <path fill="url(#arrow)" d="M700 292 A56 56 0 0 1 812 292 V732 A56 56 0 0 1 756 788 H522 A56 56 0 0 1 522 676 H700Z"/>
+        <path fill="#fff" d="M212 732V292 A56 56 0 0 1 305.501 250.410 L786.803 684.368 A56 56 0 0 1 711.801 767.548 L324 417.894 V732 A56 56 0 0 1 212 732Z"/>
+      </g>
+    </g>
+    <text class="name" x="640" y="308" font-family="-apple-system, BlinkMacSystemFont, 'Segoe UI', sans-serif" font-size="76" font-weight="700" letter-spacing="-1.6" text-anchor="middle">NanoIngest</text>
+    <!-- Destination and verification -->
+    <g transform="translate(1090 184) rotate(9)" filter="url(#shadow)">
+      <path d="M-108 -67q0 -19 19 -19h50c15 0 15 19 30 19h98q19 0 19 19V60q0 19 -19 19H-89q-19 0 -19 -19Z" fill="url(#blue)" stroke="url(#edge)" stroke-width="2"/>
+      <rect x="-96" y="-54" width="192" height="120" rx="10" fill="#95d9ff" transform="rotate(-8)"/>
+      <rect x="-93" y="-52" width="186" height="117" rx="10" fill="url(#paper)" transform="rotate(-4)"/>
+      <rect x="-98" y="-43" width="196" height="116" rx="10" fill="url(#paper)"/>
+      <rect x="-109" y="-32" width="218" height="113" rx="18" fill="url(#folder)" stroke="url(#edge)" stroke-width="2.2"/>
+      <path d="M-96 -31H96" stroke="#ddfbff" stroke-width="1.5" opacity=".8"/>
+      <g transform="translate(82 60) rotate(-9)" filter="url(#smallShadow)">
+        <circle r="40" fill="#f7fcff"/>
+        <circle r="35" fill="url(#green)"/>
+        <path d="M-15 0l10 11 21 -23" stroke="white" stroke-width="7.6" stroke-linecap="round" stroke-linejoin="round" fill="none"/>
+      </g>
+    </g>
+  </g>
+</svg>

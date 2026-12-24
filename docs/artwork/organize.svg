@@ -1,0 +1,9 @@
+<svg xmlns="http://www.w3.org/2000/svg" width="48" height="48" viewBox="0 0 48 48" fill="none">
+  <title>By date</title>
+  <style>@media (prefers-color-scheme: dark) { g { stroke: #60baff } }</style>
+  <rect x="1" y="1" width="46" height="46" rx="13" fill="#1683ff" opacity=".13"/>
+  <g stroke="#0674e9" stroke-width="2.15" stroke-linecap="round" stroke-linejoin="round">
+    <rect x="12" y="14" width="24" height="22" rx="4"/>
+    <path d="M18 12v5m12 -5v5m-18 4h24M18 26h1m5 0h1m5 0h.5M18 31h1m5 0h1"/>
+  </g>
+</svg>

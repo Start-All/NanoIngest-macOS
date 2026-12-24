@@ -1,0 +1,9 @@
+<svg xmlns="http://www.w3.org/2000/svg" width="48" height="48" viewBox="0 0 48 48" fill="none">
+  <title>Read-back verification</title>
+  <style>@media (prefers-color-scheme: dark) { g { stroke: #50d8aa } }</style>
+  <rect x="1" y="1" width="46" height="46" rx="13" fill="#00b477" opacity=".13"/>
+  <g stroke="#039260" stroke-width="2.15" stroke-linecap="round" stroke-linejoin="round">
+    <path d="M24 11q5 3 11 4v8q0 9 -11 14 -11 -5 -11 -14v-8q6 -1 11 -4Z"/>
+    <path d="m19 24 3.5 3.5 7 -7.5"/>
+  </g>
+</svg>

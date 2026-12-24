@@ -1,0 +1,9 @@
+<svg xmlns="http://www.w3.org/2000/svg" width="48" height="48" viewBox="0 0 48 48" fill="none">
+  <title>Offline queue</title>
+  <style>@media (prefers-color-scheme: dark) { g { stroke: #b199ff } }</style>
+  <rect x="1" y="1" width="46" height="46" rx="13" fill="#8366ff" opacity=".13"/>
+  <g stroke="#7650df" stroke-width="2.15" stroke-linecap="round" stroke-linejoin="round">
+    <path d="M18 32h-1a6 6 0 0 1 -1.5 -11.8 9 9 0 0 1 17.7 1A5.5 5.5 0 0 1 32 32h-2"/>
+    <path d="M24 36V23m-5 5 5 -5 5 5"/>
+  </g>
+</svg>
