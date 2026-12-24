@@ -1,6 +1,6 @@
 # 开发与反馈指南
 
-[报告问题](https://github.com/Start-All/NanoIngest-macOS/issues/new/choose) · [Contributing in English](docs/contributing.en.md) · [私密安全报告](SECURITY.md) · [开发历程](CHANGELOG.md)
+[报告问题](https://github.com/Start-All/NanoIngest-macOS/issues/new/choose) · [Contributing in English](docs/contributing.en.md) · [私密安全报告](SECURITY.md) · [开发历程](CHANGELOG.md) · [导入与恢复](docs/architecture.md)
 
 欢迎用中文或英文反馈。维护者 [@Start-All](https://github.com/Start-All) 负责本仓库的版本发布。请注明应用版本和构建号，尤其是 1.3.0 和 1.3.1 有多个不同快照。
 
@@ -14,22 +14,25 @@
 
 | 现象 | 代码入口 | 验证重点 |
 | --- | --- | --- |
-| 挂载后没有启动，或同一设备重复处理 | [VolumeMonitor](Sources/NanoIngestApp/VolumeMonitor.swift) · [VolumeDescriptionParser](Sources/NanoIngestCore/VolumeDescriptionParser.swift) | 挂载描述延迟到达、UUID 解析、卸载后重新连接 |
-| 网络卷重复打开或状态停在启动中 | [BonjourMonitor](Sources/NanoIngestApp/BonjourMonitor.swift) · [AppModel](Sources/NanoIngestApp/AppModel.swift) | 共享已挂载、重复权限检查、服务重新出现 |
+| 挂载后没有启动，或同一设备重复处理 | [ImportCoordinator](Sources/NanoIngestApp/ImportCoordinator.swift) · [VolumeMonitor](Sources/NanoIngestApp/VolumeMonitor.swift) · [VolumeDescriptionParser](Sources/NanoIngestCore/VolumeDescriptionParser.swift) | 挂载描述延迟到达、UUID 解析、卸载后重新连接 |
+| 网络卷重复打开或状态停在启动中 | [BonjourMonitor](Sources/NanoIngestApp/BonjourMonitor.swift) · [NetworkActions](Sources/NanoIngestApp/NetworkActions.swift) | 共享已挂载、重复权限检查、服务重新出现 |
 | 日期目录不对或文件名冲突 | [MediaDateReader](Sources/NanoIngestCore/MediaDateReader.swift) · [TemplateRenderer](Sources/NanoIngestCore/TemplateRenderer.swift) | 媒体时间、跨日时区、文件名与不安全路径 |
 | 重传、去重或待传区数据不一致 | [TransferEngine](Sources/NanoIngestCore/TransferEngine.swift) · [ImportDatabase](Sources/NanoIngestCore/ImportDatabase.swift) | 重复挂载、同名文件、离线后重新挂载、原路径覆盖 |
-| 通知乱序或内容缺失 | [AppModel](Sources/NanoIngestApp/AppModel.swift) · [TelegramClient](Sources/NanoIngestApp/TelegramClient.swift) | 设备挂载和任务开始分开验证，网络延迟不应阻塞弹出 |
+| 通知乱序或内容缺失 | [TelegramComposer](Sources/NanoIngestApp/TelegramComposer.swift) · [TelegramOutbox](Sources/NanoIngestApp/TelegramOutbox.swift) | 设备挂载和任务开始分开验证，网络延迟不应阻塞弹出 |
+| 界面切换或数字不一致 | [ImportMonitor](Sources/NanoIngestApp/Monitor/ImportMonitor.swift) · [TransferStatistics](Sources/NanoIngestApp/TransferStatistics.swift) · [LedgerProjection](Sources/NanoIngestApp/LedgerProjection.swift) | 空扫描、写入与回读切换、失败回退、筛选中的批量操作 |
 
-从 `main` 建立工作分支。`archive/2026-07-25` 用于查阅历史。修改数据处理逻辑时，在 [NanoIngestSelfTest](Sources/NanoIngestSelfTest/main.swift) 中用临时目录构造最小样例。提交时说明原有行为、改动后的结果和没有验证的硬件场景。
+请从 `main` 建立分支。`preview/0.2.0` 保留了 0.2.0 正式发布前的开发记录。`archive/2026-07-25` 用于查阅历史。在[核心测试](Tests/NanoIngestCoreTests)或[应用测试](Tests/NanoIngestAppTests)加入使用临时目录的最小复现，并保留原有 [NanoIngestSelfTest](Sources/NanoIngestSelfTest/main.swift) 用例。提交时说明原有行为、改动后的结果和没有验证的硬件场景。
 
 ## 本地验证
 
-在 macOS 上使用完整 Xcode。若 Xcode 在其他位置，请相应调整路径。
+在 macOS 上使用完整 Xcode 26 或更高版本。若 Xcode 在其他位置，请相应调整路径。
 
 ```sh
 export DEVELOPER_DIR=/Applications/Xcode.app/Contents/Developer
 xcrun swift --version
 python3 scripts/check-privacy.py
+xcrun swift scripts/check-demo.swift
+xcrun swift test
 xcrun swift run NanoIngestSelfTest
 catalog="$(mktemp -d)"
 xcrun swift build --product NanoIngest \
@@ -37,23 +40,24 @@ xcrun swift build --product NanoIngest \
   -Xswiftc -emit-localized-strings-path -Xswiftc "$catalog"
 xcrun swift scripts/check-localizations.swift "$catalog"
 zsh scripts/build-app.sh
-python3 scripts/check-package.py dist/NanoIngest-0.1.2.zip
+python3 scripts/check-package.py dist/NanoIngest-0.2.0.zip
 ```
 
-当前基线有 14 项自测。测试进程失败时会返回非零退出码。打包脚本读取 [Info.plist](Packaging/Info.plist) 中的版本，生成图标，构建应用并在解压后再次验签。签名前脚本会移除调试符号并拦截常见的本地构建路径。默认采用临时签名。已安装 Developer ID Application 证书时，可通过环境变量 `NANOINGEST_SIGNING_IDENTITY` 指定签名身份。是否完成公证需要单独核实。
+Build 17 包含 151 项 XCTest 单元测试和 14 项自测。测试进程失败时会返回非零退出码。打包脚本读取 [Info.plist](Packaging/Info.plist) 中的版本，生成图标，检查 ZIP 条目、资源与主程序权限，解压后再次验签。所有检查通过后才替换上一次构建的 ZIP。签名前脚本会移除调试符号并拦截常见的本地构建路径。默认采用临时签名。已安装 Developer ID Application 证书时，可通过环境变量 `NANOINGEST_SIGNING_IDENTITY` 指定签名身份。是否完成公证需要单独核实。
 
-[GitHub Actions](.github/workflows/ci.yml) 会对主分支提交和面向主分支的拉取请求运行以上检查。新增界面文字请用 `String(localized:)`，同步更新 [英文](Packaging/en.lproj) 和 [简体中文](Packaging/zh-Hans.lproj) 资源。保留格式参数。查看[模拟演示生成方法](docs/demo.md)可以检查文字排版。编译器导出的 `.stringsdata` 可能带有本地源码路径，请勿上传。
+[GitHub Actions](.github/workflows/ci.yml) 会检查 `main` 和 `preview/**` 的推送，以及面向 `main` 的拉取请求。新增界面文字请用 `String(localized:)`，同步更新 [英文](Packaging/en.lproj) 和 [简体中文](Packaging/zh-Hans.lproj) 资源。保留格式参数。查看[模拟演示生成方法](docs/demo.md)可以检查文字排版。编译器导出的 `.stringsdata` 可能带有本地源码路径，请勿上传。
 
 ### 推送前检查隐私
 
 暂存准备提交的文件后，在仓库根目录运行 `python3 scripts/check-privacy.py`。如需检查仓库外的发布草稿，将环境变量 `NOTES` 设为文件路径，再加上参数 `--notes "$NOTES"`。可以重复使用该参数，逐份检查草稿或日志。脚本只在本地读取 Git 暂存区和指定的文件，未暂存的内容不在检查范围内。
 
-检查项包括非示例 SMB 主机、内网地址、本机路径、设备标识、凭据和过时的项目链接。发现可疑文本时，脚本只输出 Git 对象短编号、行号和风险类型。将 `BLOB` 设为提示的编号，运行 `git ls-files --stage | grep "$BLOB"` 可在本机定位文件。请勿公开这条命令的输出。截图、动图及 ZIP 仍需单独复查。CI 在上传后才会复查文本，请在推送前先运行本地检查。
+检查项包括非示例 SMB 主机、内网地址、本机路径、设备标识、凭据和过时的项目链接。发现可疑文本时，脚本只输出 Git 对象短编号、行号和风险类型。将 `BLOB` 设为提示的编号，运行 `git ls-files --stage | grep "$BLOB"` 可在本机定位文件。请勿公开这条命令的输出。脚本还会核对 `docs/media` 中演示图片的文件格式、元数据和结尾，拒绝非预期的二进制文件。仍需人工查看画面，并使用 `scripts/check-package.py` 单独检查 ZIP。CI 在上传后复查，请在推送前先运行本地检查。
 
 ### 实机复核清单
 
 以下项目需要对应设备或服务。请在变更说明里分别标注通过、失败或未测试。
 
+- [ ] **概览切换**。空扫描保留概览，写入后显示进度，回读时显示校验，结束后自动恢复。停在账本时不能跳回概览。
 - [ ] **在线导入**。用独立目录导入一个已知文件。对来源与 NAS 副本分别运行 `shasum -a 256`，核对内容、日期路径和账本。
 - [ ] **重复挂载**。安全弹出后再次接入同一设备，确认不会又生成一份副本。
 - [ ] **离线补传**。默认模式下让测试共享离线，再接入含新素材的设备。确认账本显示待传，恢复挂载后检查 NAS 文件和暂存清理。

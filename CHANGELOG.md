@@ -1,18 +1,69 @@
 # NanoIngest 开发历程
 
-**[0.1.1 · Build 11](https://github.com/Start-All/NanoIngest-macOS/tree/0.1.1) 是正式版。** 早期开发使用 1.x 编号。正式打包时改为 0.1.1，内部构建号延续到 11。本仓库提供经过隐私处理的源码和重新打包的应用，保留开发时的版本号与构建号。
+**[0.2.0 · Build 17](https://github.com/Start-All/NanoIngest-macOS/releases/tag/0.2.0) 是最新正式版。** 早期开发使用 1.x 编号。正式打包时改为 0.1.1，内部构建号延续到 11。本仓库提供经过隐私处理的源码和重新打包的应用，保留开发时的版本号与构建号。
 
 The 1.x tags reconstruct one day of development. The [0.1.1 release](https://github.com/Start-All/NanoIngest-macOS/releases/tag/0.1.1) uses a new bundle identifier and a rebuilt app package. The source snapshots use generic examples and test identifiers.
 
 [English changelog](docs/changelog.en.md) · [使用指南](README.md)
+
+## 0.2.0 正式版 · Build 17
+
+[查看正式版](https://github.com/Start-All/NanoIngest-macOS/releases/tag/0.2.0) · [比较 0.1.1 与 0.2.0](https://github.com/Start-All/NanoIngest-macOS/compare/0.1.1...0.2.0) · [安装与升级](docs/guide.md#安装与升级)
+
+本版基于 [Preview 4 · Build 16](https://github.com/Start-All/NanoIngest-macOS/releases/tag/0.2.0-preview.4)，通过 151 项单元测试和 14 项自测。
+
+- 相比 0.1.1，界面新增英文，自动导入按所选文件夹检查权限，无需授予完全磁盘访问权限。
+- 概览集中显示相机、目标和待传文件。传输时显示进度、速率与校验结果。可在导入账本中搜索文件、查看副本校验记录或批量请求重传。
+- 关闭自动导入后，仍可手动检查。目标恢复可用时，已启用规则下的暂存文件可自动补传，无需重接相机。覆盖文件、补传和直传后自动删除原件前均需通过 SHA-256 回读校验。
+
+**升级前**，请完成待传任务，从菜单栏退出旧版，备份配置、账本和待传目录。各版本共用本地数据，请勿同时运行。连接相机前请核对原有的删除、覆盖和通知选项，升级后这些设置仍然生效。
+
+## 0.2.0 预发布版 · Build 16
+
+[查看预发布版](https://github.com/Start-All/NanoIngest-macOS/releases/tag/0.2.0-preview.4) · [比较 Build 15 与 16](https://github.com/Start-All/NanoIngest-macOS/compare/0.2.0-preview.3...0.2.0-preview.4) · [导入与恢复](docs/architecture.md)
+
+- 相机接入、权限刷新或扫描长文件名时，概览中的来源和目标卡片保持原位。重复收到同一设备的挂载通知时，界面不再短暂显示「未连接」。
+- 传输开始和结束时，概览各区域同步切换，避免卡片遮挡进度环。记录保存后显示「已写入账本」。
+- 每个文件的写入和回读分别绘制速率曲线。每个阶段结束时立即显示最终进度，避免动画延续到下一阶段。
+
+## 0.2.0 预发布版 · Build 15
+
+[查看预发布版](https://github.com/Start-All/NanoIngest-macOS/releases/tag/0.2.0-preview.3) · [比较 Build 14 与 15](https://github.com/Start-All/NanoIngest-macOS/compare/0.2.0-preview.2...0.2.0-preview.3) · [导入与恢复](docs/architecture.md)
+
+- 覆盖已有目标、从待传区写入目标和直传后自动删除原件前，强制执行 SHA-256 回读。重传时比对账本中已有的摘要。原件或目标变动、目录被替换或书签与所选路径不符时，中止有风险的操作并保留来源。
+- 防止目录模板或待传路径绕回相机。相机中途断开或清理失败时保留错误提示。同一轮后续补传成功不会盖掉之前的错误。
+- 修正同一秒内多条记录的排序。批量操作前会核对选择和列表是否仍然一致。暂停自动导入时保留已排队的手动检查。重置失败时尝试恢复配置，退出时等待传输及账本操作完成。
+- 侧边栏保留工作区与管理两组，设置和帮助固定在底部。工作区只列出概览、待传队列和导入账本。可从菜单栏的 NanoIngest 菜单打开「运行日志」。选中设置时整行高亮，右侧问号仍可单独打开帮助。切换页面或传输阶段时标题直接更新，进度环和数值继续平滑变化。调整账本行距和窄窗口中的队列布局，按规则显示启用状态与目标可用性。传输时显示当前规则与实际校验方式。
+- SMB 连接检查区分同名共享。编辑 Telegram 令牌或聊天 ID 后自动关闭发送，确认收件人后可重新开启。修复长消息截断及清理失败漏报。
+- 发布前检查模拟素材的元数据、应用包权限与可执行文件。新包通过验证后才替换已有 ZIP。通过严格并发检查、148 项单元测试和 14 项自测。
+
+## 0.2.0 预发布版 · Build 14
+
+[查看预发布版](https://github.com/Start-All/NanoIngest-macOS/releases/tag/0.2.0-preview.2) · [比较 Build 13 与 14](https://github.com/Start-All/NanoIngest-macOS/compare/0.2.0-preview.1...0.2.0-preview.2) · [动效演示](docs/demo.md)
+
+- 侧边栏选中背景跟随当前行。概览中的来源和目标在实际传输时移到进度下方，结束后返回原位。扫描和空闲时保留日常概览。
+- 圆环、百分比和字节数同步更新。切换文件、目标和回读阶段时重新起算，避免倒转和沿用旧速率。账本更新期间保留最后一次读数。
+- 只有本次导入的副本全部通过 SHA-256 校验且没有待传或错误时，概览才显示绿色完成勾。安全弹出和网络提示不会重放该反馈。
+- 支持 macOS「减弱动态效果」。启用后选中背景、进度和计数直接更新。导入规则与原件处理方式保持不变。
+
+## 0.2.0 预发布版 · Build 13
+
+[查看预发布版](https://github.com/Start-All/NanoIngest-macOS/releases/tag/0.2.0-preview.1) · [比较 Build 12 与 13](https://github.com/Start-All/NanoIngest-macOS/compare/0.1.2-preview.1...0.2.0-preview.1) · [导入过程与恢复](docs/architecture.md) · [双语演示](docs/demo.md)
+
+- 合并简单与高级模式。侧边栏按工作区和管理分组。平时的概览显示设备、目标、最近文件和队列。写入和回读时原地显示进度、速率、去向、校验结果和待处理项。
+- 分开控制接入时自动导入、手动扫描和补传。导入账本支持搜索、排序、分组、批量重传和查看校验依据。相机离线时待传队列仍可工作。
+- 复制前核对来源，使用独立临时文件，检查同名冲突并保留原目标。默认保留相机原件。如启用删除，需相关规则全部同意、直传写入、SHA-256 回读和记账成功。仅按名称跳过的暂存副本会保留。
+- 延续旧版配置、账本和去重键。新增可选的校验记录，旧记录缺失时标注为未记录。读取失败时保留原文件。更换版本前请退出应用并备份应用数据和待传目录。
+- 按所选目录检查读写权限，自动连接 SMB 和 Telegram 默认关闭。导出设置默认排除令牌和聊天 ID。旧设置中已启用的选项仍会生效。
+- 新增原生分层应用图标、中英文界面截图、队列演示和自动化测试。CI 检查导入兼容性、中断后恢复、权限、翻译、演示素材和应用包。真实相机、SMB、弹出及通知服务仍需实机验证。
 
 ## 0.1.2 预览版 · Build 12
 
 [查看预发布版](https://github.com/Start-All/NanoIngest-macOS/releases/tag/0.1.2-preview.1) · [比较 Build 11 与 12](https://github.com/Start-All/NanoIngest-macOS/compare/0.1.1...0.1.2-preview.1)
 
 - 菜单、规则、导入账本、错误、通知和系统权限说明支持英文与简体中文。保存导出文件前会提醒用户保护令牌、聊天 ID、路径和文件夹书签。
-- 增加双语使用与开发说明、[模拟演示](docs/demo.md)和[安全问题报告指南](SECURITY.md)。源码与新应用包附带 MIT 许可证。
-- 使用 GitHub Actions 检查 macOS 构建、自测、翻译参数、安装包内容和 ZIP 元数据。未改变配置格式或导入账本格式。0.1.1 仍是最新正式版。
+- 增加双语使用与开发说明、[模拟演示](https://github.com/Start-All/NanoIngest-macOS/blob/0.1.2-preview.1/docs/demo.md)和[安全问题报告指南](SECURITY.md)。源码与新应用包附带 MIT 许可证。
+- 使用 GitHub Actions 检查 macOS 构建、自测、翻译参数、安装包内容和 ZIP 元数据。未改变配置格式或导入账本格式。当时的正式版仍为 0.1.1。
 
 ## 2026-07-25 的开发记录
 

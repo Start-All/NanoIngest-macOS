@@ -10,17 +10,15 @@ mkdir -p "$out"
 out="$(cd "$out" && pwd)"
 cd "$scratch"
 cp "$root/Package.swift" .
-cp -R "$root/Sources" .
+cp -R "$root/Sources" "$root/Tests" .
 app=Sources/NanoIngestApp
-cat "$root/Tools/Demo/Model.swift" >> "$app/AppModel.swift"
-cat "$root/Tools/Demo/View.swift" >> "$app/ContentView.swift"
-# Use the same synthetic date for the rule preview and the ledger.
-sed -i '' 's/date: Date(),/date: Date(timeIntervalSince1970: 1767225600),/' "$app/ContentView.swift"
+cp "$root/Tools/Demo/Model.swift" "$app/SampleModel.swift"
+cp "$root/Tools/Demo/View.swift" "$app/PreviewFrame.swift"
 cp "$root/Tools/Demo/Render.swift" "$app/NanoIngestApp.swift"
-xcrun swift build --product NanoIngest
+bin="$(zsh "$root/scripts/link-app.sh" debug "$scratch/.build" "$root/Packaging/Info.plist")"
 bundle="$scratch/Preview.app/Contents"
 mkdir -p "$bundle/MacOS" "$bundle/Resources"
-cp "$(xcrun swift build --show-bin-path)/NanoIngest" "$bundle/MacOS/"
+cp "$bin" "$bundle/MacOS/"
 cp "$root/Packaging/Info.plist" "$bundle/"
 plutil -replace CFBundleIdentifier -string io.github.start-all.NanoIngest.Demo "$bundle/Info.plist"
 cp -R "$root/Packaging/"*.lproj "$bundle/Resources/"

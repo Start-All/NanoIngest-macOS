@@ -1,6 +1,12 @@
-// Appended to the temporary copy of ContentView to select a tab without a click.
-extension ContentView {
-    init(demoSection: String) {
-        _selection = State(initialValue: SidebarSection(rawValue: demoSection))
+import SwiftUI
+
+struct SampleContent: View {
+    let scene: String
+    let sampleLabel: String
+    var body: some View {
+        switch scene {
+        case "access": AccessView()
+        default: ImportWindow(subtitle: sampleLabel)
+        }
     }
 }

@@ -2,7 +2,7 @@ name: macOS build and tests
 
 on:
   push:
-    branches: [main]
+    branches: [main, "preview/**"]
   pull_request:
     branches: [main]
   workflow_dispatch:
@@ -26,10 +26,14 @@ jobs:
           persist-credentials: false
       - name: Check tracked text for private settings and stale project links
         run: python3 scripts/check-privacy.py
+      - name: Validate bilingual sample frames and embedded metadata
+        run: xcrun swift scripts/check-demo.swift
       - name: Show toolchain
         run: |
           xcodebuild -version
           xcrun swift --version
+      - name: Check import compatibility and recovery
+        run: xcrun swift test
       - name: Run transfer and ledger self-tests
         run: xcrun swift run NanoIngestSelfTest
       - name: Check English and Simplified Chinese against the compiled source

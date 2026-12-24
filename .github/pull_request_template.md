@@ -9,8 +9,9 @@
 ## 验证 / Verification
 
 - macOS、芯片和 Xcode / Environment
-- `xcrun swift run NanoIngestSelfTest` 结果 / Self-test result
+- `xcrun swift test` 和 `xcrun swift run NanoIngestSelfTest` 结果 / XCTest and self-test results
 - 实机检查及未覆盖场景 / Hardware checks and untested cases
-- 中英文界面与占位符检查（如适用） / Language and format checks, if applicable
+- 中英文界面、概览切换和模拟素材（如适用） / Languages, Overview transitions and synthetic media, if applicable
+- 本地隐私检查 / Local privacy review with `python3 scripts/check-privacy.py`
 
 <!-- 不要粘贴设置、设备标识、凭据或私人路径。Omit configuration, identifiers, credentials and private paths. -->

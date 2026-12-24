@@ -83,5 +83,9 @@ for language in ["en", "zh-Hans"] {
     require(sampleDate == (isEnglish ? "2026-01-09" : "2026年1月9日"), "Capture date mismatch")
     require(button == (isEnglish ? "Resume Now (2)" : "立即补传（2）"), "Queue label mismatch")
     require(status == (isEnglish ? "Transferring " : "正在传输 ") + filename, "Filename mismatch")
+    let one = String(localized: "1 个文件待补传", bundle: bundle)
+    let several = String(localized: "\(2) 个文件待补传", bundle: bundle)
+    require(one == (isEnglish ? "1 file waiting to transfer" : "1 个文件待补传"), "Singular mismatch")
+    require(several == (isEnglish ? "2 files waiting to transfer" : "2 个文件待补传"), "Plural mismatch")
 }
 print("Localized dates, queue counts and filenames passed.")
