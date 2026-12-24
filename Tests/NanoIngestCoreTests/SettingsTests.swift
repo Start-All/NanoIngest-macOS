@@ -7,12 +7,27 @@ final class SettingsTests: XCTestCase {
         let file = SettingsFile(url: f.root.appendingPathComponent("settings"))
         XCTAssertFalse(try file.load().notificationsEnabled)
         XCTAssertFalse(FileManager.default.fileExists(atPath: file.url.path))
-        for content in ["{", #"{"schemaVersion":99}"#] {
+        for content in ["{", "{}", #"{"unrelated":true}"#, #"{"schemaVersion":99,"profiles":[]}"#,
+                        #"{"schemaVersion":4,"profiles":null}"#, #"{"profiles":[],"stagingLimitGB":-1}"#] {
             let data = Data(content.utf8)
             try data.write(to: file.url)
             XCTAssertThrowsError(try file.load())
             XCTAssertEqual(try Data(contentsOf: file.url), data)
         }
+    }
+
+    func testInvalidSettingsCannotOverwriteAReadableBackup() throws {
+        let f = try ImportFixture()
+        let file = SettingsFile(url: f.root.appendingPathComponent("configuration.json"))
+        try file.save(f.configuration)
+        let original = try Data(contentsOf: file.url)
+        var invalid = f.configuration
+        invalid.stagingLimitGB = -1
+        XCTAssertThrowsError(try file.save(invalid))
+        invalid = f.configuration
+        invalid.profiles.append(invalid.profiles[0])
+        XCTAssertThrowsError(try file.save(invalid))
+        XCTAssertEqual(try Data(contentsOf: file.url), original)
     }
 
     func testPrivateSettingsAndOptInBackup() throws {
@@ -49,7 +64,8 @@ final class SettingsTests: XCTestCase {
         components.port = 4444
         XCTAssertNotEqual(share, SMBShare(try XCTUnwrap(components.string)))
         for bad in ["", "file:///Media", "https://nas.example/Media", "nas.example/", "nas.example/%2f",
-                    "nas.example/../Media", "nas.example:99999/Media"] {
+                    "nas.example/../Media", "nas.example:99999/Media", "nas.example%00/Media",
+                    "nas.example:9999999999999999999999999/Media", "nas.example:/Media"] {
             XCTAssertNil(SMBShare(bad))
         }
     }

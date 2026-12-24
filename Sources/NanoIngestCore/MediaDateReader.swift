@@ -5,7 +5,9 @@ import Foundation
 public enum MediaDateReader {
     private static let quickTimeEpoch: UInt64 = 2_082_844_800
     private static let filenamePattern = try? NSRegularExpression(
-        pattern: #"(?<!\d)(20\d{2})[-_]?([01]\d)[-_]?([0-3]\d)(?:[T_ -]?([0-2]\d)(?:[-_]?([0-5]\d))?(?:[-_]?([0-5]\d))?)?(?!\d)"#
+        // Capture invalid two-digit times too. Calendar validation must reject
+        // the whole timestamp rather than silently falling back to date-only noon.
+        pattern: #"(?<!\d)(20[0-9]{2})[-_]?([0-9]{2})[-_]?([0-9]{2})(?:[T_ -]?([0-9]{2})(?:[-_]?([0-9]{2}))?(?:[-_]?([0-9]{2}))?)?(?!\d)"#
     )
 
     public static func bestDate(for url: URL, strategy: FileDateStrategy) -> Date {

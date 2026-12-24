@@ -9,6 +9,7 @@ struct SourceCleanup {
         let stamp: FileStamp
 
         func checkedFile() throws -> MediaFile {
+            guard root.isCurrentRoot() else { throw MediaFile.changed }
             let file = try root.file(path)
             try file.requireUnchanged(stamp)
             return file
@@ -48,6 +49,7 @@ struct SourceCleanup {
             if Task.isCancelled { return }
             do {
                 for copy in candidate.copies {
+                    guard copy.root.isCurrentRoot() else { throw MediaFile.changedDestination }
                     try copy.root.file(copy.path).requireDestination(copy.stamp)
                 }
                 let file = try candidate.original.checkedFile()

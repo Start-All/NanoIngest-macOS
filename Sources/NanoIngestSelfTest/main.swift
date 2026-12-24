@@ -297,11 +297,8 @@ struct NanoIngestSelfTest {
                 ),
                 "目标文件不存在"
             )
-            try check(
-                !FileManager.default.contentsOfDirectorySafely(at: destination)
-                    .contains { $0.lastPathComponent.contains(".partial") },
-                "残留临时文件"
-            )
+            let contents = try FileManager.default.contentsOfDirectory(atPath: destination.path)
+            try check(!contents.contains { $0.hasSuffix(".partial") }, "残留临时文件")
 
             let duplicateStarts = LockedArray<TransferStartContext>()
             let second = await engine.processVolume(
@@ -795,13 +792,4 @@ private func appendUInt32(_ value: UInt32, to data: inout Data) {
     data.append(UInt8((value >> 16) & 0xFF))
     data.append(UInt8((value >> 8) & 0xFF))
     data.append(UInt8(value & 0xFF))
-}
-
-private extension FileManager {
-    func contentsOfDirectorySafely(at url: URL) -> [URL] {
-        (try? contentsOfDirectory(
-            at: url,
-            includingPropertiesForKeys: nil
-        )) ?? []
-    }
 }

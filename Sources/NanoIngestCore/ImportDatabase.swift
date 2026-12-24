@@ -88,8 +88,7 @@ public actor ImportDatabase {
     }
 
     public func stagedRecords(profileID: UUID) -> [ImportLedgerRecord] {
-        loadIfNeeded()
-        return index.rows.filter { $0.profileID == profileID && $0.status == .staged }
+        queue(for: [profileID])[profileID] ?? []
     }
 
     func queue(for profileIDs: Set<UUID>) -> [UUID: [ImportLedgerRecord]] {
@@ -109,7 +108,12 @@ public actor ImportDatabase {
         return index.rows.lazy.filter { $0.status == .staged && profileIDs.contains($0.profileID) }.count
     }
 
-    public func upsert(_ record: ImportLedgerRecord) throws {
+    public func upsert(_ record: ImportLedgerRecord) async throws {
+        try await sessions.perform { try await self.storeInSession(record) }
+    }
+
+    // The transfer engine already holds the session across its entire pass.
+    func storeInSession(_ record: ImportLedgerRecord) throws {
         _ = try change { candidate in
             try candidate.upsert(record)
             return 1

@@ -26,7 +26,7 @@ struct FileTransaction {
     let profile: IngestProfile
     let progress: TransferEngine.ProgressHandler
 
-    func copy(to target: MediaFile, retry: Bool, staging: Bool = false) throws -> CopyResult {
+    func copy(to target: MediaFile, retry: Bool, staging: Bool, resuming: Bool) throws -> CopyResult {
         try source.requireUnchanged(stamp)
         var destination = target
         var replacing: FileStamp?
@@ -70,23 +70,26 @@ struct FileTransaction {
                 }
             }
         }
-        let hash = try stream(source, matching: stamp, into: output, staging: staging, expected: expectedDigest)
+        // Never risk the old destination, a queued copy or a camera original
+        // on a write that hasn't been read back and checked.
+        let destructive = replacing != nil || resuming || (profile.deleteSourceAfterVerifiedImport && !staging)
+        let verification = destructive ? VerificationMode.sha256 : profile.verification
+        let hash = try stream(source, matching: stamp, into: output, staging: staging,
+                              verification: verification, expected: expectedDigest)
         try output.synchronize()
         let written = try FileStamp(output)
         try output.close()
         try temporary.requireDestination(written)
-        // Even if read-back was disabled, deletion of an original needs a verified copy.
-        let verification = profile.deleteSourceAfterVerifiedImport && !staging ? .sha256 : profile.verification
+        guard written.size == stamp.size else {
+            throw NanoIngestError.verificationFailed(String(localized: "文件大小不同"))
+        }
         let check: CopyCheck
         switch verification {
         case .none: check = .unchecked
-        case .size:
-            guard written.size == stamp.size else {
-                throw NanoIngestError.verificationFailed(String(localized: "文件大小不同"))
-            }
-            check = .size
+        case .size: check = .size
         case .sha256:
-            _ = try stream(temporary, matching: written, into: nil, staging: staging, expected: hash)
+            _ = try stream(temporary, matching: written, into: nil, staging: staging,
+                           verification: verification, expected: hash)
             check = .sha256
         }
         try source.requireUnchanged(stamp)
@@ -100,7 +103,8 @@ struct FileTransaction {
         guard let final = try? destination.stamp(), final.size == stamp.size else {
             throw MediaFile.changedDestination
         }
-        if final != written {
+        // A successful rename itself changes ctime on local filesystems.
+        if !final.sameFile(as: written) || final.modified != written.modified {
             guard try Self.hash(destination, matching: final) == hash else { throw MediaFile.changedDestination }
             try destination.requireDestination(final)
         }
@@ -111,7 +115,7 @@ struct FileTransaction {
     /// Use one bounded stream for writing and read-back. Never show the final
     /// read-back sample until the checksum matches the original.
     private func stream(_ file: MediaFile, matching identity: FileStamp, into output: FileHandle?,
-                        staging: Bool, expected: String) throws -> String {
+                        staging: Bool, verification: VerificationMode, expected: String) throws -> String {
         var completed: Int64 = 0
         var previous: Int64 = -1
         var lastUpdate = -Double.infinity
@@ -122,13 +126,14 @@ struct FileTransaction {
             progress(TransferProgress(profileName: profile.name, filename: source.name,
                                       completedBytes: output == nil ? stamp.size : completed, totalBytes: stamp.size,
                                       profileID: profile.id, writingToQueue: staging,
-                                      readBackBytes: output == nil ? completed : nil))
+                                      readBackBytes: output == nil ? completed : nil, verification: verification))
             lastUpdate = now
             previous = completed
         }
 
         report()
         let digest = try Self.hash(file, matching: identity) { data in
+            guard Int64(data.count) <= stamp.size - completed else { throw MediaFile.changed }
             try output?.write(contentsOf: data)
             completed += Int64(data.count)
             if completed < stamp.size { report() }

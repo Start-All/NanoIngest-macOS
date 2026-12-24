@@ -14,8 +14,11 @@ public struct SMBShare: Equatable, Sendable {
         guard !raw.isEmpty, !raw.contains("\\"), !raw.contains("\0") else { return nil }
         let text = raw.contains("://") ? raw : "smb://\(raw)"
         guard let parsed = URLComponents(string: text), parsed.scheme?.lowercased() == "smb",
-              let name = parsed.host?.lowercased(), !name.isEmpty,
+              parsed.rangeOfPort == nil || parsed.port != nil,
+              text.dropFirst("smb://".count).prefix(while: { !"/?#".contains($0) }).last != ":",
+              let name = parsed.percentEncodedHost?.removingPercentEncoding?.lowercased(), !name.isEmpty,
               name.rangeOfCharacter(from: .whitespacesAndNewlines) == nil,
+              name.rangeOfCharacter(from: .controlCharacters) == nil,
               name.rangeOfCharacter(from: CharacterSet(charactersIn: "@/\\?#")) == nil,
               let path = parsed.percentEncodedPath.split(separator: "/").first?.removingPercentEncoding,
               !path.isEmpty, path != ".", path != "..", !path.contains("/"), !path.contains("\\"),

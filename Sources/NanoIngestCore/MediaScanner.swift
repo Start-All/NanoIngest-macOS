@@ -1,3 +1,4 @@
+import Darwin
 import Foundation
 
 public extension IngestProfile {
@@ -13,7 +14,7 @@ public extension IngestProfile {
             && exact(source.volumeName, volume.volumeName)
             && contains(source.deviceVendor, volume.deviceVendor)
             && contains(source.deviceModel, volume.deviceModel)
-            && (!source.requireRemovable || volume.isRemovable != false)
+            && (!source.requireRemovable || volume.isRemovable == true)
             && (!source.requireUSB || contains("USB", volume.deviceProtocol))
     }
 }
@@ -22,8 +23,9 @@ struct CameraClip {
     let url: URL
     let relativePath: String
     let pathInFolder: String
-    let byteCount: Int64
-    let modifiedAt: Date
+    let stamp: FileStamp
+    var byteCount: Int64 { stamp.size }
+    var modifiedAt: Date { stamp.modified }
 }
 
 /// Discovery distinguishes an empty camera from an unreadable one. In particular,
@@ -31,6 +33,7 @@ struct CameraClip {
 struct MediaScanner {
     let root: MediaFolder
     private let prefix: [String]
+    private let rootComponents: [String]
     private let matcher: SourceMatcher
 
     init(volume: VolumeDescriptor, matcher: SourceMatcher) throws {
@@ -45,7 +48,10 @@ struct MediaScanner {
                 String(localized: "已授权的素材位置不属于当前连接的 Nano，请重新选择该设备的 DCIM 文件夹")
             )
         }
-        prefix = Array(location.pathComponents.dropFirst(mount.pathComponents.count))
+        // Distinct spellings of the same directory on a case-insensitive card
+        // must lead to one scan key and one deletion decision.
+        prefix = Array(actual.dropFirst(expected.count))
+        rootComponents = actual
         self.matcher = matcher
     }
 
@@ -76,26 +82,28 @@ struct MediaScanner {
 
     private func scan(_ folder: MediaFolder, extensions: Set<String>,
                       into found: inout [String: CameraClip]) throws {
-        let keys: Set<URLResourceKey> = [.isRegularFileKey, .fileSizeKey, .contentModificationDateKey,
-                                         .isSymbolicLinkKey]
+        let location = folder.url.resolvingSymlinksInPath()
+        guard location.pathComponents.starts(with: rootComponents), folder.isCurrentRoot() else {
+            throw MediaFolder.unsafePath
+        }
         var failure: Error?
-        guard let files = FileManager.default.enumerator(at: folder.url, includingPropertiesForKeys: Array(keys),
+        guard let files = FileManager.default.enumerator(at: location, includingPropertiesForKeys: [],
             options: [.skipsHiddenFiles, .skipsPackageDescendants],
             errorHandler: { _, error in failure = error; return false }) else {
             throw NanoIngestError.unsupportedSource(String(localized: "无法读取素材目录 \(folder.url.path)"))
         }
-        let components = root.url.pathComponents
-        for case let url as URL in files where extensions.contains(url.pathExtension.lowercased()) {
+        for case let url as URL in files {
             try Task.checkCancellation()
-            let metadata = try url.resourceValues(forKeys: keys)
-            guard metadata.isRegularFile == true, metadata.isSymbolicLink != true else { continue }
+            guard extensions.contains(url.pathExtension.lowercased()) else { continue }
             let pathComponents = url.standardizedFileURL.pathComponents
-            guard pathComponents.starts(with: components), let bytes = metadata.fileSize,
-                  let date = metadata.contentModificationDate else { throw MediaFolder.unsafePath }
-            let parts = Array(pathComponents.dropFirst(components.count))
+            guard pathComponents.starts(with: rootComponents) else { throw MediaFolder.unsafePath }
+            var info = stat()
+            guard lstat(url.path, &info) == 0 else { throw fileError() }
+            guard (info.st_mode & S_IFMT) == S_IFREG else { continue }
+            let parts = Array(pathComponents.dropFirst(rootComponents.count))
             let path = parts.joined(separator: "/")
             found[path] = CameraClip(url: url.standardizedFileURL, relativePath: (prefix + parts).joined(separator: "/"),
-                                     pathInFolder: path, byteCount: Int64(bytes), modifiedAt: date)
+                                     pathInFolder: path, stamp: try FileStamp(info))
         }
         if let failure { throw failure }
     }

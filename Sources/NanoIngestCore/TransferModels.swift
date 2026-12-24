@@ -162,6 +162,8 @@ public struct TransferProgress: Hashable, Sendable {
     public var writingToQueue: Bool
     /// Set while reading the destination back. Written bytes remain monotonic.
     public var readBackBytes: Int64?
+    /// The check selected for this write, including mandatory read-back on destructive operations.
+    public var verification: VerificationMode?
     /// No absolute path or private queue slot is included.
     public var destinationSubfolder: String = ""
 
@@ -172,7 +174,8 @@ public struct TransferProgress: Hashable, Sendable {
         totalBytes: Int64,
         profileID: UUID? = nil,
         writingToQueue: Bool = false,
-        readBackBytes: Int64? = nil
+        readBackBytes: Int64? = nil,
+        verification: VerificationMode? = nil
     ) {
         self.profileName = profileName
         self.filename = filename
@@ -181,6 +184,7 @@ public struct TransferProgress: Hashable, Sendable {
         self.profileID = profileID
         self.writingToQueue = writingToQueue
         self.readBackBytes = readBackBytes
+        self.verification = verification
     }
 }
 

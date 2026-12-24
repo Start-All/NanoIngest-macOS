@@ -46,7 +46,8 @@ final class MetadataTests: XCTestCase {
     }
 
     func testFilenameDatesRejectImpossibleValuesAndKeepLocalNoon() throws {
-        for name in ["2026-02-29.mov", "20260231_235959.mp4", "20260311_251200.MOV", "1202603110"] {
+        for name in ["2026-02-29.mov", "20260231_235959.mp4", "20260311_251200.MOV",
+                     "20260311_126000.mp4", "20260311_120060.mp4", "20260311_350000.mov", "1202603110"] {
             XCTAssertNil(MediaDateReader.dateFromFilename(name))
         }
         let leapDay = try XCTUnwrap(MediaDateReader.dateFromFilename("样片_2024-02-29.mp4"))

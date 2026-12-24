@@ -63,10 +63,14 @@ private struct TransferSession {
                     throw NanoIngestError.missingConfiguration(String(localized: "尚未选择目标文件夹"))
                 }
                 let target = try profile.transferMode == .alwaysStage ? nil : MediaFolder.destination(profile.destination)
-                try target?.ensureSeparate(from: volume)
+                // The folder template can enter the camera even when the
+                // selected destination itself is outside the mount.
+                let destination = target?.url ?? URL(fileURLWithPath: profile.destination.identity, isDirectory: true)
+                let boundary = try CameraBoundary(destination, volume: volume)
                 for clip in clips {
                     if Task.isCancelled { return events }
-                    await ingest(clip, scanner: scanner, profile: profile, volume: volume, target: target)
+                    await ingest(clip, scanner: scanner, profile: profile, volume: volume,
+                                 target: target, boundary: boundary)
                 }
             } catch {
                 cleanup.incompleteScan = true
@@ -79,7 +83,7 @@ private struct TransferSession {
     }
 
     private mutating func ingest(_ clip: CameraClip, scanner: MediaScanner, profile: IngestProfile,
-                                 volume: VolumeDescriptor, target: MediaFolder?) async {
+                                 volume: VolumeDescriptor, target: MediaFolder?, boundary: CameraBoundary) async {
         var current: ImportLedgerRecord?
         do {
             guard let plan = try await ImportPlan.camera(clip, in: scanner.root, volume: volume,
@@ -88,6 +92,7 @@ private struct TransferSession {
                 return
             }
             current = plan.record
+            try boundary.validate(plan.record.destinationRelativePath)
             if gate.beginIfNeeded() { started(plan.startContext(pending: 0)) }
             var reason = profile.transferMode == .alwaysStage
                 ? String(localized: "规则设置为总是先暂存")
@@ -104,7 +109,7 @@ private struct TransferSession {
             if let copied, let target {
                 // A failed ledger write is not a NAS outage. Never stage a second copy here.
                 let row = plan.finalRecord(copied)
-                try await database.upsert(row)
+                try await database.storeInSession(row)
                 stored(row)
                 let message = copied.status == .skipped
                     ? String(localized: "目标中已有文件，已按冲突规则跳过")
@@ -135,11 +140,13 @@ private struct TransferSession {
             throw NanoIngestError.stagingLimitExceeded
         }
         let url = try configuration.stagingFolder.resolvedURL()
-        try MediaFolder.ensureSeparate(url, from: volume)
+        guard configuration.stagingFolder.identifies(url) else { throw QueueRouteError.queue }
+        let boundary = try CameraBoundary(url, volume: volume)
         let queue = try MediaFolder(url, createQueue: true)
         // Conflict policies apply at the destination. Every pending transfer needs its own file.
         var record = plan.record
         let path = "\(record.profileID.uuidString)/\(UUID().uuidString)/\(record.destinationRelativePath)"
+        try boundary.validate(path)
         let copy = try plan.copy(into: queue, queuePath: path, progress: progress)
         record.status = .staged
         record.stagedRelativePath = path
@@ -147,7 +154,7 @@ private struct TransferSession {
         record.copyCheck = copy.check
         record.updatedAt = Date()
         do {
-            try await database.upsert(record)
+            try await database.storeInSession(record)
             stored(record)
         } catch {
             // This private slot was just created. The original is still on the camera.
@@ -170,7 +177,9 @@ private struct TransferSession {
             guard let records = groups[profile.id] else { continue }
             do {
                 guard let destination = try MediaFolder.destination(profile.destination) else { continue }
-                let queue = try MediaFolder(configuration.stagingFolder.resolvedURL())
+                let location = try configuration.stagingFolder.resolvedURL()
+                guard configuration.stagingFolder.identifies(location) else { throw QueueRouteError.queue }
+                let queue = try MediaFolder(location)
                 for record in records {
                     if Task.isCancelled { return events }
                     await resume(record, from: queue, into: destination, profile: profile, pending: pending)
@@ -194,7 +203,7 @@ private struct TransferSession {
             if gate.beginIfNeeded() { started(plan.startContext(pending: pending)) }
             let copy = try plan.copy(into: target, progress: progress)
             let row = plan.finalRecord(copy)
-            try await database.upsert(row)
+            try await database.storeInSession(row)
             var message = copy.status == .skipped
                 ? String(localized: "目标中已有相同文件")
                 : String(localized: "已从本地待传区传输到目标")
@@ -204,10 +213,11 @@ private struct TransferSession {
                 // The ledger write can suspend. If the published copy disappears
                 // in that interval, keep this job linked to its original queue file.
                 do {
+                    guard target.isCurrentRoot(), queue.isCurrentRoot() else { throw MediaFile.changedDestination }
                     let published = try target.file(row.destinationRelativePath)
                     try published.requireDestination(copy.destinationStamp)
                 } catch {
-                    try await database.upsert(record)
+                    try await database.storeInSession(record)
                     throw MediaFile.changedDestination
                 }
                 do {
@@ -237,13 +247,40 @@ private extension Error {
     }
 }
 
-private extension MediaFolder {
-    func ensureSeparate(from volume: VolumeDescriptor) throws { try Self.ensureSeparate(url, from: volume) }
+/// Validate both the base folder and the rendered route before writing.
+private struct CameraBoundary {
+    private let destination: URL
+    private let mount: [String]
+    private let depth: Int?
 
-    static func ensureSeparate(_ url: URL, from volume: VolumeDescriptor) throws {
-        let mount = volume.mountURL.resolvingSymlinksInPath().pathComponents
-        guard !url.resolvingSymlinksInPath().pathComponents.starts(with: mount) else {
-            throw NanoIngestError.destinationUnavailable(String(localized: "目标或暂存位置不能在源设备内"))
+    init(_ destination: URL, volume: VolumeDescriptor) throws {
+        self.destination = destination
+        mount = volume.mountURL.resolvingSymlinksInPath().pathComponents
+        // Foundation may leave every component unresolved if the last
+        // folder doesn't exist yet. Resolve the existing parent first so
+        // a queue behind an alias cannot be created on the camera.
+        var ancestor = destination
+        var missing = [String]()
+        while ancestor.pathComponents.count > 1 && !FileManager.default.fileExists(atPath: ancestor.path) {
+            missing.append(ancestor.lastPathComponent)
+            ancestor.deleteLastPathComponent()
         }
+        let base = ancestor.resolvingSymlinksInPath().pathComponents + missing.reversed()
+        guard !base.starts(with: mount) else { throw Self.overlap }
+        depth = mount.starts(with: base) ? mount.count - base.count : nil
+    }
+
+    func validate(_ path: String) throws {
+        guard let depth else { return }
+        let parents = try MediaFolder.components(path).dropLast()
+        guard parents.count >= depth else { return }
+        let candidate = parents.prefix(depth).reduce(destination) {
+            $0.appendingPathComponent($1, isDirectory: true)
+        }
+        guard candidate.resolvingSymlinksInPath().pathComponents != mount else { throw Self.overlap }
+    }
+
+    private static var overlap: NanoIngestError {
+        .destinationUnavailable(String(localized: "目标或暂存位置不能在源设备内"))
     }
 }

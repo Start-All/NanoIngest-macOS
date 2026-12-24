@@ -8,23 +8,28 @@ public enum PrivateFileStore {
         let directory = url.deletingLastPathComponent()
         try FileManager.default.createDirectory(at: directory, withIntermediateDirectories: true,
                                                 attributes: [.posixPermissions: 0o700])
-        let temporary = directory.appendingPathComponent(".nano-\(UUID().uuidString).tmp")
-        let fd = open(temporary.path, O_CREAT | O_EXCL | O_WRONLY | O_CLOEXEC, 0o600)
-        guard fd >= 0 else { throw POSIXError(POSIXErrorCode(rawValue: errno) ?? .EIO) }
-        let handle = FileHandle(fileDescriptor: fd, closeOnDealloc: true)
+        let folder = try MediaFolder(directory)
+        let temporary = MediaFile(folder: folder, name: ".nano-\(UUID().uuidString).tmp")
+        let handle = try temporary.openFile(create: true)
+        let created = try FileStamp(handle)
         var committed = false
         defer {
             if !committed {
                 try? handle.close()
-                try? FileManager.default.removeItem(at: temporary)
+                if let file = try? temporary.stamp(), file.sameFile(as: created) {
+                    try? temporary.remove(ifUnchanged: file)
+                }
             }
         }
         try handle.write(contentsOf: data)
         try handle.synchronize()
+        let written = try FileStamp(handle)
         try handle.close()
-        guard rename(temporary.path, url.path) == 0 else {
-            throw POSIXError(POSIXErrorCode(rawValue: errno) ?? .EIO)
-        }
+        guard folder.isCurrentRoot(), written.size == data.count else { throw CocoaError(.fileWriteUnknown) }
+        try temporary.requireDestination(written)
+        let name = url.lastPathComponent
+        guard !name.isEmpty, !name.contains("/"), !name.contains("\0") else { throw CocoaError(.fileWriteInvalidFileName) }
+        guard renameat(folder.descriptor, temporary.name, folder.descriptor, name) == 0 else { throw fileError() }
         committed = true
     }
 }

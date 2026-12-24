@@ -8,6 +8,18 @@ extension IngestProfile {
     }
 }
 
+extension FolderReference {
+    /// The bookmark in a restored settings file may point at another directory
+    /// despite carrying the same display path as a pending delivery.
+    func identifies(_ location: URL) -> Bool {
+        guard bookmarkData != nil else { return true }
+        guard identity.hasPrefix("/"), !identity.contains("\0") else { return false }
+        let expected = URL(fileURLWithPath: identity, isDirectory: true).standardizedFileURL
+        return expected.path == location.standardizedFileURL.path
+            || expected.resolvingSymlinksInPath().path == location.resolvingSymlinksInPath().path
+    }
+}
+
 public enum QueueRouteError: LocalizedError {
     case destination, queue
 

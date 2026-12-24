@@ -17,12 +17,27 @@ public struct SettingsFile: Sendable {
 
     public func read() throws -> AppConfiguration {
         let data = try Data(contentsOf: url)
-        var settings = try JSONDecoder().decode(AppConfiguration.self, from: data)
-        guard settings.schemaVersion <= AppConfiguration().schemaVersion else {
+        var settings = try JSONDecoder().decode(Document.self, from: data).settings
+        guard settings.schemaVersion <= AppConfiguration().schemaVersion, settings.stagingLimitGB >= 0 else {
             throw CocoaError(.coderReadCorrupt)
         }
         settings.smbURL = SMBShare(settings.smbURL)?.url.absoluteString ?? ""
         return settings
+    }
+
+    // AppConfiguration can decode partial model data for migrations. A saved
+    // document must still identify itself as a settings file with a rule list.
+    private struct Document: Decodable {
+        private enum Key: String, CodingKey { case profiles }
+        let settings: AppConfiguration
+
+        init(from decoder: Decoder) throws {
+            let root = try decoder.container(keyedBy: Key.self)
+            guard root.contains(.profiles), try !root.decodeNil(forKey: .profiles) else {
+                throw CocoaError(.coderReadCorrupt)
+            }
+            settings = try AppConfiguration(from: decoder)
+        }
     }
 
     public func save(_ settings: AppConfiguration) throws {
@@ -34,6 +49,10 @@ public struct SettingsFile: Sendable {
     }
 
     private func write(_ settings: AppConfiguration, includeTelegram: Bool) throws {
+        guard settings.schemaVersion <= AppConfiguration().schemaVersion, settings.stagingLimitGB >= 0,
+              Set(settings.profiles.map(\.id)).count == settings.profiles.count else {
+            throw CocoaError(.coderInvalidValue)
+        }
         var value = settings
         value.smbURL = SMBShare(value.smbURL)?.url.absoluteString ?? ""
         if !includeTelegram {

@@ -14,10 +14,7 @@ struct ImportPlan {
                        profile: IngestProfile, database: ImportDatabase) async throws -> Self? {
         let input = try root.file(clip.pathInFolder)
         let stamp = try input.stamp()
-        guard stamp.size == clip.byteCount,
-              abs(stamp.modified.timeIntervalSince(clip.modifiedAt)) < 0.001 else {
-            throw NanoIngestError.verificationFailed(String(localized: "读取时源文件发生变化，已保留原件"))
-        }
+        guard stamp == clip.stamp else { throw MediaFile.changed }
 
         let date = profile.dateStrategy == .modified ? clip.modifiedAt
             : MediaDateReader.bestDate(for: input, strategy: profile.dateStrategy)
@@ -37,7 +34,10 @@ struct ImportPlan {
         let record = ImportLedgerRecord(
             id: old?.id ?? UUID(), quickKey: key, profileID: profile.id, sourceDeviceName: volume.volumeName,
             sourceRelativePath: clip.relativePath, sourceByteCount: clip.byteCount, sourceModifiedAt: clip.modifiedAt,
-            contentSHA256: "", destinationIdentity: profile.destination.identity, destinationRelativePath: target,
+            // A retry can overwrite an existing copy. A reused camera path, size and
+            // whole-second timestamp alone do not identify the requested bytes.
+            contentSHA256: old?.contentSHA256 ?? "", destinationIdentity: profile.destination.identity,
+            destinationRelativePath: target,
             status: .imported, retryRequestedAt: old?.retryRequestedAt, mediaDate: date,
             mediaTimeZoneIdentifier: profile.timeZoneIdentifier
         )
@@ -71,7 +71,7 @@ struct ImportPlan {
             update.destinationSubfolder = folderName
             progress(update)
         }
-        return try transfer.copy(to: target, retry: retry, staging: queuePath != nil)
+        return try transfer.copy(to: target, retry: retry, staging: queuePath != nil, resuming: record.status == .staged)
     }
 
     func finalRecord(_ result: CopyResult) -> ImportLedgerRecord {

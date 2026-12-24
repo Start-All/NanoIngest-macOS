@@ -9,9 +9,6 @@ public enum VolumeDescriptionParser {
         if let value = value as? UUID {
             return value.uuidString
         }
-        if let value = value as? NSUUID {
-            return value.uuidString
-        }
         guard let value else { return "" }
 
         let coreFoundationValue = value as CFTypeRef

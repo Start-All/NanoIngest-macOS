@@ -72,6 +72,9 @@ final class MediaFolder {
         }
         do {
             let folder = try MediaFolder(reference.resolvedURL())
+            guard reference.identifies(folder.url) else {
+                throw NanoIngestError.destinationUnavailable(reference.displayPath)
+            }
             if faccessat(folder.descriptor, ".", W_OK, 0) != 0 {
                 throw NanoIngestError.destinationUnavailable(
                     String(localized: "\(folder.url.path) 存在，但 NanoIngest 没有写入权限")
@@ -107,6 +110,14 @@ final class MediaFolder {
         return MediaFile(folder: directory, name: names[names.count - 1])
     }
 
+    /// An open descriptor may outlive a replaced mount or directory. Before
+    /// deleting any file, require the selected root to still resolve to it.
+    func isCurrentRoot() -> Bool {
+        var selected = stat(), opened = stat()
+        return lstat(url.path, &selected) == 0 && fstat(descriptor, &opened) == 0
+            && selected.st_dev == opened.st_dev && selected.st_ino == opened.st_ino
+    }
+
     /// rmdir semantics prevent concurrent writers or unrelated contents being removed.
     func trimEmptyDirectories() {
         guard let parent, unlinkat(parent.descriptor, url.lastPathComponent, AT_REMOVEDIR) == 0 else { return }
@@ -119,6 +130,9 @@ struct FileStamp: Equatable {
     let modified: Date
     private let device: dev_t
     private let inode: ino_t
+    // Restoring a previous modification time does not restore the status-change time.
+    private let changeSeconds: Int
+    private let changeNanoseconds: Int
 
     init(_ handle: FileHandle) throws {
         var info = stat()
@@ -133,6 +147,8 @@ struct FileStamp: Equatable {
             + Double(info.st_mtimespec.tv_nsec) / 1_000_000_000)
         device = info.st_dev
         inode = info.st_ino
+        changeSeconds = info.st_ctimespec.tv_sec
+        changeNanoseconds = info.st_ctimespec.tv_nsec
     }
 
     func sameFile(as other: Self) -> Bool {
