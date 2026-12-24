@@ -27,10 +27,10 @@ Download `NanoIngest-0.2.1.zip` from the [0.2.1 release](https://github.com/Star
 
 ### Verify the Build 24 ZIP with SHA-256
 
-Run this command in the folder containing the ZIP under its original name. Expect `NanoIngest-0.2.1.zip: OK`. If verification fails, stop and download the file again from the [release page](https://github.com/Start-All/NanoIngest-macOS/releases/tag/0.2.1).
+This checksum covers the ZIP with the blue N-arrow icon. The `0.2.1` tag still contains the original icon and its earlier ZIP checksum. Run this command in the folder containing the ZIP under its original name. Expect `NanoIngest-0.2.1.zip: OK`. If verification fails, stop and download the file again from the [release page](https://github.com/Start-All/NanoIngest-macOS/releases/tag/0.2.1).
 
 ```sh
-echo '8b44b31c21a6eee0e1807332c37c87291e430afd406472ae3724d769a701e307  NanoIngest-0.2.1.zip' | shasum -a 256 -c -
+echo '5f9edd4b227ae22c4da5f2ef544cc744c00105a5767030303ea0e124ba27df1f  NanoIngest-0.2.1.zip' | shasum -a 256 -c -
 ```
 
 ## First import
@@ -126,7 +126,7 @@ Create a bot with `/newbot` in `@BotFather`. Keep its token private. Send `/star
 
 ## Build and test
 
-Run the following commands from the root of the `main` checkout. For the exact release source, use the [Build 24 tag](https://github.com/Start-All/NanoIngest-macOS/tree/0.2.1).
+Run the following commands from the root of the `main` checkout. The [Build 24 tag](https://github.com/Start-All/NanoIngest-macOS/tree/0.2.1) preserves the original code. To build that version with the new app icon, replace the entire `Packaging/NanoIngest.icon` directory in a clean checkout of the tag with [the icon from commit 60c780c](https://github.com/Start-All/NanoIngest-macOS/tree/60c780cf2b0fe6864371688826723ee5d0dc9b1d/Packaging/NanoIngest.icon) before building.
 
 [![Main branch build and tests](https://github.com/Start-All/NanoIngest-macOS/actions/workflows/ci.yml/badge.svg?branch=main)](https://github.com/Start-All/NanoIngest-macOS/actions/workflows/ci.yml?query=branch%3Amain)
 

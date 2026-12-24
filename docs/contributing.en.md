@@ -72,4 +72,5 @@ Record each relevant check as passed, failed or untested.
 1. Verify the release tag, build number and commit. Document user-visible changes, limitations and migration steps.
 2. Run the tests and relevant hardware checks. Review source, logs, screenshots and the final package for private data.
 3. Compute the SHA-256 of the exact ZIP. State the operating system, architecture, signing method and notarization status.
-4. Verify the tag target and uploaded digest. Keep 0.1.2 marked Latest. Mark 0.2.0, 0.2.1 and historical reconstructions as pre-releases and keep the original 0.2 ZIPs intact. Older build scripts can include local user and group IDs in ZIP headers. Never distribute their output without a fresh privacy review.
+4. Verify the tag target and uploaded digest. Keep 0.1.2 marked Latest. Mark 0.2.0, 0.2.1 and historical reconstructions as pre-releases. The 0.2.0 and 0.2.1 ZIPs were re-signed with the new app icon. Verify them against the SHA-256 on each release page. The original tags list the old checksums.
+5. Older build scripts can include local user and group IDs in ZIP headers. Never distribute their output without a fresh privacy review.

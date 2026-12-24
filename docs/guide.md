@@ -27,10 +27,10 @@
 
 ### 核对 Build 24 安装包的 SHA-256
 
-保留原文件名，在 ZIP 所在目录运行以下命令。校验成功会显示 `NanoIngest-0.2.1.zip: OK`。如果校验失败，请停止安装并从[发布页](https://github.com/Start-All/NanoIngest-macOS/releases/tag/0.2.1)重新下载。
+下方校验值适用于蓝色 N 形箭头图标的新安装包。`0.2.1` 标签中保留了旧图标和旧包的校验值。保留原文件名，在 ZIP 所在目录运行以下命令。校验成功会显示 `NanoIngest-0.2.1.zip: OK`。如果校验失败，请停止安装并从[发布页](https://github.com/Start-All/NanoIngest-macOS/releases/tag/0.2.1)重新下载。
 
 ```sh
-echo '8b44b31c21a6eee0e1807332c37c87291e430afd406472ae3724d769a701e307  NanoIngest-0.2.1.zip' | shasum -a 256 -c -
+echo '5f9edd4b227ae22c4da5f2ef544cc744c00105a5767030303ea0e124ba27df1f  NanoIngest-0.2.1.zip' | shasum -a 256 -c -
 ```
 
 ## 第一次导入
@@ -126,7 +126,7 @@ echo '8b44b31c21a6eee0e1807332c37c87291e430afd406472ae3724d769a701e307  NanoInge
 
 ## 从源码构建
 
-请在 `main` 分支的仓库根目录运行以下命令。如需构建发布时的代码，请使用 [Build 24 源码](https://github.com/Start-All/NanoIngest-macOS/tree/0.2.1)。
+请在 `main` 分支的仓库根目录运行以下命令。[Build 24 标签](https://github.com/Start-All/NanoIngest-macOS/tree/0.2.1)保留了原始代码。如需用该版本源码构建新图标版，请在刚检出的标签中，用[提交 60c780c 中的图标目录](https://github.com/Start-All/NanoIngest-macOS/tree/60c780cf2b0fe6864371688826723ee5d0dc9b1d/Packaging/NanoIngest.icon)完整替换 `Packaging/NanoIngest.icon`，再运行构建命令。
 
 [![主分支构建与测试](https://github.com/Start-All/NanoIngest-macOS/actions/workflows/ci.yml/badge.svg?branch=main)](https://github.com/Start-All/NanoIngest-macOS/actions/workflows/ci.yml?query=branch%3Amain)
 

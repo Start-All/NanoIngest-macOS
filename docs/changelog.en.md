@@ -24,6 +24,8 @@ Automatic import in 0.1.2 requires Full Disk Access. Use Quick Setup to select t
 - The native macOS appearance is on by default. Turn off **Use native macOS style** in **Settings → General** for the pale blue sidebar and larger headings from 0.2.0.
 - The window resizes down to 680 × 470 points. The sidebar adapts to the available width and remembers when you hide it manually. The search field stays in place when switching between Transfer Queue and Import Ledger.
 
+**App icon update** · The 0.2.1 ZIP was re-signed with the blue N-arrow icon. The executable code, menu bar icon and build number are unchanged. Use the [updated checksum on the release page](https://github.com/Start-All/NanoIngest-macOS/releases/tag/0.2.1).
+
 Build 24 passed 171 unit tests and 14 self-tests. It reads settings saved by 0.2.0 but does not migrate 0.1.x settings.
 
 ## 0.2.0 experimental prerelease · Build 17
@@ -33,6 +35,8 @@ Build 24 passed 171 unit tests and 14 self-tests. It reads settings saved by 0.2
 - Overview shows the camera, destination and queued files. During a transfer it shows progress, speed and verification results. Import Ledger supports search, verification details and batch retries.
 - Auto Import checks access to the folders you select. Manual scans and queue delivery remain available when automatic camera checks are off.
 - Queued files under enabled rules resume when the destination returns, even with the camera disconnected. Replacements, queue deliveries and direct copies followed by automatic deletion of originals require SHA-256 read-back.
+
+**App icon update** · The 0.2.0 ZIP was re-signed with the blue N-arrow icon. The executable code, menu bar icon and build number are unchanged. Use the [updated checksum on the release page](https://github.com/Start-All/NanoIngest-macOS/releases/tag/0.2.0).
 
 Build 17 passed 151 unit tests and 14 self-tests.
 
