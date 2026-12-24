@@ -90,6 +90,39 @@ final class LedgerProjectionTests: XCTestCase {
     }
 
     @MainActor
+    func testSharedBrowserNeverShowsTheOtherPagesRowsDuringNavigation() async {
+        let model = AppModel(preview: AppConfiguration(profiles: [profile]))
+        let imported = entry("Imported.mp4")
+        let staged = entry("Pending.mp4", status: .staged)
+        model.ledgerRecords = [imported, staged]
+        let state = LibraryState()
+        let results = BrowserResults()
+        state.navigate(.history)
+        let ledger = BrowserInput(model: model, state: state)
+        await results.update(from: model, state: state, input: ledger)
+        XCTAssertEqual(results.snapshot(for: state.screen).visible, [imported.id, staged.id])
+
+        state.selected = [.file(imported.id)]
+        state.inspector = true
+        state.navigate(.queue)
+        XCTAssertTrue(state.selected.isEmpty)
+        XCTAssertFalse(state.inspector)
+        XCTAssertTrue(results.snapshot(for: state.screen).rows.isEmpty)
+        XCTAssertFalse(results.canEdit(model: model, state: state))
+        let queue = BrowserInput(model: model, state: state)
+        await results.update(from: model, state: state, input: queue)
+        XCTAssertEqual(results.snapshot(for: state.screen).visible, [staged.id])
+
+        state.inspect(imported)
+        XCTAssertTrue(results.snapshot(for: state.screen).rows.isEmpty)
+        await results.update(from: model, state: state, input: ledger)
+        await results.update(from: model, state: state, input: queue)
+        XCTAssertTrue(state.inspector)
+        XCTAssertEqual(state.selected, [.file(imported.id)])
+        XCTAssertEqual(results.snapshot(for: state.screen).visible, [imported.id, staged.id])
+    }
+
+    @MainActor
     func testCannotEditOldResultsWhileSearchOrLedgerChanges() async {
         let model = AppModel(preview: AppConfiguration(profiles: [profile]))
         let a = entry("A.mp4")

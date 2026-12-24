@@ -47,7 +47,7 @@ struct ImportBrowser: View {
     @Environment(\.interfaceMotion) private var motion
     @StateObject private var results = BrowserResults()
     @State private var columns = TableColumnCustomization<LedgerProjection.Row>()
-    @State private var presentation: BrowserPresentation?
+    let presentation: BrowserPresentation?
 
     private var compact: Bool { presentation == .compact }
     private var isLedger: Bool { state.screen == .history }
@@ -55,15 +55,14 @@ struct ImportBrowser: View {
     private var input: BrowserInput {
         BrowserInput(model: model, state: state)
     }
-    private var selection: LedgerProjection.Selection { results.snapshot.selection(for: state.selected) }
+    private var snapshot: LedgerProjection { results.snapshot(for: state.screen) }
+    private var selection: LedgerProjection.Selection { snapshot.selection(for: state.selected) }
     private var selectedFile: ImportLedgerRecord? {
         guard state.selected.count == 1, case .file(let id) = state.selected.first else { return nil }
-        return results.snapshot.record(id)
+        return snapshot.record(id)
     }
     private var editable: Bool { results.canEdit(model: model, state: state) }
 
-    // Measure the whole detail pane for the toolbar and inspector. Measuring
-    // the table here would switch presentations when the inspector opens.
     private func inspectorPresentation(_ style: BrowserPresentation) -> Binding<Bool> {
         Binding(
             get: { state.inspector && presentation == style && (style == .regular || state.sheet == nil) },
@@ -83,7 +82,7 @@ struct ImportBrowser: View {
                     .frame(width: space.size.width, height: space.size.height)
                     .font(.workspaceBody)
                     .environment(\.defaultMinListRowHeight, 28)
-                    .alternatingRowBackgrounds(results.snapshot.rows.isEmpty ? .disabled : .enabled)
+                    .alternatingRowBackgrounds(snapshot.rows.isEmpty ? .disabled : .enabled)
                     .overlay { placeholder }
             }
             footer
@@ -92,9 +91,7 @@ struct ImportBrowser: View {
             ImportInspector(file: selectedFile, count: selection.all.count)
                 .inspectorColumnWidth(min: 244, ideal: 282, max: 440)
         }
-        .onGeometryChange(for: BrowserPresentation?.self) {
-            BrowserPresentation(width: $0.size.width, previous: presentation)
-        } action: { if let value = $0 { presentation = value } }
+        .onChange(of: state.screen) { results.confirmation = nil }
         .onChange(of: state.sheet?.id) {
             if compact && state.sheet != nil { state.inspector = false }
         }
@@ -114,7 +111,7 @@ struct ImportBrowser: View {
     }
 
     private func table(_ tableLayout: BrowserColumns, nameLimit: CGFloat) -> some View {
-        Table(results.snapshot.rows, children: \.children, selection: $state.selected,
+        Table(snapshot.rows, children: \.children, selection: $state.selected,
               sortOrder: $state.query.ordering, columnCustomization: $columns) {
             TableColumn("名称", value: \.name) { row in
                 HStack(spacing: 7) {
@@ -166,7 +163,7 @@ struct ImportBrowser: View {
         .contextMenu(forSelectionType: LedgerProjection.Item.ID.self) { ids in
             if !ids.isEmpty { actions(for: ids) }
         } primaryAction: { ids in
-            if ids.count == 1, case .file(let id) = ids.first, let file = results.snapshot.record(id) {
+            if ids.count == 1, case .file(let id) = ids.first, let file = snapshot.record(id) {
                 model.reveal(file)
             }
         }
@@ -179,7 +176,7 @@ struct ImportBrowser: View {
 
     @ViewBuilder
     private var placeholder: some View {
-        if results.snapshot.rows.isEmpty {
+        if snapshot.rows.isEmpty {
             if results.displayed != input {
                 ProgressView().controlSize(.small)
             } else if model.ledgerIssue != nil {
@@ -212,24 +209,24 @@ struct ImportBrowser: View {
 
     @ToolbarContentBuilder
     private var tools: some ToolbarContent {
-        if isLedger && !compact {
-            ToolbarItem(placement: .principal) {
-                filterPicker.pickerStyle(.menu).fixedSize().help("筛选状态")
-            }
-        }
-        ToolbarItemGroup(placement: .primaryAction) {
-            if compact {
-                if isLedger {
+        // Keep the shared actions in their own group. Inserting a filter into
+        // that group or the principal slot makes AppKit rebuild or shift them.
+        if isLedger {
+            ToolbarItem(placement: compact ? .navigation : .primaryAction) {
+                if compact {
                     Menu("筛选状态", systemImage: state.query.filter == .all
                          ? "line.3.horizontal.decrease.circle" : "line.3.horizontal.decrease.circle.fill") {
                         filterPicker.pickerStyle(.inline)
                     }
                     .menuIndicator(.hidden)
                     .help(state.query.filter.title)
+                } else {
+                    filterPicker.pickerStyle(.menu).fixedSize().help("筛选状态")
                 }
-            } else {
-                browserCommands
             }
+        }
+        ToolbarItemGroup(placement: .primaryAction) {
+            if !compact { browserCommands }
             Menu("更多操作", systemImage: "ellipsis.circle") {
                 if compact {
                     browserCommands
@@ -284,8 +281,8 @@ struct ImportBrowser: View {
 
     @ViewBuilder
     private func actions(for ids: Set<LedgerProjection.Item.ID>) -> some View {
-        let group = results.snapshot.selection(for: ids)
-        if ids.count == 1, case .file(let id) = ids.first, let file = results.snapshot.record(id) {
+        let group = snapshot.selection(for: ids)
+        if ids.count == 1, case .file(let id) = ids.first, let file = snapshot.record(id) {
             Button("在访达中显示", systemImage: "magnifyingglass") { model.reveal(file) }
             Button("文件信息", systemImage: "info.circle") {
                 state.selected = ids
@@ -313,7 +310,7 @@ struct ImportBrowser: View {
         HStack(spacing: compact ? 8 : 12) {
             Group {
                 if selection.all.isEmpty {
-                    Text(FileCount.text(results.snapshot.visible.count))
+                    Text(FileCount.text(snapshot.visible.count))
                 } else {
                     Text("已选择 \(selection.all.count) 个文件")
                 }

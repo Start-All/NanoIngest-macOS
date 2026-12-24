@@ -59,6 +59,7 @@ struct ImportWindow: View {
     @EnvironmentObject private var model: AppModel
     @EnvironmentObject private var state: LibraryState
     @State private var sidebar = SidebarPresentation()
+    @State private var browserPresentation: BrowserPresentation?
 
     var subtitle: String? = nil
 
@@ -73,8 +74,13 @@ struct ImportWindow: View {
             WorkspaceSidebar()
                 .navigationSplitViewColumnWidth(min: 176, ideal: 215, max: 280)
         } detail: {
-            page
+            // Keep measuring the whole detail pane, even on non-browser pages.
+            // The toolbar then has the right layout before the ledger appears.
+            ZStack { page }
                 .frame(maxWidth: .infinity, maxHeight: .infinity)
+                .onGeometryChange(for: BrowserPresentation?.self) {
+                    BrowserPresentation(width: $0.size.width, previous: browserPresentation)
+                } action: { if let value = $0 { browserPresentation = value } }
                 .navigationTitle(title)
                 .toolbar {
                     if #unavailable(macOS 15) {
@@ -117,10 +123,18 @@ struct ImportWindow: View {
 
     private var windowHeading: some View {
         HStack(spacing: 8) {
-            Text(title)
-                .font(.title2.weight(.semibold))
-                .accessibilityAddTraits(.isHeader)
-                .layoutPriority(1)
+            ZStack(alignment: .leading) {
+                if state.screen == .queue && browserPresentation == .compact {
+                    // Reserve the localized ledger heading plus its filter
+                    // (36 pt button and 4 pt gap) so search needn't expand.
+                    Text(Workspace.history.title)
+                        .padding(.trailing, 40)
+                        .hidden()
+                }
+                Text(title).accessibilityAddTraits(.isHeader)
+            }
+            .font(.title2.weight(.semibold))
+            .layoutPriority(1)
             if let subtitle {
                 Text(subtitle).font(.callout).foregroundStyle(.secondary)
             }
@@ -133,7 +147,7 @@ struct ImportWindow: View {
     @ViewBuilder private var page: some View {
         switch state.screen {
         case .monitor: ImportMonitor()
-        case .queue, .history: ImportBrowser().id(state.screen)
+        case .queue, .history: ImportBrowser(presentation: browserPresentation)
         case .rules: RuleSettings()
         case .preferences: PreferencesView()
         }
