@@ -90,8 +90,8 @@ private struct GeneralSettings: View {
                 .frame(maxWidth: .infinity, alignment: .leading)
             }.padding(.vertical, 5)
             Picker("界面样式", selection: $interfaceStyle) {
-                Text("macOS 原生").tag(InterfaceStyle.native)
-                Text("0.2.0 经典").tag(InterfaceStyle.classic)
+                Text("原生").tag(InterfaceStyle.native)
+                Text("雾蓝").tag(InterfaceStyle.classic)
             }
             .pickerStyle(.segmented)
             .accessibilityIdentifier("interfaceStyle")

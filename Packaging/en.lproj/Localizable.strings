@@ -440,8 +440,8 @@
 "清空设置和导入账本？" = "Clear settings and the import ledger?";
 "现在连接" = "Connect Now";
 "界面样式" = "Interface style";
-"macOS 原生" = "macOS Native";
-"0.2.0 经典" = "0.2.0 Classic";
+"原生" = "Native";
+"雾蓝" = "Blue Mist";
 "登录时启动" = "Launch at login";
 "目录模板" = "Folder template";
 "直传校验通过后删除" = "Delete after verified direct copy";
