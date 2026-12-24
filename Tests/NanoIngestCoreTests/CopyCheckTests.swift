@@ -62,7 +62,8 @@ final class CopyCheckTests: XCTestCase {
         try f.clip()
         f.profile.verification = .none
         f.profile.deleteSourceAfterVerifiedImport = true
-        _ = await f.importFiles()
+        let events = await f.importFiles()
+        XCTAssertEqual(events.compactMap(\.sourceRemoval), [.removed])
         let records = await f.database.ledgerSnapshot()
         XCTAssertEqual(records.first?.copyCheck, .sha256)
     }

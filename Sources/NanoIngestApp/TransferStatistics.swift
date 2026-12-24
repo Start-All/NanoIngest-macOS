@@ -7,6 +7,7 @@ struct TransferRate: Sendable {
     struct Point: Identifiable, Equatable, Sendable {
         let uptime: TimeInterval
         let bytesPerSecond: Double
+        let readBack: Bool
         var id: TimeInterval { uptime }
     }
 
@@ -15,7 +16,9 @@ struct TransferRate: Sendable {
     private var intervalStart: TimeInterval?
     private var accumulated = 0.0
     static let horizon: TimeInterval = 30
-    var current: Double? { samples.last?.bytesPerSecond }
+    private var reading: Bool { previous?.readBackBytes != nil }
+    var current: Double? { samples.last?.readBack == reading ? samples.last?.bytesPerSecond : nil }
+    var series: [Point] { samples.filter { $0.readBack == reading } }
 
     mutating func observe(_ update: TransferProgress, uptime: TimeInterval) {
         guard let start = intervalStart, let old = previous else {
@@ -24,8 +27,14 @@ struct TransferRate: Sendable {
             return
         }
         guard uptime >= start else { return }
+        if (update.readBackBytes != nil) != reading {
+            intervalStart = uptime
+            accumulated = 0
+            previous = update
+            return
+        }
         if update.profileID == old.profileID && update.filename == old.filename &&
-            update.writingToQueue == old.writingToQueue && (update.readBackBytes == nil) == (old.readBackBytes == nil) {
+            update.writingToQueue == old.writingToQueue {
             let offset = update.readBackBytes ?? update.completedBytes
             let prior = old.readBackBytes ?? old.completedBytes
             if offset > prior { accumulated += Double(offset - prior) }
@@ -33,7 +42,7 @@ struct TransferRate: Sendable {
         previous = update
         let elapsed = uptime - start
         guard elapsed >= 0.4 else { return }
-        samples.append(Point(uptime: uptime, bytesPerSecond: accumulated / elapsed))
+        samples.append(Point(uptime: uptime, bytesPerSecond: accumulated / elapsed, readBack: reading))
         samples.removeAll { uptime - $0.uptime > Self.horizon }
         accumulated = 0
         intervalStart = uptime
@@ -52,6 +61,8 @@ struct TransferStatistics: Sendable {
     private(set) var matched = 0
     private(set) var verified = 0
     private(set) var failures = 0
+    private(set) var removedOriginals = 0
+    private(set) var cleanupFailures = 0
     private(set) var bytes: Int64 = 0
     private(set) var recent: [ImportLedgerRecord] = []
     var copies: Int { imported + staged }
@@ -95,6 +106,8 @@ struct TransferStatistics: Sendable {
             begin(profileID: first.profileID, resuming: false, date: first.timestamp)
         }
         failures = events.filter { $0.status == .failed }.count
+        removedOriginals = events.filter { $0.sourceRemoval == .removed }.count
+        cleanupFailures = events.filter { $0.sourceRemoval == .failed }.count
         finishedAt = date
     }
 }

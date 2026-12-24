@@ -7,6 +7,10 @@ public enum TransferStatus: String, Codable, CaseIterable, Sendable {
     case failed
 }
 
+/// A cleanup result belongs to a camera file, even if several import rules
+/// produced copies. Only a successful unlink is counted as removal.
+public enum SourceRemoval: String, Codable, Sendable { case removed, failed }
+
 public struct TransferEvent: Codable, Identifiable, Hashable, Sendable {
     public var id: UUID
     public var timestamp: Date
@@ -21,6 +25,7 @@ public struct TransferEvent: Codable, Identifiable, Hashable, Sendable {
     public var mediaDate: Date?
     public var mediaTimeZoneIdentifier: String
     public var isRequestedRetry: Bool
+    public var sourceRemoval: SourceRemoval?
 
     public init(
         id: UUID = UUID(),
@@ -157,6 +162,8 @@ public struct TransferProgress: Hashable, Sendable {
     public var writingToQueue: Bool
     /// Set while reading the destination back. Written bytes remain monotonic.
     public var readBackBytes: Int64?
+    /// No absolute path or private queue slot is included.
+    public var destinationSubfolder: String = ""
 
     public init(
         profileName: String,

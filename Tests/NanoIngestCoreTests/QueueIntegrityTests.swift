@@ -119,6 +119,7 @@ final class QueueIntegrityTests: XCTestCase {
     func testProgressIdentifiesTheActualRouteAndRule() async throws {
         let f = try ImportFixture(online: false)
         try f.clip()
+        f.profile.folderTemplate = "{yyyy}/{yyyy-MM-dd}"
         let samples = Recorder<TransferProgress>()
         _ = await f.engine.processVolume(f.volume, configuration: f.configuration,
                                          progress: { samples.add($0) })
@@ -127,5 +128,6 @@ final class QueueIntegrityTests: XCTestCase {
         try FileManager.default.createDirectory(at: f.share, withIntermediateDirectories: true)
         _ = await f.engine.flushStaging(configuration: f.configuration, progress: { samples.add($0) })
         XCTAssertEqual(samples.values.map(\.writingToQueue), [true, true, true, true, false, false, false, false])
+        XCTAssertEqual(Set(samples.values.map(\.destinationSubfolder)), ["2026/2026-01-01"])
     }
 }

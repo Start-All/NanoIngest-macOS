@@ -50,8 +50,10 @@ struct SourceCleanup {
                 for copy in candidate.copies { _ = try copy.checkedFile() }
                 let file = try candidate.original.checkedFile()
                 try file.remove(ifUnchanged: candidate.original.stamp)
+                events[candidate.eventIndex].sourceRemoval = .removed
                 events[candidate.eventIndex].message += String(localized: "；源文件已按设置删除")
             } catch {
+                events[candidate.eventIndex].sourceRemoval = .failed
                 events[candidate.eventIndex].message += String(localized: "；但无法删除源文件：\(error.localizedDescription)")
             }
         }

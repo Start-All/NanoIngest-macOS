@@ -63,8 +63,13 @@ struct ImportPlan {
     func copy(into folder: MediaFolder, queuePath: String? = nil,
               progress: @escaping TransferEngine.ProgressHandler) throws -> CopyResult {
         let target = try folder.file(queuePath ?? record.destinationRelativePath, createParents: true)
-        let transfer = FileTransaction(source: input, stamp: stamp, expectedDigest: record.contentSHA256,
-                                       profile: profile, progress: progress)
+        let folderName = (record.destinationRelativePath as NSString).deletingLastPathComponent
+        let transfer = FileTransaction(source: input, stamp: stamp,
+                                       expectedDigest: record.contentSHA256, profile: profile) { sample in
+            var update = sample
+            update.destinationSubfolder = folderName
+            progress(update)
+        }
         return try transfer.copy(to: target, retry: retry, staging: queuePath != nil)
     }
 
