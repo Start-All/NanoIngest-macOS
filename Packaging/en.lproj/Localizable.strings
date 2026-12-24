@@ -15,7 +15,7 @@
 "（%lld）" = " (%lld)";
 "立即补传%@" = "Resume Now%@";
 "移除记录" = "Remove";
-"%lld 个文件" = "Files (%lld)";
+"%lld 个文件" = "%lld files";
 "重新传输 %lld 个文件？" = "Retry selected files (%lld)?";
 "取消" = "Cancel";
 "已导入" = "Imported";
@@ -317,10 +317,8 @@
 "搜索" = "Search";
 "目标离线" = "Destination offline";
 "%lld / %lld 已通过 SHA-256" = "%lld of %lld passed SHA-256";
-"%lld 个文件 · %@" = "%lld files · %@";
-"%lld 个文件待补传" = "Files waiting to transfer: %lld";
-"%lld 个文件等待重传" = "Pending retries: %lld";
-"%lld 个文件，%lld 个内容相同" = "%lld files, %lld identical";
+"%lld 个文件待补传" = "%lld files waiting to transfer";
+"%lld 个文件等待重传" = "%lld pending retries";
 "%lld 条记录" = "%lld records";
 "Bonjour 服务名称" = "Bonjour service name";
 "SMB 地址" = "SMB address";
@@ -499,13 +497,13 @@
 "选择相机和目标文件夹，接入设备后会自动导入新视频。" = "Choose a camera folder and a destination to import new clips when your camera connects.";
 "选择相机文件夹" = "Choose Camera Folder";
 "队列为空。目标离线时，可以先把文件暂存在此 Mac 上。" = "The queue is empty. If the destination goes offline, clips can wait on this Mac.";
-"%lld 个大小一致" = "%lld size matched";
+"%lld 个大小一致" = "%lld verified by size";
 "%lld 个未回读" = "%lld without read-back";
 "%lld 个未记录" = "%lld unrecorded";
 "%lld 个通过 SHA-256" = "%lld SHA-256 verified";
 "正在更新导入账本" = "Updating the Import Ledger";
 "已导入 %lld 个文件" = "Imported %lld";
-"已按规则删除 %lld 个原件" = "Originals deleted by rule: %lld";
+"已按规则删除 %lld 个原件" = "%lld originals removed by rule";
 "已暂存 %lld 个文件" = "Queued %lld";
 "已补传 %lld 个文件" = "Resumed %lld";
 "已跳过 %lld 个文件" = "Skipped %lld";
@@ -517,3 +515,9 @@
 "请先在访达中确认设备已挂载，然后重试。" = "Make sure the device appears in Finder, then check again.";
 "请确认相机已进入文件传输模式，并检查导入规则中的设备匹配条件。" = "Make sure the camera is in file transfer mode and check the device settings in Import Rules.";
 "请选择已挂载相机或存储卡上的素材文件夹。" = "Choose a folder on a mounted camera or memory card.";
+"%lld / %lld 个内容相同" = "%lld of %lld identical";
+"1 个文件" = "1 file";
+"1 个文件待补传" = "1 file waiting to transfer";
+"1 个文件等待重传" = "1 pending retry";
+"1 条记录" = "1 record";
+"已按规则删除 1 个原件" = "1 original removed by rule";

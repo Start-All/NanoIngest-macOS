@@ -18,7 +18,7 @@ struct SessionSummary: View {
                 if stats.skipped > 0 {
                     Divider()
                     SummaryLabel(symbol: "forward.end", color: .secondary, title: String(localized: "已跳过"),
-                                 value: String(localized: "\(stats.skipped) 个文件，\(stats.matched) 个内容相同"))
+                                 value: String(localized: "\(stats.matched) / \(stats.skipped) 个内容相同"))
                 }
                 Divider()
                 SummaryLabel(symbol: "camera", color: sourceWarning ? .orange : .secondary,
@@ -42,7 +42,7 @@ struct SessionSummary: View {
         if stats.staged > 0 && stats.imported > 0 {
             return String(localized: "已导入 \(stats.imported) 个，已暂存 \(stats.staged) 个 · \(amount)")
         }
-        return String(localized: "\(stats.copies) 个文件 · \(amount)")
+        return FileCount.text(stats.copies) + " · " + amount
     }
 
     private var verification: String {
@@ -97,14 +97,14 @@ struct AttentionList: View {
                 if count > 0 {
                     if failures || model.blockingIssue != nil || model.automaticRules.isEmpty { Divider() }
                     let amount = FileSize.text(model.library.queuedBytes)
-                    action("tray", String(localized: "\(count) 个文件待补传"),
+                    action("tray", FileCount.queued(count),
                            String(localized: "已暂存在此 Mac · \(amount)")) {
                         Button("查看队列") { state.navigate(.queue) }
                     }
                 }
                 if model.library.cameraRetryCount > 0 {
                     if failures || count > 0 || model.automaticRules.isEmpty || model.blockingIssue != nil { Divider() }
-                    action("arrow.clockwise", String(localized: "\(model.library.cameraRetryCount) 个文件等待重传"),
+                    action("arrow.clockwise", FileCount.retry(model.library.cameraRetryCount),
                            String(localized: "重新连接原相机后，会替换对应的目标文件。")) {
                         Button("查看记录") { state.show(.retry) }
                     }

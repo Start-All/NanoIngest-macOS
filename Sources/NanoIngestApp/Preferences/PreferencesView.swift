@@ -98,7 +98,8 @@ private struct DataSettings: View {
                     .foregroundStyle(.orange).fixedSize(horizontal: false, vertical: true)
             }
             LabeledContent("导入账本") {
-                Text("\(model.ledgerRecords.count) 条记录").monospacedDigit()
+                Text(model.ledgerRecords.count == 1 ? String(localized: "1 条记录")
+                     : String(localized: "\(model.ledgerRecords.count) 条记录")).monospacedDigit()
             }
             QueueUsage()
             Button("打开应用数据文件夹", action: model.revealSupportFolder)

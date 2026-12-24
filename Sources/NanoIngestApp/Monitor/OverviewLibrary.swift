@@ -111,7 +111,7 @@ private struct QueueOverview: View {
                 Text("队列为空。目标离线时，可以先把文件暂存在此 Mac 上。")
                     .foregroundStyle(.secondary).fixedSize(horizontal: false, vertical: true)
             } else {
-                Text("\(count) 个文件待补传").font(.headline)
+                Text(FileCount.queued(count)).font(.headline)
                 Button("查看队列") { state.navigate(.queue) }
             }
             Spacer(minLength: 0)

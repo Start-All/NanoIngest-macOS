@@ -143,7 +143,11 @@ extension TransferStatistics {
         if staged > 0 { details.append(String(localized: "已暂存 \(staged) 个文件")) }
         if skipped > 0 { details.append(String(localized: "已跳过 \(skipped) 个文件")) }
         if copies > 0 { details.append(verificationSummary) }
-        if removedOriginals > 0 { details.append(String(localized: "已按规则删除 \(removedOriginals) 个原件")) }
+        if removedOriginals == 1 {
+            details.append(String(localized: "已按规则删除 1 个原件"))
+        } else if removedOriginals > 1 {
+            details.append(String(localized: "已按规则删除 \(removedOriginals) 个原件"))
+        }
         return details.joined(separator: " · ")
     }
 }

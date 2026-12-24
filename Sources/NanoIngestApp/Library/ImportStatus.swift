@@ -138,3 +138,19 @@ enum FileSize {
             : String(localized: "0 字节")
     }
 }
+
+/// English and Simplified Chinese have different singular forms. Keep the
+/// home page, live summary and ledger footer consistent when one file remains.
+enum FileCount {
+    static func text(_ count: Int) -> String {
+        count == 1 ? String(localized: "1 个文件") : String(localized: "\(count) 个文件")
+    }
+
+    static func queued(_ count: Int) -> String {
+        count == 1 ? String(localized: "1 个文件待补传") : String(localized: "\(count) 个文件待补传")
+    }
+
+    static func retry(_ count: Int) -> String {
+        count == 1 ? String(localized: "1 个文件等待重传") : String(localized: "\(count) 个文件等待重传")
+    }
+}

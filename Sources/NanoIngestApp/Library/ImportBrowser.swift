@@ -55,21 +55,21 @@ struct ImportBrowser: View {
                 }
                 .help(row.record?.destinationRelativePath ?? row.name)
             }
-            .width(min: 162, ideal: 262)
+            .width(min: 182, ideal: 290)
             .customizationID("file")
             TableColumn("状态", value: \.status) { row in
                 if let record = row.record {
                     ReceiptStatus(file: record)
                 } else if case .folder(let folder) = row.item {
-                    Text("\(folder.records.count) 个文件").foregroundStyle(.secondary)
+                    Text(FileCount.text(folder.records.count)).foregroundStyle(.secondary)
                 }
             }
-            .width(min: 102, ideal: 124)
+            .width(min: 105, ideal: 118, max: 145)
             .customizationID("status")
             TableColumn("位置", value: \.location) { row in
                 Text(row.location).lineLimit(1).truncationMode(.middle)
             }
-            .width(min: 82, ideal: 126)
+            .width(min: 82, ideal: 102, max: 210)
             .customizationID("location")
             TableColumn("大小", value: \.bytes) { row in
                 if let record = row.record {
@@ -77,15 +77,14 @@ struct ImportBrowser: View {
                         .frame(maxWidth: .infinity, alignment: .trailing)
                 }
             }
-            .width(min: 74, ideal: 84)
+            .width(min: 74, ideal: 84, max: 104)
             .customizationID("size")
             TableColumn("更新时间", value: \.updated) { row in
                 if let record = row.record {
-                    Text(record.updatedAt, format: .dateTime.year().month(.abbreviated).day().hour().minute())
-                        .lineLimit(1)
+                    ReceiptDate(date: record.updatedAt)
                 }
             }
-            .width(min: 105, ideal: 170)
+            .width(min: 105, ideal: 180, max: 215)
             .customizationID("updated")
         }
         .contextMenu(forSelectionType: LedgerProjection.Item.ID.self) { ids in
@@ -216,7 +215,7 @@ struct ImportBrowser: View {
     private var footer: some View {
         HStack(spacing: 12) {
             if selection.all.isEmpty {
-                Text("\(results.snapshot.visible.count) 个文件")
+                Text(FileCount.text(results.snapshot.visible.count))
             } else {
                 Text("已选择 \(selection.all.count) 个文件")
             }
@@ -244,5 +243,22 @@ struct ImportBrowser: View {
         .padding(.horizontal, 16)
         .frame(height: 34)
         .overlay(alignment: .top) { Divider() }
+    }
+}
+
+private struct ReceiptDate: View {
+    let date: Date
+
+    var body: some View {
+        ViewThatFits(in: .horizontal) {
+            Text(date, format: .dateTime.year().month(.abbreviated).day().hour().minute())
+                .fixedSize()
+            Text(date, format: .dateTime.year(.twoDigits).month(.twoDigits).day().hour().minute())
+                .fixedSize()
+            Text(date, format: .dateTime.year().month(.twoDigits).day())
+        }
+        .lineLimit(1)
+        .help(date.formatted(date: .long, time: .standard))
+        .accessibilityLabel(date.formatted(date: .long, time: .standard))
     }
 }

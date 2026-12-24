@@ -117,7 +117,17 @@ struct RenderImports {
                 }
                 snapshot(host.view)
             }
-            return bitmap.cgImage!
+            // Offscreen windows can leave transparent material at a pane
+            // boundary. Back the entire frame with the native canvas color.
+            let image = bitmap.cgImage!
+            let canvas = CGContext(data: nil, width: image.width, height: image.height, bitsPerComponent: 8,
+                                   bytesPerRow: 0, space: CGColorSpaceCreateDeviceRGB(),
+                                   bitmapInfo: CGImageAlphaInfo.noneSkipLast.rawValue)!
+            let bounds = CGRect(x: 0, y: 0, width: image.width, height: image.height)
+            canvas.setFillColor(NSColor.textBackgroundColor.cgColor)
+            canvas.fill(bounds)
+            canvas.draw(image, in: bounds)
+            return canvas.makeImage()!
         }
 
         func save(_ name: String, _ image: CGImage) {
