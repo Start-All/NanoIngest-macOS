@@ -1,6 +1,6 @@
 # NanoIngest · 导入演示
 
-[English](#english) · [中文使用指南](../README.md)
+[English](#english) · [返回首页](../README.md) · [中文使用指南](guide.md)
 
 [中文浅色 · MP4](https://github.com/Start-All/NanoIngest-macOS/releases/download/0.2.0-preview.3/NanoIngest-Motion-zh-Hans.mp4) · [English in Dark Mode · MP4](https://github.com/Start-All/NanoIngest-macOS/releases/download/0.2.0-preview.3/NanoIngest-Motion-en.mp4)
 
@@ -39,6 +39,8 @@ open "$out"
 脚本在临时目录构建独立入口，给两种语言各分配一个空数据目录。它只渲染当前进程创建的窗口，不截取桌面，也不启动相机监听、网络发现和通知。演示入口不随应用分发。检查脚本会核对文件、帧、时长和元数据。发布前还要人工检查画面中的文字和路径。
 
 ## English
+
+[Home](english.md) · [User guide](guide.en.md)
 
 [English in Dark Mode · MP4](https://github.com/Start-All/NanoIngest-macOS/releases/download/0.2.0-preview.3/NanoIngest-Motion-en.mp4) · [中文浅色 · MP4](https://github.com/Start-All/NanoIngest-macOS/releases/download/0.2.0-preview.3/NanoIngest-Motion-zh-Hans.mp4)
 
