@@ -26,6 +26,7 @@ struct ImportBrowser: View {
             if state.screen == .queue { QueueHeading() }
             table
                 .alternatingRowBackgrounds(results.snapshot.rows.isEmpty ? .disabled : .enabled)
+                .environment(\.defaultMinListRowHeight, 28)
                 .overlay { placeholder }
             footer
         }
@@ -239,7 +240,7 @@ struct ImportBrowser: View {
             }
         }
         .foregroundStyle(.secondary)
-        .font(.callout)
+        .font(.system(size: 13))
         .controlSize(.small)
         .padding(.horizontal, 16)
         .frame(height: 34)

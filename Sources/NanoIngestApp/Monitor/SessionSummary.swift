@@ -8,7 +8,7 @@ struct SessionSummary: View {
     let stats: TransferStatistics
 
     var body: some View {
-        VStack(alignment: .leading, spacing: compact ? 9 : 15) {
+        VStack(alignment: .leading, spacing: compact ? 9 : 13) {
             SectionHeading(title: title, link: String(localized: "查看记录")) { state.show(.all) }
             SummaryBlock {
                 SummaryLabel(symbol: stats.resuming ? "arrow.up" : "arrow.down", title: filedLabel, value: filedValue, count: stats.copies)
@@ -79,7 +79,7 @@ struct AttentionList: View {
     private var failures: Bool { model.activity == .issue || model.statistics.cleanupFailures > 0 }
 
     var body: some View {
-        VStack(alignment: .leading, spacing: compact ? 9 : 15) {
+        VStack(alignment: .leading, spacing: compact ? 9 : 13) {
             SectionHeading(title: String(localized: "待处理"))
             SummaryBlock {
                 if let issue = model.blockingIssue {
@@ -101,7 +101,10 @@ struct AttentionList: View {
                     let amount = FileSize.text(model.library.queuedBytes)
                     action("tray", FileCount.queued(count),
                            String(localized: "已暂存在此 Mac · \(amount)")) {
-                        Button("查看队列") { state.navigate(.queue) }
+                        Button { state.navigate(.queue) } label: {
+                            Text("查看队列").font(.system(size: 15))
+                                .padding(.horizontal, 6).padding(.vertical, 3)
+                        }
                     }
                 }
                 if model.library.cameraRetryCount > 0 {
@@ -123,17 +126,17 @@ struct AttentionList: View {
 
     private func action<Actions: View>(_ icon: String, _ heading: String, _ text: String,
                                        @ViewBuilder buttons: () -> Actions) -> some View {
-        HStack(spacing: 14) {
+        HStack(spacing: compact ? 12 : 16) {
             Image(systemName: icon)
-                .font(.system(size: 24, weight: .medium)).foregroundStyle(.orange).frame(width: 29)
+                .font(.system(size: compact ? 24 : 27, weight: .medium)).foregroundStyle(.orange).frame(width: 32)
                 .accessibilityHidden(true)
             VStack(alignment: .leading, spacing: 4) {
-                Text(heading).font(.system(size: 16, weight: .semibold))
-                Text(text).font(.system(size: 14)).foregroundStyle(.secondary).lineLimit(2).help(text)
+                Text(heading).font(.system(size: compact ? 16 : 19, weight: .semibold))
+                Text(text).font(.system(size: compact ? 14 : 16)).foregroundStyle(.secondary).lineLimit(2).help(text)
             }
             Spacer()
             buttons().fixedSize().controlSize(.large)
         }
-        .padding(.vertical, compact ? 10 : 14)
+        .padding(.vertical, compact ? 9 : 10)
     }
 }

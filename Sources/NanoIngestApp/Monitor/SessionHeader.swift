@@ -16,23 +16,23 @@ struct SessionHeader: View {
 
     var body: some View {
         GeometryReader { box in
-            let compact = box.size.width < 750
+            let compact = box.size.width < 805
             let diameter: CGFloat = compact ? 104 : short ? 116 : 142
-            HStack(spacing: compact ? 14 : 19) {
+            HStack(spacing: compact ? 13 : 17) {
                 TransferReadout(sample: sample) { fraction, bytes in
-                    HStack(spacing: compact ? 14 : 19) {
+                    HStack(spacing: compact ? 13 : 17) {
                         FileGauge(progress: sample, size: diameter, fraction: fraction)
-                        VStack(alignment: .leading, spacing: compact ? 9 : 12) {
+                        VStack(alignment: .leading, spacing: compact ? 9 : 10) {
                             Text(headline)
-                                .font(.system(size: compact ? 21 : 27, weight: .bold))
+                                .font(.system(size: compact ? 24 : 31, weight: .bold))
                                 .lineLimit(2).minimumScaleFactor(0.78)
                                 .accessibilityAddTraits(.isHeader)
                             Text(sample.filename)
-                                .font(.system(size: compact ? 14 : 16)).lineLimit(1)
-                                .truncationMode(.middle).help(sample.filename)
+                                .font(.system(size: compact ? 15 : 18)).lineLimit(1)
+                                .minimumScaleFactor(0.88).truncationMode(.middle).help(sample.filename)
                             let done = FileSize.text(bytes)
                             Text("\(done) / \(FileSize.text(sample.totalBytes))")
-                                .font(.system(size: compact ? 14 : 16))
+                                .font(.system(size: compact ? 15 : 18))
                                 .foregroundStyle(.secondary).monospacedDigit()
                                 .lineLimit(1).minimumScaleFactor(0.8)
                         }
@@ -46,7 +46,7 @@ struct SessionHeader: View {
                 RatePlot(rate: rate, measuring: !recording)
                     .id(rate.reading)
                     .transition(.identity)
-                    .frame(width: box.size.width * (compact ? 0.385 : 0.482))
+                    .frame(width: box.size.width * (compact ? 0.385 : 0.478))
             }
         }
         .frame(height: short ? 128 : 158)
@@ -69,7 +69,7 @@ private struct FileGauge: View {
                 .stroke(tint, style: StrokeStyle(lineWidth: size * 0.077, lineCap: .round))
                 .rotationEffect(.degrees(-90))
             Text(TransferProgress.displayedFraction(fraction), format: .percent.precision(.fractionLength(0)))
-                .font(.system(size: size * 0.262, weight: .bold))
+                .font(.system(size: size * 0.25, weight: .bold))
                 .monospacedDigit()
                 .minimumScaleFactor(0.72)
                 .lineLimit(1)
@@ -98,7 +98,7 @@ private struct RatePlot: View {
         let maxRate = max(1, points.map(\.bytesPerSecond).max() ?? 1)
         VStack(alignment: .leading, spacing: 5) {
             Text(checking ? String(localized: "校验速度") : String(localized: "写入速度"))
-                .font(.system(size: 14)).foregroundStyle(.secondary)
+                .font(.system(size: 15)).foregroundStyle(.secondary)
             let speed = measuring ? rate.current : nil
             Text(speed.map(Self.formatted) ?? "—")
                 .font(.system(size: 28, weight: .bold))

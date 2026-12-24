@@ -11,7 +11,7 @@ struct OverviewLibrary: View {
         HStack(alignment: .top, spacing: 18) {
             VStack(alignment: .leading, spacing: 10) {
                 HStack {
-                    Text("最近文件").font(.system(size: 18, weight: .semibold)).accessibilityAddTraits(.isHeader)
+                    Text("最近文件").font(.system(size: compact ? 18 : 21, weight: .semibold)).accessibilityAddTraits(.isHeader)
                     Spacer()
                     Button("查看全部") { state.show(.all) }.buttonStyle(.link)
                 }
@@ -56,18 +56,18 @@ private struct RecentReceipt: View {
         } label: {
             HStack(spacing: 9) {
                 Image(systemName: "doc").foregroundStyle(.secondary).accessibilityHidden(true)
-                Text(file.name).lineLimit(1).truncationMode(.middle).help(file.name)
+                Text(file.name).font(.system(size: compact ? 14 : 15)).lineLimit(1).truncationMode(.middle).help(file.name)
                 Spacer(minLength: 0)
                 if !compact {
                     Text(FileSize.text(file.sourceByteCount)).foregroundStyle(.secondary)
-                        .font(.callout).monospacedDigit().lineLimit(1).fixedSize()
+                        .font(.system(size: 14)).monospacedDigit().lineLimit(1).fixedSize()
                 }
                 ReceiptStatus(file: file)
-                    .font(.callout)
+                    .font(.system(size: compact ? 13 : 14))
                     .frame(minWidth: 80, alignment: .trailing)
                     .fixedSize()
             }
-            .frame(height: 42)
+            .frame(height: compact ? 40 : 44)
             .contentShape(Rectangle())
         }
         .buttonStyle(.plain)
@@ -79,6 +79,7 @@ private struct RecentReceipt: View {
 }
 
 private struct QueueOverview: View {
+    @Environment(\.compactOverview) private var compact
     @EnvironmentObject private var model: AppModel
     @EnvironmentObject private var state: LibraryState
     @Environment(\.interfaceMotion) private var motion
@@ -91,7 +92,7 @@ private struct QueueOverview: View {
                 state.navigate(.queue)
             } label: {
                 HStack {
-                    Text("待传队列").font(.system(size: 18, weight: .semibold)).accessibilityAddTraits(.isHeader)
+                    Text("待传队列").font(.system(size: compact ? 18 : 21, weight: .semibold)).accessibilityAddTraits(.isHeader)
                     Spacer()
                     Image(systemName: "arrow.up.right").font(.headline).foregroundStyle(.secondary)
                 }
@@ -100,10 +101,10 @@ private struct QueueOverview: View {
             .buttonStyle(.plain)
             HStack(alignment: .firstTextBaseline, spacing: 6) {
                 Text(model.library.queuedBytes == 0 ? "0 KB" : FileSize.text(model.library.queuedBytes))
-                    .font(.system(size: 25, weight: .semibold, design: .rounded))
+                    .font(.system(size: compact ? 25 : 28, weight: .semibold, design: .rounded))
                     .countChange(model.library.queuedBytes)
                 if limit > 0 {
-                    Text("/ \(limit) GB").font(.callout).foregroundStyle(.secondary)
+                    Text("/ \(limit) GB").font(.system(size: compact ? 13 : 15)).foregroundStyle(.secondary)
                 }
             }
             .monospacedDigit().lineLimit(1).minimumScaleFactor(0.8)
@@ -117,7 +118,7 @@ private struct QueueOverview: View {
                 Text("队列为空。目标离线时，可以先把文件暂存在此 Mac 上。")
                     .foregroundStyle(.secondary).fixedSize(horizontal: false, vertical: true)
             } else {
-                Text(FileCount.queued(count)).font(.headline).countChange(count)
+                Text(FileCount.queued(count)).font(.system(size: compact ? 15 : 17, weight: .semibold)).countChange(count)
                 Button("查看队列") { state.navigate(.queue) }
             }
             Spacer(minLength: 0)

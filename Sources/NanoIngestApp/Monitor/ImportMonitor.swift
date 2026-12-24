@@ -8,24 +8,30 @@ struct ImportMonitor: View {
 
     var body: some View {
         GeometryReader { space in
-            let compact = space.size.height < 658
+            let compact = space.size.height < 658 || space.size.width < 800
             ScrollView {
                 OverviewContent(live: model.showsTransfer)
                 .environment(\.compactOverview, compact)
                 .frame(maxWidth: 1080)
                 .padding(.horizontal, 20)
-                .padding(.vertical, compact ? 16 : 26)
+                .padding(.vertical, compact ? 16 : 30)
                 .frame(maxWidth: .infinity)
             }
         }
         .background(Color(nsColor: .textBackgroundColor))
         .toolbar {
             ToolbarItem(placement: .primaryAction) {
-                Button("立即检查", systemImage: "arrow.clockwise", action: model.scanNow)
-                    .labelStyle(.titleAndIcon)
-                    .help("立即检查已挂载设备")
-                    .keyboardShortcut("r")
-                    .disabled(!model.canScan)
+                Button(action: model.scanNow) {
+                    HStack(spacing: 8) {
+                        Image(systemName: "arrow.clockwise")
+                            .font(.system(size: 16)).accessibilityHidden(true)
+                        Text("立即检查").font(.system(size: 15, weight: .medium))
+                    }
+                    .padding(.horizontal, 7)
+                }
+                .help("立即检查已挂载设备")
+                .keyboardShortcut("r")
+                .disabled(!model.canScan)
             }
             if #available(macOS 26, *) {
                 ToolbarSpacer(.fixed, placement: .primaryAction)
@@ -134,7 +140,7 @@ struct SummaryLabel: View {
     var confirmed = false
 
     var body: some View {
-        HStack(spacing: 12) {
+        HStack(spacing: compact ? 12 : 14) {
             Group {
                 if motion.reduced {
                     Image(systemName: symbol)
@@ -143,13 +149,13 @@ struct SummaryLabel: View {
                         .symbolEffect(.bounce, options: .nonRepeating, value: confirmed)
                 }
             }
-            .font(.system(size: 19, weight: .semibold))
-            .frame(width: 24)
+            .font(.system(size: compact ? 21 : 27, weight: .semibold))
+            .frame(width: compact ? 26 : 32)
             .foregroundStyle(color)
             .accessibilityHidden(true)
-            Text(title).font(.system(size: 16, weight: .medium))
+            Text(title).font(.system(size: compact ? 16 : 18, weight: .medium))
             Spacer(minLength: 12)
-            Text(value).font(.system(size: 16))
+            Text(value).font(.system(size: compact ? 16 : 18))
                 .foregroundStyle(.primary.opacity(0.85))
                 .countChange(count ?? 0)
                 .multilineTextAlignment(.trailing)
@@ -161,17 +167,18 @@ struct SummaryLabel: View {
 }
 
 struct SectionHeading: View {
+    @Environment(\.compactOverview) private var compact
     let title: String
     var link: String? = nil
     var action: (() -> Void)? = nil
     var body: some View {
         HStack {
-            Text(title).font(.system(size: 21, weight: .semibold)).accessibilityAddTraits(.isHeader)
+            Text(title).font(.system(size: compact ? 21 : 24, weight: .semibold)).accessibilityAddTraits(.isHeader)
             Spacer()
             if let action, let link {
                 Button(action: action) {
                     HStack(spacing: 4) {
-                        Text(link).font(.system(size: 15, weight: .medium))
+                        Text(link).font(.system(size: compact ? 15 : 17, weight: .medium))
                         Image(systemName: "chevron.forward").font(.caption.weight(.semibold))
                     }
                 }

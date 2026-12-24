@@ -14,7 +14,7 @@ struct DevicePath: View {
     private var toMac: Bool { live && model.currentRoute?.writingToQueue == true }
 
     var body: some View {
-        HStack(spacing: live ? 16 : 14) {
+        HStack(spacing: compact ? 10 : live ? 16 : 14) {
             if fromMac {
                 local
             } else if profile.source.authorizationFolder.isConfigured || live {
@@ -26,12 +26,12 @@ struct DevicePath: View {
             }
             if live {
                 VStack(spacing: 3) {
-                    Image(systemName: "arrow.right").font(.system(size: 21, weight: .semibold))
+                    Image(systemName: "arrow.right").font(.system(size: compact ? 20 : 23, weight: .semibold))
                     Text(fromMac ? String(localized: "补传") : toMac ? String(localized: "暂存") : String(localized: "直传"))
-                        .font(.system(size: 14))
+                        .font(.system(size: compact ? 14 : 16))
                 }
                 .foregroundStyle(.secondary)
-                .frame(minWidth: 50)
+                .frame(minWidth: compact ? 40 : 50)
                 .fixedSize()
                 .accessibilityElement(children: .combine)
                 .transition(motion.badge)
@@ -49,8 +49,8 @@ struct DevicePath: View {
             }
         }
         .frame(minHeight: live ? nil : (compact ? 103 : 146))
-        .padding(.horizontal, live ? 25 : 18)
-        .padding(.vertical, live ? (compact ? 12 : 20) : 0)
+        .padding(.horizontal, compact ? 14 : live ? 29 : 18)
+        .padding(.vertical, live ? (compact ? 11 : 18) : 0)
         .animation(motion.feedback, value: profile.isPaired)
         .animation(motion.feedback, value: toMac)
     }
@@ -71,7 +71,7 @@ struct DevicePath: View {
             Button(action: action) { Text(title) }.controlSize(.large)
                 .buttonStyle(.borderedProminent)
                 .disabled(!model.canChangeFolders)
-            Text(detail).font(.callout).foregroundStyle(.secondary)
+            Text(detail).font(.system(size: compact ? 13 : 15)).foregroundStyle(.secondary)
                 .fixedSize(horizontal: false, vertical: true)
         }
         .frame(maxWidth: .infinity)
@@ -130,6 +130,7 @@ struct DestinationEndpoint: View {
 }
 
 private struct Endpoint: View {
+    @Environment(\.compactOverview) private var compact
     @Environment(\.interfaceMotion) private var motion
     let icon: String
     let name: String
@@ -142,17 +143,18 @@ private struct Endpoint: View {
 
     var body: some View {
         Button(action: action) {
-            HStack(spacing: 14) {
+            HStack(spacing: compact ? 9 : 17) {
                 Image(systemName: icon)
-                    .font(.system(size: 29, weight: .medium))
-                    .frame(width: 40).foregroundStyle(.blue).accessibilityHidden(true)
-                VStack(alignment: .leading, spacing: 6) {
-                    HStack(spacing: 8) {
-                        Text(name).font(.system(size: 17, weight: .semibold)).lineLimit(1).truncationMode(.middle)
+                    .font(.system(size: compact ? 28 : camera ? 32 : 38, weight: .medium))
+                    .frame(width: compact ? 34 : 46).foregroundStyle(.blue).accessibilityHidden(true)
+                VStack(alignment: .leading, spacing: compact ? 4 : 5) {
+                    HStack(spacing: compact ? 5 : 8) {
+                        Text(name).font(.system(size: compact ? 16 : 19, weight: .semibold))
+                            .lineLimit(1).minimumScaleFactor(0.8).truncationMode(.middle)
                         Circle().fill(availability.1).frame(width: 9, height: 9)
-                        Text(availability.0).font(.system(size: 14)).foregroundStyle(.secondary).fixedSize()
+                        Text(availability.0).font(.system(size: compact ? 13 : 16)).foregroundStyle(.secondary).fixedSize()
                     }
-                    Text(hint).font(.system(size: 15)).foregroundStyle(.secondary)
+                    Text(hint).font(.system(size: compact ? 14 : 17)).foregroundStyle(.secondary)
                         .lineLimit(1).truncationMode(.middle).help(hint)
                 }
             }

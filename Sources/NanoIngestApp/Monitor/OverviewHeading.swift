@@ -2,6 +2,7 @@ import SwiftUI
 import NanoIngestCore
 
 struct OverviewHeading: View {
+    @Environment(\.compactOverview) private var compact
     @EnvironmentObject private var model: AppModel
     @Environment(\.interfaceMotion) private var motion
     @EnvironmentObject private var state: LibraryState
@@ -16,10 +17,10 @@ struct OverviewHeading: View {
                     .transition(completionTransition)
             }
             VStack(alignment: .leading, spacing: 7) {
-                Text(title).font(.system(size: 26, weight: .bold)).accessibilityAddTraits(.isHeader)
+                Text(title).font(.system(size: compact ? 26 : 30, weight: .bold)).accessibilityAddTraits(.isHeader)
                     .contentTransition(motion.reduced ? .identity : .opacity)
                     .animation(motion.feedback, value: title)
-                Text(detail).font(.system(size: 14))
+                Text(detail).font(.system(size: compact ? 14 : 16))
                     .foregroundStyle(.secondary).lineLimit(3)
                     .fixedSize(horizontal: false, vertical: true).help(detail)
             }
@@ -55,7 +56,7 @@ struct OverviewHeading: View {
         } else if !model.library.queued.isEmpty {
             Button(model.pendingAction, action: model.retryStagingNow).disabled(!model.canResume)
         } else if let date = model.statistics.finishedAt {
-            Text(date, format: .dateTime.month(.abbreviated).day().hour().minute()).font(.callout).foregroundStyle(.secondary)
+            Text(date, format: .dateTime.month(.abbreviated).day().hour().minute()).font(.system(size: 14)).foregroundStyle(.secondary)
         }
     }
 

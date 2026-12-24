@@ -22,7 +22,7 @@ struct QueueHeading: View {
                     QueueUsage()
                     Text(model.library.queued.isEmpty ? String(localized: "没有等待补传的文件")
                          : String(localized: "目标可用后会自动补传，无需重新连接相机。"))
-                        .font(.callout).foregroundStyle(.secondary)
+                        .font(.system(size: 14)).foregroundStyle(.secondary)
                         .lineLimit(2)
                 }
                 Spacer(minLength: 0)
@@ -57,7 +57,7 @@ struct QueueUsage: View {
         let used = FileSize.text(model.library.queuedBytes)
         let limit = model.configuration.stagingLimitGB
         HStack {
-            Text("本地待传区").font(.headline)
+            Text("本地待传区").font(.system(size: 17, weight: .semibold))
             Text(limit > 0 ? "\(used) / \(limit) GB" : used)
                 .foregroundStyle(.secondary).countChange(model.library.queuedBytes)
         }.lineLimit(1)

@@ -6,15 +6,31 @@ struct ImportWindow: View {
     @EnvironmentObject private var state: LibraryState
     @Environment(\.displayScale) private var displayScale
 
+    var subtitle: String? = nil
+
+    private var title: String {
+        state.screen == .monitor && model.showsTransfer ? String(localized: "自动导入") : state.screen.title
+    }
+
     var body: some View {
         NavigationSplitView {
             WorkspaceSidebar()
-                .navigationSplitViewColumnWidth(min: 194, ideal: 212, max: 280)
+                .navigationSplitViewColumnWidth(min: 194, ideal: 215, max: 280)
                 .anchorPreference(key: SidebarBounds<WorkspaceSidebar>.self, value: .bounds) { $0 }
         } detail: {
             page
                 .frame(maxWidth: .infinity, maxHeight: .infinity)
-                .navigationTitle(state.screen == .monitor && model.showsTransfer ? String(localized: "自动导入") : state.screen.title)
+                .font(.system(size: 15))
+                .navigationTitle(title)
+                .toolbar {
+                    if #available(macOS 26, *) {
+                        ToolbarItem(placement: .navigation) { windowHeading }
+                            .sharedBackgroundVisibility(.hidden)
+                    } else {
+                        ToolbarItem(placement: .navigation) { windowHeading }
+                    }
+                    ToolbarItem(placement: .navigation) { Spacer() }
+                }
         }
         // The title bar, glass and divider extend beyond the sidebar's content.
         // Round their shared edge without clipping the native toolbar or hit area.
@@ -43,6 +59,20 @@ struct ImportWindow: View {
             }
         }
         .modifier(ErrorAlert())
+    }
+
+    private var windowHeading: some View {
+        HStack(spacing: 8) {
+            Text(title)
+                .font(.system(size: 23, weight: .bold))
+                .accessibilityAddTraits(.isHeader)
+                .layoutPriority(1)
+            if let subtitle {
+                Text(subtitle).font(.callout).foregroundStyle(.secondary)
+            }
+        }
+        .lineLimit(1)
+        .padding(.leading, 13)
     }
 
     @ViewBuilder private var page: some View {
@@ -76,7 +106,7 @@ struct WorkspaceSidebar: View {
     var body: some View {
         VStack(alignment: .leading, spacing: 0) {
             ScrollView {
-                VStack(alignment: .leading, spacing: 4) {
+                VStack(alignment: .leading, spacing: 3) {
                     heading(String(localized: "工作区"))
                     item(.monitor)
                     item(.history)
@@ -112,7 +142,7 @@ struct WorkspaceSidebar: View {
     }
 
     private func heading(_ title: String) -> some View {
-        Text(title).font(.system(size: 13, weight: .semibold))
+        Text(title).font(.system(size: 15, weight: .semibold))
             .foregroundStyle(.secondary)
             .padding(.leading, 11).padding(.bottom, 4).padding(.top, 7)
             .accessibilityAddTraits(.isHeader)
@@ -124,16 +154,21 @@ struct WorkspaceSidebar: View {
         return Button {
             state.navigate(screen)
         } label: {
-            HStack(spacing: 10) {
+            HStack(spacing: 0) {
                 Image(systemName: icon)
-                    .font(.system(size: 17, weight: .regular))
+                    .font(.system(size: 20, weight: .regular))
                     .contentTransition(motion.reduced ? .identity : .symbolEffect(.replace))
                     .animation(motion.feedback, value: icon)
-                    .foregroundStyle(active ? accent : Color.primary.opacity(0.75)).frame(width: 20).accessibilityHidden(true)
-                Text(screen.title).font(.system(size: 15, weight: active ? .medium : .regular)).lineLimit(1)
-                Spacer(minLength: 0)
+                    .foregroundStyle(active ? accent : Color.primary.opacity(0.75)).frame(width: 24)
+                    .padding(.trailing, 12)
+                    .accessibilityHidden(true)
+                Text(screen.title)
+                    .font(.system(size: 17, weight: active ? .medium : .regular))
+                    .allowsTightening(true)
+                    .lineLimit(1).minimumScaleFactor(0.8)
+                Spacer(minLength: 4)
                 if screen == .queue && !model.library.queued.isEmpty {
-                    Text(model.library.queued.count.formatted()).font(.callout.monospacedDigit())
+                    Text(model.library.queued.count.formatted()).font(.system(size: 15)).fixedSize()
                         .countChange(model.library.queued.count)
                         .foregroundStyle(.secondary)
                         .transition(motion.badge)
@@ -141,7 +176,7 @@ struct WorkspaceSidebar: View {
             }
             .animation(motion.feedback, value: screen == .queue && model.library.queued.isEmpty)
             .padding(.horizontal, 11)
-            .frame(height: 36)
+            .frame(height: 39)
             .foregroundStyle(Color.primary)
             .background {
                 let shape = RoundedRectangle(cornerRadius: 10, style: .continuous)
@@ -167,6 +202,7 @@ private struct SidebarFooter: View {
                 state.sheet = .access
             } label: {
                 Label("帮助与权限", systemImage: "questionmark.circle")
+                    .font(.system(size: 16))
                     .frame(maxWidth: .infinity, alignment: .leading)
                     .contentShape(Rectangle())
             }
@@ -178,9 +214,9 @@ private struct SidebarFooter: View {
                     .alignmentGuide(.firstTextBaseline) { $0[VerticalAlignment.center] + 4 }
                     .accessibilityHidden(true)
                 VStack(alignment: .leading, spacing: 4) {
-                    Text(status.0).font(.callout.weight(.medium)).lineLimit(2)
+                    Text(status.0).font(.system(size: 14, weight: .medium)).lineLimit(2)
                     Text(verbatim: "v\(version)  ·  Preview")
-                        .font(.caption)
+                        .font(.system(size: 12))
                         .foregroundStyle(.secondary)
                 }
             }
