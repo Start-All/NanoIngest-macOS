@@ -65,7 +65,9 @@ struct ImportWindow: View {
             get: { sidebar.visibility }, set: { sidebar.select($0) }
         )) {
             WorkspaceSidebar()
-                .navigationSplitViewColumnWidth(min: 176, ideal: 215, max: 280)
+                // Leave room for the selected “Storage & Network” label at
+                // the standard sidebar size without replacing the system font.
+                .navigationSplitViewColumnWidth(min: 192, ideal: 215, max: 280)
         } detail: {
             // Keep measuring the whole detail pane, even on non-browser pages.
             // The toolbar then has the right layout before the ledger appears.
