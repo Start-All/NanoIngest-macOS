@@ -10,6 +10,8 @@ If your NAS is offline, the default rule queues copies on your Mac. NanoIngest d
 
 *Build 15 · Sample data* · [Overview](media/overview-en.png) · [First setup](media/setup-en.png) · [Import Ledger](media/ledger-en.png) · [Offline transfer demo](#overview-and-transfer-queue)
 
+**Build 15 demo** · [English in Dark Mode (MP4)](https://github.com/Start-All/NanoIngest-macOS/releases/download/0.2.0-preview.3/NanoIngest-Motion-en.mp4) · [简体中文浅色版 (MP4)](https://github.com/Start-All/NanoIngest-macOS/releases/download/0.2.0-preview.3/NanoIngest-Motion-zh-Hans.mp4) · 21 seconds with sample data
+
 ## Choose a build
 
 | Release | Interface and permissions | Download and guide |
@@ -64,7 +66,7 @@ Overview normally shows the source, destination, recent files and queue usage. D
 
 ![Two queued copies transfer from the Mac and pass read-back verification with the camera disconnected](media/offline-en.gif)
 
-In this example two files totaling 2.35 GB resume from the Mac when the destination returns. The [demo uses sample data](demo.md#english) and compresses transfer time. The [earlier videos](https://github.com/Start-All/NanoIngest-macOS/releases/tag/0.2.0-preview.2) show the Build 14 layout.
+In this example two files totaling 2.35 GB resume from the Mac when the destination returns. The [demo uses sample data](demo.md#english) and compresses transfer time.
 
 **Workspace** contains Overview, Transfer Queue and Import Ledger. **Manage** contains Import Rules and Storage & Network. Open **NanoIngest → Activity Log** in the menu bar to see events since launch. Closing the log returns you to the same page.
 
