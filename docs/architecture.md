@@ -4,7 +4,7 @@
 
 [Home](../README.md) · [User guide](guide.en.md) · [0.1.1 design notes](design.en.md) · [Contributing](contributing.en.md) · [简体中文](#简体中文)
 
-This guide covers import and recovery in [0.2.1 · Build 23](changelog.en.md). NanoIngest finds new clips, organizes them, records the evidence for each copy and keeps offline work recoverable. Mounting, writing, verification, persistence and ejection have separate outcomes.
+This guide covers import and recovery in [0.2.1 · Build 24](changelog.en.md). NanoIngest finds new clips, organizes them, records the evidence for each copy and keeps offline work recoverable. Mounting, writing, verification, persistence and ejection have separate outcomes.
 
 ## From connection to copy
 
@@ -28,7 +28,7 @@ This guide covers import and recovery in [0.2.1 · Build 23](changelog.en.md). N
 
 [ImportDatabase](../Sources/NanoIngestCore/ImportDatabase.swift) serializes whole passes, retries, removals and resets across suspension points within the app process. [LedgerIndex](../Sources/NanoIngestCore/LedgerIndex.swift) indexes IDs and duplicate keys, preserving queue order. The stored format remains a JSON array with ISO 8601 dates. The in-memory index changes after successful replacement. Older records without verification evidence show that the result was not recorded.
 
-[SettingsFile](../Sources/NanoIngestCore/SettingsFile.swift) reads complete schema 4 settings as written by stable 0.2.0 and 0.2.1. Required fields include the automatic import choice and rule identifiers. Missing files start a new configuration. Unreadable files pause automatic import and remain untouched.
+[SettingsFile](../Sources/NanoIngestCore/SettingsFile.swift) reads complete schema 4 settings as written by stable 0.2.0 and 0.2.1. Settings must include the automatic import choice and at least one rule. Each rule needs a unique identifier. Missing files start a new configuration. Unreadable files pause automatic import and remain untouched.
 
 Media and ledger commits are separate. Power loss can leave a partial file or a published copy without a receipt. Preserve the camera, queue and app data before recovery and check the destination first. Run only one build at a time. Clearing the ledger leaves any orphaned staged copies for manual recovery.
 
@@ -42,7 +42,7 @@ Media and ledger commits are separate. Power loss can leave a partial file or a 
 
 [InterfaceMotion](../Sources/NanoIngestApp/Library/InterfaceMotion.swift) keeps selection and progress animations local. The arc, percentage and byte count share a 180 ms linear interpolation. Final values appear immediately. A new file, destination or verification phase starts a fresh gauge and speed trace. Reduce Motion shows each sample directly. Copying and verification never wait for animation.
 
-Both automatic eject options start off. An empty scan starts a ten-second countdown only with agreement from every matching rule. Cancellation, removal, a fresh scan, relevant configuration changes or stopping monitoring clear it. Ejection notifications wait for the system to confirm both unmount and eject.
+Both automatic eject options start off. After an empty scan, the ten-second countdown waits for the queue check and requires agreement from every matching rule. An offline destination alone allows the countdown. A queue transfer or preflight failure cancels it. Cancellation, removal, a fresh scan, relevant configuration changes or stopping monitoring clear it. Ejection notifications wait for the system to confirm both unmount and eject.
 
 ## Settings and external services
 
@@ -58,7 +58,7 @@ Both automatic eject options start off. An empty scan starts a ten-second countd
 
 [English](#english) · [中文首页](../README.zh-Hans.md) · [使用指南](guide.md) · [0.1.1 设计记录](../NanoIngest-0.1.1-design.md) · [开发指南](../CONTRIBUTING.md#简体中文)
 
-本文介绍 [0.2.1 · Build 23](../CHANGELOG.md#简体中文) 的导入与恢复流程。用户选好相机和目标后，应用要能识别新素材、按规则归档、说明副本是否可用，并在目标离线时保留可恢复的任务。设备挂载、写入完成、校验通过、账本保存和安全弹出各有独立的结果。
+本文介绍 [0.2.1 · Build 24](../CHANGELOG.md#简体中文) 的导入与恢复流程。用户选好相机和目标后，应用要能识别新素材、按规则归档、说明副本是否可用，并在目标离线时保留可恢复的任务。设备挂载、写入完成、校验通过、账本保存和安全弹出各有独立的结果。
 
 ## 从接入到写入
 
@@ -82,7 +82,7 @@ Both automatic eject options start off. An empty scan starts a ten-second countd
 
 [ImportDatabase](../Sources/NanoIngestCore/ImportDatabase.swift) 在同一应用进程内串行处理导入、补传、重传、移除和重置，跨异步等待保持互斥。[LedgerIndex](../Sources/NanoIngestCore/LedgerIndex.swift) 索引记录 ID 和去重键，保留队列顺序。仍以 ISO 8601 日期写入 JSON 数组。文件替换成功后才更新内存索引。旧记录缺少校验依据时，界面会如实标为未记录。
 
-[SettingsFile](../Sources/NanoIngestCore/SettingsFile.swift) 读取 0.2.0 和 0.2.1 正式版写出的完整第 4 版配置，必填项包括自动导入选项和规则标识。文件不存在时使用新配置，无法读取时暂停自动导入并保留原文件。
+[SettingsFile](../Sources/NanoIngestCore/SettingsFile.swift) 读取 0.2.0 和 0.2.1 正式版写出的完整第 4 版配置，必须包含自动导入选项和至少一条规则。每条规则都需要唯一标识。文件不存在时使用新配置，无法读取时暂停自动导入并保留原文件。
 
 文件系统和账本分别提交。突然断电可能留下临时文件或尚未记账的目标副本。遇到异常先保留相机、待传目录和应用数据，并检查目标。不要并行运行多个版本。选择清空账本后，孤立的暂存文件需要人工处理。
 
@@ -96,7 +96,7 @@ Both automatic eject options start off. An empty scan starts a ten-second countd
 
 [局部动效](../Sources/NanoIngestApp/Library/InterfaceMotion.swift)保留侧边栏高亮和进度反馈。圆环、百分比和字节数共用 180 毫秒的线性插值。阶段终值直接显示，新文件、目标切换和回读各自开始新的进度与速率曲线。启用「减弱动态效果」后直接显示实测值。导入和校验流程不等待动画结束。
 
-两种自动弹出都默认关闭。无新素材时，所有匹配规则同意才启动 10 秒倒计时。取消、拔出、重新扫描、调整相关设置或停止监控会取消倒计时。弹出通知在系统确认卸载和弹出后发送。
+两种自动弹出都默认关闭。未发现新素材时，须等队列检查完成，且所有匹配规则都允许，才会启动 10 秒倒计时。仅目标离线时仍可倒计时。开始补传或补传前检查失败都会取消倒计时。取消、拔出、重新扫描、调整相关设置或停止监控会取消倒计时。弹出通知在系统确认卸载和弹出后发送。
 
 ## 设置与外部服务
 

@@ -2,7 +2,7 @@
 
 [Full changelog in English](docs/changelog.en.md) · [Releases](https://github.com/Start-All/NanoIngest-macOS/releases) · [简体中文](#简体中文)
 
-**[0.2.1 · Build 23](https://github.com/Start-All/NanoIngest-macOS/releases/tag/0.2.1)** replaces the initial 0.2.1 package. Choose between the native macOS look and Blue Mist, with safer recovery for queued files.
+**[0.2.1 · Build 24](https://github.com/Start-All/NanoIngest-macOS/releases/tag/0.2.1)** fixes idle ejection after queue errors, protects settings from empty backups and improves camera status messages.
 
 [Compare 0.2.0 and 0.2.1](https://github.com/Start-All/NanoIngest-macOS/compare/0.2.0...0.2.1) · [Upgrade guide](docs/guide.en.md#install-or-upgrade) · [Preview history](docs/changelog.en.md#020-preview--build-16)
 
@@ -14,13 +14,20 @@ The 1.x tags reconstruct one day of development. The [0.1.1 release](https://git
 
 [中文首页](README.zh-Hans.md) · [使用指南](docs/guide.md) · [English changelog](docs/changelog.en.md)
 
-**[0.2.1 · Build 23](https://github.com/Start-All/NanoIngest-macOS/releases/tag/0.2.1) 是最新正式版。** 早期开发使用 1.x 编号。正式打包时改为 0.1.1，内部构建号延续到 11。本仓库提供经过隐私处理的源码和重新打包的应用，保留开发时的版本号与构建号。
+**[0.2.1 · Build 24](https://github.com/Start-All/NanoIngest-macOS/releases/tag/0.2.1) 是最新正式版。** 早期开发使用 1.x 编号。正式打包时改为 0.1.1，内部构建号延续到 11。本仓库提供经过隐私处理的源码和重新打包的应用，保留开发时的版本号与构建号。
 
-## 0.2.1 正式版 · Build 23
+## 0.2.1 正式版 · Build 24
 
 [查看正式版](https://github.com/Start-All/NanoIngest-macOS/releases/tag/0.2.1) · [比较 0.2.0 与 0.2.1](https://github.com/Start-All/NanoIngest-macOS/compare/0.2.0...0.2.1) · [安装与升级](docs/guide.md#安装与升级)
 
-Build 23 取代最初发布的 0.2.1（Build 18）。标签和下载链接已更新，请按[升级指南](docs/guide.md#安装与升级)核对新安装包的校验值。
+Build 24 替换了同一版本号下的 Build 18 和 23。请重新下载并按[升级指南](docs/guide.md#安装与升级)核对校验值。
+
+- 未发现新素材时，应用会先检查待传队列，再启动自动弹出倒计时。补传前校验失败时，相机保持连接，错误提示持续可见。
+- 补传在复制前失败时，活动记录会显示具体文件名，统计也会把这些失败归入补传。
+- 导入规则为空的备份无法覆盖当前设置。
+- 概览会显示相机权限检查进度和需要处理的问题。经典样式的侧栏缩到最窄时，英文菜单 **Storage & Network** 也能完整显示。
+
+### 0.2.1 的其他改动
 
 - 默认使用 macOS 原生样式。在「设置 → 通用」关闭「使用 macOS 原生样式」即可恢复 0.2.0 的浅蓝圆角侧栏和较大标题。
 - 英文界面在中等窗口宽度下切换队列与账本时，搜索框也能保持原宽。启用状态筛选后，筛选图标会变为实心。
@@ -30,7 +37,7 @@ Build 23 取代最初发布的 0.2.1（Build 18）。标签和下载链接已更
 - 修复导入账本与待传队列切换时右上角的闪烁。搜索框和共用按钮保持原位，加载期间不会短暂显示另一页的记录。
 - 菜单栏仅在空闲时恢复带云朵标记的硬盘图标。传输、警告和待传状态的图标保持不变。
 
-支持从 0.2.0 和 0.2.1 正式版直接升级。移除了更早版本的配置迁移和已停用的界面模式。预览版不在支持范围内。Build 23 通过 168 项单元测试和 14 项自测。
+支持从 0.2.0 和 0.2.1 正式版直接升级。移除了更早版本的配置迁移和已停用的界面模式。预览版不在支持范围内。Build 24 通过 171 项单元测试和 14 项自测。
 
 ## 0.2.0 正式版 · Build 17
 

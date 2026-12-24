@@ -2,7 +2,7 @@
 
 [Home](../README.md) · [简体中文](guide.md) · [Demo](demo.md#english) · [Changelog](changelog.en.md)
 
-This guide covers **0.2.1 (Build 23)**. For older versions, see the [0.2.0 guide](https://github.com/Start-All/NanoIngest-macOS/blob/0.2.0/docs/guide.en.md), the [0.1.1 guide](https://github.com/Start-All/NanoIngest-macOS/blob/0.1.1/docs/english.md) or the [0.1.2 preview guide](https://github.com/Start-All/NanoIngest-macOS/blob/0.1.2-preview.1/docs/english.md).
+This guide covers **0.2.1 (Build 24)**. For older versions, see the [0.2.0 guide](https://github.com/Start-All/NanoIngest-macOS/blob/0.2.0/docs/guide.en.md), the [0.1.1 guide](https://github.com/Start-All/NanoIngest-macOS/blob/0.1.1/docs/english.md) or the [0.1.2 preview guide](https://github.com/Start-All/NanoIngest-macOS/blob/0.1.2-preview.1/docs/english.md).
 
 [First import](#first-import) · [Overview and queue](#overview-and-transfer-queue) · [Ledger states](#read-the-import-ledger) · [Import rules](#import-rules) · [Troubleshooting](#troubleshooting) · [Settings and privacy](#settings-and-privacy) · [Build and test](#build-and-test)
 
@@ -10,22 +10,22 @@ This guide covers **0.2.1 (Build 23)**. For older versions, see the [0.2.0 guide
 
 The download requires an Apple Silicon Mac with macOS 14 or later. The app uses ad hoc signing and lacks Apple notarization. macOS may block it. You can also [build from source](#build-and-test).
 
-**Build 23 replaces Build 18 under the 0.2.1 tag.** Both packages use the same filename. Check the SHA-256 below before opening a previously downloaded ZIP. If you have a local checkout of the old tag, verify the new commit on GitHub before updating it.
+**Build 24 replaces Builds 18 and 23 under the 0.2.1 tag.** The ZIP filename is unchanged. Check the SHA-256 below before opening a previously downloaded ZIP. If you have a local checkout of the old tag, verify the new commit on GitHub before updating it.
 
-**Direct upgrades** support settings and queued files saved by stable 0.2.0 and 0.2.1 (Build 18). For anything earlier or a preview, finish delivery in the original app and keep a separate backup. Direct migration from those builds is unsupported. If NanoIngest cannot read a settings file, it pauses automatic import and leaves the file in place. Restore a supported backup or start fresh after securing your files.
+**Direct upgrades** support settings and queued files saved by stable 0.2.0 and 0.2.1 (Builds 18 and 23). For anything earlier or a preview, finish delivery in the original app and keep a separate backup. Direct migration from those builds is unsupported. If NanoIngest cannot read a settings file, it pauses automatic import and leaves the file in place. Restore a supported backup or start fresh after securing your files.
 
 1. Let the old version finish pending transfers, then quit it from the menu bar. Closing the window leaves it running.
 2. Back up `~/Library/Application Support/NanoIngest/` and the queue folder you use. Exporting settings leaves out the ledger and media.
 3. The versions share settings and an import ledger. Run only one at a time. Review deletion, replacement and notification options before connecting a camera. These settings carry over.
 
-Download `NanoIngest-0.2.1.zip` from the [0.2.1 release](https://github.com/Start-All/NanoIngest-macOS/releases/tag/0.2.1). Use the command below to verify the ZIP, then unzip it and move NanoIngest to Applications. Launch it and confirm `0.2.1 (23)` under **Settings → General**.
+Download `NanoIngest-0.2.1.zip` from the [0.2.1 release](https://github.com/Start-All/NanoIngest-macOS/releases/tag/0.2.1). Use the command below to verify the ZIP, then unzip it and move NanoIngest to Applications. Launch it and confirm `0.2.1 (24)` under **Settings → General**.
 
-### Verify the Build 23 ZIP with SHA-256
+### Verify the Build 24 ZIP with SHA-256
 
 Run this command in the folder containing the ZIP under its original name. Expect `NanoIngest-0.2.1.zip: OK`. If verification fails, stop and download the file again from the [release page](https://github.com/Start-All/NanoIngest-macOS/releases/tag/0.2.1).
 
 ```sh
-echo '2baf5f3b06e331b7d88ada5d8c6581e5998e1eb358646416f71cc8fcb3e785e6  NanoIngest-0.2.1.zip' | shasum -a 256 -c -
+echo '8b44b31c21a6eee0e1807332c37c87291e430afd406472ae3724d769a701e307  NanoIngest-0.2.1.zip' | shasum -a 256 -c -
 ```
 
 ## First import
@@ -76,7 +76,7 @@ Search, filter, sort by column, group by folder or select multiple rows in the l
 - **Transfer mode** offers direct with offline fallback, always stage first or direct only. The default favors direct transfer and falls back to `~/Movies/NanoIngestQueue` with a 100 GB limit. Queue usage counts pending copies in the ledger. Finish pending deliveries before changing the queue or its destinations.
 - **Name conflicts** default to a numbered filename if the contents differ. You can also skip or replace. NanoIngest writes a temporary file alongside the destination and verifies it before renaming. Replacements and queue deliveries always use SHA-256 read-back.
 - **Delete originals** starts off. If enabled, every participating rule must allow deletion, write a new direct copy, pass a mandatory SHA-256 check and save its receipt before NanoIngest attempts removal. Staging, resuming and skipping leave camera originals in place.
-- **Automatic ejection** has two independent switches. One ejects after transferring. The other waits ten seconds after a successful scan finds no new media. Both start off. All matching rules must agree to the countdown. Cancel it from Overview or the menu bar.
+- **Automatic ejection** has two independent switches. One ejects after transferring. The other waits ten seconds after a successful scan finds no new media. Both start off. All matching rules must agree. The countdown waits for the queue check. A delivery or a queue validation error cancels it. An offline destination alone does not. You can cancel from Overview or the menu bar.
 
 <details>
 <summary>Folders, filenames and dates</summary>
@@ -121,7 +121,7 @@ Create a bot with `/newbot` in `@BotFather`. Keep its token private. Send `/star
 
 ## Build and test
 
-Run the following commands from the root of the `main` checkout. For the exact release source, use the [Build 23 tag](https://github.com/Start-All/NanoIngest-macOS/tree/0.2.1).
+Run the following commands from the root of the `main` checkout. For the exact release source, use the [Build 24 tag](https://github.com/Start-All/NanoIngest-macOS/tree/0.2.1).
 
 [![Main branch build and tests](https://github.com/Start-All/NanoIngest-macOS/actions/workflows/ci.yml/badge.svg?branch=main)](https://github.com/Start-All/NanoIngest-macOS/actions/workflows/ci.yml?query=branch%3Amain)
 
@@ -135,6 +135,6 @@ zsh scripts/build-app.sh
 python3 scripts/check-package.py dist/NanoIngest-0.2.1.zip
 ```
 
-Local checks for Build 23 passed 168 unit tests, 14 self-tests, localization checks and package checks. These tests did not cover physical cameras, live SMB shares, Telegram delivery or a Mac running macOS 14. Locally built ZIPs may have different digests from the published asset.
+Local checks for Build 24 passed 171 unit tests, 14 self-tests, localization checks and package checks. These tests did not cover physical cameras, live SMB shares, Telegram delivery or a Mac running macOS 14. Locally built ZIPs may have different digests from the published asset.
 
 Maintained by [@Start-All](https://github.com/Start-All). See [Contributing](contributing.en.md) and [How imports and recovery work](architecture.md#english). Released under the [MIT license](../LICENSE).

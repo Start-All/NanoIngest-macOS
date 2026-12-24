@@ -2,13 +2,20 @@
 
 [English guide](guide.en.md) · [Contributing](contributing.en.md) · [中文开发历程](../CHANGELOG.md#简体中文)
 
-**[0.2.1 · Build 23](https://github.com/Start-All/NanoIngest-macOS/releases/tag/0.2.1) is the latest stable release.** The 1.x tags describe earlier experiments. The release version changed to 0.1.1 while the internal build number continued.
+**[0.2.1 · Build 24](https://github.com/Start-All/NanoIngest-macOS/releases/tag/0.2.1) is the latest stable release.** The 1.x tags describe earlier experiments. The release version changed to 0.1.1 while the internal build number continued.
 
-## 0.2.1 stable · Build 23
+## 0.2.1 stable · Build 24
 
 [Stable release](https://github.com/Start-All/NanoIngest-macOS/releases/tag/0.2.1) · [Compare 0.2.0 and 0.2.1](https://github.com/Start-All/NanoIngest-macOS/compare/0.2.0...0.2.1) · [Install or upgrade](guide.en.md#install-or-upgrade)
 
-Build 23 replaces the original 0.2.1 package (Build 18). The tag and download links now point to this build. Verify the new ZIP checksum in the [upgrade guide](guide.en.md#install-or-upgrade).
+Build 24 replaces Builds 18 and 23 under the same 0.2.1 tag. Download a fresh ZIP and verify its checksum in the [upgrade guide](guide.en.md#install-or-upgrade).
+
+- After a scan finds no new clips, the idle eject countdown now waits for the queue check. If a queued file fails validation, the camera stays connected and the error remains visible.
+- The activity log identifies the affected files when a transfer fails before copying starts. Transfer statistics classify them as queue failures.
+- A settings backup with no import rules can no longer replace the current configuration.
+- Overview shows when camera access is still being checked or needs attention. In the classic sidebar, **Storage & Network** fits even at the minimum width.
+
+### Other changes in 0.2.1
 
 - Use the default native appearance or turn off **Use native macOS style** in **Settings → General** for the pale blue sidebar and larger headings from 0.2.0.
 - Keep the search field still when switching between the queue and ledger, including at intermediate window widths in English. The filter icon fills when a status filter is active.
@@ -18,7 +25,7 @@ Build 23 replaces the original 0.2.1 package (Build 18). The tag and download li
 - Switching between Import Ledger and Transfer Queue keeps the search field and shared toolbar buttons in place. Each page shows only its own records while loading.
 - The original drive icon with a cloud badge returns when the menu bar app is idle. Transfer, warning and queued-file icons stay the same.
 
-Direct upgrades support stable 0.2.0 and 0.2.1 data. Removed migrations for older settings and retired interface modes. Previews are outside the supported upgrade path. Build 23 passed 168 unit tests and 14 self-tests.
+Direct upgrades support stable 0.2.0 and 0.2.1 data. Removed migrations for older settings and retired interface modes. Previews are outside the supported upgrade path. Build 24 passed 171 unit tests and 14 self-tests.
 
 ## 0.2.0 stable · Build 17
 
