@@ -139,6 +139,7 @@ private struct TransferSession {
         record.status = .staged
         record.stagedRelativePath = path
         record.contentSHA256 = copy.sha256
+        record.copyCheck = copy.check
         record.updatedAt = Date()
         do {
             try await database.upsert(record)

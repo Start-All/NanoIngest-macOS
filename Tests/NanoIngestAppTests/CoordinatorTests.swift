@@ -18,7 +18,7 @@ private final class TestRig {
         case .checking: trace.append("scan")
         case .checkingQueue: trace.append("queue")
         case .started(_, let resume): trace.append(resume ? "resume" : "start")
-        case .progress: trace.append("progress")
+        case .progress(let update): trace.append(update.readBackBytes == nil ? "progress" : "verify")
         case .finished(let events, _, _): trace += events.map { $0.status.rawValue }
         case .countdown(let volume): trace.append(volume == nil ? "clear" : "delay")
         case .eject(_, let idle): trace.append(idle ? "idleEject" : "eject")
@@ -57,7 +57,7 @@ final class CoordinatorTests: XCTestCase {
         try rig.connectNAS()
         for _ in 0..<10 { rig.coordinator.mounted(rig.camera) }
         await rig.coordinator.waitForWork()
-        XCTAssertEqual(rig.trace, ["scan", "busy", "start", "progress", "progress", "imported", "eject", "ready"])
+        XCTAssertEqual(rig.trace, ["scan", "busy", "start", "progress", "progress", "verify", "verify", "imported", "eject", "ready"])
         rig.coordinator.stop()
     }
 

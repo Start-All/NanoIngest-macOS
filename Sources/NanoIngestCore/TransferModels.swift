@@ -53,6 +53,12 @@ public struct TransferEvent: Codable, Identifiable, Hashable, Sendable {
     }
 }
 
+/// Evidence about the stored copy at the time of the operation. Old records
+/// lack this value. The input checksum alone cannot establish a read-back.
+public enum CopyCheck: String, Codable, Sendable {
+    case sha256, size, unchecked, identical, nameOnly
+}
+
 public struct ImportLedgerRecord: Codable, Identifiable, Hashable, Sendable {
     public var id: UUID
     public var quickKey: String
@@ -62,6 +68,7 @@ public struct ImportLedgerRecord: Codable, Identifiable, Hashable, Sendable {
     public var sourceByteCount: Int64
     public var sourceModifiedAt: Date
     public var contentSHA256: String
+    public var copyCheck: CopyCheck?
     public var destinationIdentity: String
     public var destinationRelativePath: String
     public var stagedRelativePath: String
@@ -80,6 +87,7 @@ public struct ImportLedgerRecord: Codable, Identifiable, Hashable, Sendable {
         sourceByteCount: Int64,
         sourceModifiedAt: Date,
         contentSHA256: String,
+        copyCheck: CopyCheck? = nil,
         destinationIdentity: String,
         destinationRelativePath: String,
         stagedRelativePath: String = "",
@@ -97,6 +105,7 @@ public struct ImportLedgerRecord: Codable, Identifiable, Hashable, Sendable {
         self.sourceByteCount = sourceByteCount
         self.sourceModifiedAt = sourceModifiedAt
         self.contentSHA256 = contentSHA256
+        self.copyCheck = copyCheck
         self.destinationIdentity = destinationIdentity
         self.destinationRelativePath = destinationRelativePath
         self.stagedRelativePath = stagedRelativePath
@@ -146,6 +155,8 @@ public struct TransferProgress: Hashable, Sendable {
     public var totalBytes: Int64
     public var profileID: UUID?
     public var writingToQueue: Bool
+    /// Set while reading the destination back. Written bytes remain monotonic.
+    public var readBackBytes: Int64?
 
     public init(
         profileName: String,
@@ -153,7 +164,8 @@ public struct TransferProgress: Hashable, Sendable {
         completedBytes: Int64,
         totalBytes: Int64,
         profileID: UUID? = nil,
-        writingToQueue: Bool = false
+        writingToQueue: Bool = false,
+        readBackBytes: Int64? = nil
     ) {
         self.profileName = profileName
         self.filename = filename
@@ -161,6 +173,7 @@ public struct TransferProgress: Hashable, Sendable {
         self.totalBytes = totalBytes
         self.profileID = profileID
         self.writingToQueue = writingToQueue
+        self.readBackBytes = readBackBytes
     }
 }
 

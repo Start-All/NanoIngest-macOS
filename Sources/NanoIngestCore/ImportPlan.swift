@@ -73,6 +73,7 @@ struct ImportPlan {
         updated.status = result.status
         updated.retryRequestedAt = nil
         updated.contentSHA256 = result.sha256
+        updated.copyCheck = result.check
         updated.destinationIdentity = profile.destination.identity
         if result.action != .skippedByName { updated.stagedRelativePath = "" }
         var parts = record.destinationRelativePath.split(separator: "/").map(String.init)

@@ -12,6 +12,7 @@ struct CopyResult {
     let destination: MediaFile
     let sha256: String
     let action: Action
+    let check: CopyCheck
     var status: TransferStatus { action == .written ? .imported : .skipped }
 }
 
@@ -33,16 +34,16 @@ struct FileTransaction {
             if retry {
                 replace = true
             } else if profile.conflictPolicy == .skip && expectedDigest.isEmpty {
-                return CopyResult(destination: target, sha256: "", action: .skippedByName)
+                return CopyResult(destination: target, sha256: "", action: .skippedByName, check: .nameOnly)
             } else {
                 if existing.size == stamp.size || profile.conflictPolicy == .skip {
                     let digest = try hashSource()
                     if existing.size == stamp.size, try Self.hash(target) == digest {
                         try target.requireUnchanged(existing)
-                        return CopyResult(destination: target, sha256: digest, action: .identical)
+                        return CopyResult(destination: target, sha256: digest, action: .identical, check: .identical)
                     }
                     if profile.conflictPolicy == .skip {
-                        return CopyResult(destination: target, sha256: digest, action: .skippedByName)
+                        return CopyResult(destination: target, sha256: digest, action: .skippedByName, check: .nameOnly)
                     }
                 }
                 if profile.conflictPolicy == .rename {
@@ -62,51 +63,58 @@ struct FileTransaction {
                 _ = unlinkat(temporary.folder.descriptor, temporary.name, 0)
             }
         }
-        let hash = try stream(to: output, staging: staging)
+        let hash = try stream(source, into: output, staging: staging, expected: expectedDigest)
         try output.synchronize()
         try output.close()
         // Even if read-back was disabled, deletion of an original needs a verified copy.
         let verification = profile.deleteSourceAfterVerifiedImport && !staging ? .sha256 : profile.verification
+        let check: CopyCheck
         switch verification {
-        case .none: break
+        case .none: check = .unchecked
         case .size:
             guard try temporary.stamp().size == stamp.size else {
                 throw NanoIngestError.verificationFailed(String(localized: "文件大小不同"))
             }
+            check = .size
         case .sha256:
-            try checkDigest(Self.hash(temporary), expected: hash)
+            _ = try stream(temporary, into: nil, staging: staging, expected: hash)
+            check = .sha256
         }
         try source.requireUnchanged(stamp)
         try Task.checkCancellation()
         try publish(temporary, as: destination, replace: replace)
         published = true
-        return CopyResult(destination: destination, sha256: hash, action: .written)
+        return CopyResult(destination: destination, sha256: hash, action: .written, check: check)
     }
 
-    private func stream(to output: FileHandle, staging: Bool) throws -> String {
+    /// Use one bounded stream for writing and read-back. Never show the final
+    /// read-back sample until the checksum matches the original.
+    private func stream(_ file: MediaFile, into output: FileHandle?, staging: Bool, expected: String) throws -> String {
         var completed: Int64 = 0
         var previous: Int64 = -1
         var lastUpdate = -Double.infinity
         func report(force: Bool = false) {
             let now = ProcessInfo.processInfo.systemUptime
-            guard completed != previous, force || now - lastUpdate >= 0.2 else { return }
+            guard output != nil || stamp.size > 0, completed != previous,
+                  force || now - lastUpdate >= 0.2 else { return }
             progress(TransferProgress(profileName: profile.name, filename: source.name,
-                                      completedBytes: completed, totalBytes: stamp.size,
-                                      profileID: profile.id, writingToQueue: staging))
+                                      completedBytes: output == nil ? stamp.size : completed, totalBytes: stamp.size,
+                                      profileID: profile.id, writingToQueue: staging,
+                                      readBackBytes: output == nil ? completed : nil))
             lastUpdate = now
             previous = completed
         }
 
         report()
-        let digest = try Self.hash(source) { data in
-            try output.write(contentsOf: data)
+        let digest = try Self.hash(file) { data in
+            try output?.write(contentsOf: data)
             completed += Int64(data.count)
-            report()
+            if completed < stamp.size { report() }
         }
         guard completed == stamp.size else {
             throw NanoIngestError.verificationFailed(String(localized: "文件大小不同"))
         }
-        try checkDigest(digest, expected: expectedDigest)
+        try checkDigest(digest, expected: expected)
         report(force: true)
         return digest
     }

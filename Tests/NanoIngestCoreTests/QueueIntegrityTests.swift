@@ -122,10 +122,10 @@ final class QueueIntegrityTests: XCTestCase {
         let samples = Recorder<TransferProgress>()
         _ = await f.engine.processVolume(f.volume, configuration: f.configuration,
                                          progress: { samples.add($0) })
-        XCTAssertEqual(samples.values.map(\.writingToQueue), [true, true])
+        XCTAssertEqual(samples.values.map(\.writingToQueue), [true, true, true, true])
         XCTAssertTrue(samples.values.allSatisfy { $0.profileID == f.profile.id })
         try FileManager.default.createDirectory(at: f.share, withIntermediateDirectories: true)
         _ = await f.engine.flushStaging(configuration: f.configuration, progress: { samples.add($0) })
-        XCTAssertEqual(samples.values.map(\.writingToQueue), [true, true, false, false])
+        XCTAssertEqual(samples.values.map(\.writingToQueue), [true, true, true, true, false, false, false, false])
     }
 }
