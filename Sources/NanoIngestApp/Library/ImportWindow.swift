@@ -4,15 +4,33 @@ import NanoIngestCore
 struct ImportWindow: View {
     @EnvironmentObject private var model: AppModel
     @EnvironmentObject private var state: LibraryState
+    @Environment(\.displayScale) private var displayScale
 
     var body: some View {
         NavigationSplitView {
             WorkspaceSidebar()
                 .navigationSplitViewColumnWidth(min: 194, ideal: 212, max: 280)
+                .anchorPreference(key: SidebarBounds<WorkspaceSidebar>.self, value: .bounds) { $0 }
         } detail: {
             page
                 .frame(maxWidth: .infinity, maxHeight: .infinity)
                 .navigationTitle(state.screen == .monitor && model.showsTransfer ? String(localized: "自动导入") : state.screen.title)
+        }
+        // The title bar, glass and divider extend beyond the sidebar's content.
+        // Round their shared edge without clipping the native toolbar or hit area.
+        .overlayPreferenceValue(SidebarBounds<WorkspaceSidebar>.self) { bounds in
+            GeometryReader { proxy in
+                if let bounds, proxy[bounds].width > 0, proxy[bounds].maxX > 0 {
+                    let panel = UnevenRoundedRectangle(bottomTrailingRadius: 18, topTrailingRadius: 18)
+                    Rectangle().subtracting(panel)
+                        .fill(Color(nsColor: .textBackgroundColor))
+                        // Cover the one-pixel divider tip at each corner.
+                        .frame(width: proxy[bounds].maxX + 1 / displayScale)
+                }
+            }
+            .ignoresSafeArea()
+            .allowsHitTesting(false)
+            .accessibilityHidden(true)
         }
         .frame(minWidth: 900, minHeight: 586)
         .sheet(item: $state.sheet) { sheet in
@@ -37,10 +55,9 @@ struct ImportWindow: View {
     }
 }
 
-/// Track the selected button's actual bounds, even if the sidebar is resized
-/// or a localized section heading changes height.
-private struct SelectedRow: PreferenceKey {
-    static let defaultValue: Anchor<CGRect>? = nil
+/// Keep the full pane and the selected row in separate coordinate anchors.
+private struct SidebarBounds<Element>: PreferenceKey {
+    static var defaultValue: Anchor<CGRect>? { nil }
     static func reduce(value: inout Anchor<CGRect>?, nextValue: () -> Anchor<CGRect>?) {
         value = nextValue() ?? value
     }
@@ -68,7 +85,7 @@ struct WorkspaceSidebar: View {
                     item(.rules)
                     item(.preferences)
                 }
-                .backgroundPreferenceValue(SelectedRow.self) { selected in
+                .backgroundPreferenceValue(SidebarBounds<Workspace>.self) { selected in
                     GeometryReader { proxy in
                         if let selected {
                             let rect = proxy[selected]
@@ -134,7 +151,7 @@ struct WorkspaceSidebar: View {
             .contentShape(Rectangle())
         }
         .buttonStyle(.plain)
-        .anchorPreference(key: SelectedRow.self, value: .bounds) { active ? $0 : nil }
+        .anchorPreference(key: SidebarBounds<Workspace>.self, value: .bounds) { active ? $0 : nil }
         .onHover { if $0 { hover = screen } else if hover == screen { hover = nil } }
         .accessibilityAddTraits(active ? .isSelected : [])
     }

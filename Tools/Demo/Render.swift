@@ -105,16 +105,15 @@ struct RenderImports {
             let rect = surface.bounds
             let bitmap = surface.bitmapImageRepForCachingDisplay(in: rect)!
             surface.cacheDisplay(in: rect, to: bitmap)
-            if #available(macOS 26, *) {
+            // The sidebar spans the title bar. Keep its full-height capture
+            // intact so a second rectangular pane cannot cover the corners.
+            if #available(macOS 26, *), state.inspector,
+               let file = model.ledgerRecords.first(where: { state.selected.contains(.file($0.id)) }) {
                 func snapshot(_ parent: NSView) {
                     if let split = parent as? NSSplitView {
                         for view in split.arrangedSubviews {
                             let pane = view.convert(view.bounds, to: surface).intersection(window.contentLayoutRect)
-                            if pane.minX < 30 && pane.width < 320 {
-                                exportPane(WorkspaceSidebar(), rect: pane, frame: surface, bitmap: bitmap,
-                                           model: model, state: state, language: language, dark: dark)
-                            } else if state.inspector && pane.maxX > rect.width - 30 && pane.width < 450,
-                                      let file = model.ledgerRecords.first(where: { state.selected.contains(.file($0.id)) }) {
+                            if pane.maxX > rect.width - 30 && pane.width < 450 {
                                 exportPane(ImportInspector(file: file, count: 1), rect: pane, frame: surface,
                                            bitmap: bitmap, model: model, state: state, language: language, dark: dark)
                             }
