@@ -281,11 +281,9 @@
 "查看待传文件" = "Show Queue";
 "查看问题…" = "Show Issues…";
 "检查访问权限…" = "Check Access…";
-"正在从这台 Mac 补传" = "Resuming from this Mac";
 "正在导入" = "Importing";
-"正在暂存到这台 Mac" = "Saving to this Mac";
 "正在校验本地副本" = "Verifying local copy";
-"正在校验目标副本" = "Verifying destination";
+"正在校验目标副本" = "Verifying copy";
 "此 Mac" = "This Mac";
 "此规则会在直传校验通过后删除原件。" = "This rule removes originals after a verified direct import.";
 "没有符合条件的文件" = "No Matching Files";
@@ -521,3 +519,5 @@
 "1 个文件等待重传" = "1 pending retry";
 "1 条记录" = "1 record";
 "已按规则删除 1 个原件" = "1 original removed by rule";
+"正在暂存" = "Saving locally";
+"正在补传" = "Resuming";

@@ -98,8 +98,8 @@ extension TransferProgress {
             if readBackBytes >= totalBytes { return String(localized: "正在完成写入") }
             return writingToQueue ? String(localized: "正在校验本地副本") : String(localized: "正在校验目标副本")
         }
-        if writingToQueue { return String(localized: "正在暂存到这台 Mac") }
-        return resuming ? String(localized: "正在从这台 Mac 补传") : String(localized: "正在导入")
+        if writingToQueue { return String(localized: "正在暂存") }
+        return resuming ? String(localized: "正在补传") : String(localized: "正在导入")
     }
 }
 

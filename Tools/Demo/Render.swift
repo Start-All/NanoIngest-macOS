@@ -65,6 +65,13 @@ struct RenderImports {
 
         func capture(_ scene: String, percent: Int? = nil, pending: Int = 0) -> CGImage {
             let (model, state) = Samples.library(scene, percent: percent, pending: pending)
+            precondition(model.showsTransfer == (percent != nil))
+            precondition(model.library.queued.count == pending)
+            if ["offline", "resume", "resumeCheck", "complete"].contains(scene) {
+                precondition(!model.mountedVolumes.contains { !$0.isNetwork })
+                precondition(model.library.queuedBytes == [0, 1_480_000_000, 2_350_000_000][pending])
+                if scene != "offline" { precondition(model.statistics.verified == 2 - pending) }
+            }
             let root = SampleContent(scene: scene)
                 .environmentObject(model)
                 .environmentObject(state)
@@ -149,14 +156,16 @@ struct RenderImports {
             save("overview", capture("idle"))
             save("transfer", capture("direct", percent: 67, pending: 2))
             save("ledger", capture("inspector", pending: 2))
-            let timeline: [(String, Int, Int?, Double)] = [
-                ("offline", 2, nil, 2.8),
-                ("resume", 2, 12, 0.5), ("resume", 2, 38, 0.5), ("resume", 2, 67, 0.5),
-                ("resume", 2, 96, 0.5), ("resumeCheck", 2, 45, 0.6), ("resumeCheck", 2, 93, 0.6),
-                ("resume", 1, 11, 0.5), ("resume", 1, 42, 0.5), ("resume", 1, 72, 0.5),
-                ("resume", 1, 95, 0.5), ("resumeCheck", 1, 34, 0.6), ("resumeCheck", 1, 98, 0.6),
-                ("complete", 0, nil, 3.0)
-            ]
+            var timeline: [(String, Int, Int?, Double)] = [("offline", 2, nil, 2.6)]
+            for pending in [2, 1] {
+                for value in [8, 16, 24, 32, 41, 49, 58, 67, 76, 85, 94, 100] {
+                    timeline.append(("resume", pending, value, 0.2))
+                }
+                for value in [14, 31, 48, 67, 84, 98] {
+                    timeline.append(("resumeCheck", pending, value, 0.25))
+                }
+            }
+            timeline.append(("complete", 0, nil, 3))
             let url = output.appendingPathComponent("offline-\(language).gif")
             let gif = CGImageDestinationCreateWithURL(url as CFURL, UTType.gif.identifier as CFString, timeline.count, nil)!
             CGImageDestinationSetProperties(gif, [

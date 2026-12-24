@@ -26,6 +26,8 @@ jobs:
           persist-credentials: false
       - name: Check tracked text for private settings and stale project links
         run: python3 scripts/check-privacy.py
+      - name: Validate bilingual sample frames and embedded metadata
+        run: xcrun swift scripts/check-demo.swift
       - name: Show toolchain
         run: |
           xcodebuild -version

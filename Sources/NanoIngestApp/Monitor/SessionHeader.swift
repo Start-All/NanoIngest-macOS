@@ -9,7 +9,7 @@ struct SessionHeader: View {
 
     private var headline: String {
         if let sample { return sample.headline(resuming: model.statistics.resuming) }
-        return model.statistics.resuming ? String(localized: "正在从这台 Mac 补传") : String(localized: "正在导入")
+        return model.statistics.resuming ? String(localized: "正在补传") : String(localized: "正在导入")
     }
 
     var body: some View {

@@ -48,6 +48,10 @@ enum Samples {
             let bytes = resuming ? sizes[index] * 1_000_000 : 2_480_000_000
             let position = bytes * Int64(percent) / 100
             let reading = scene == "verify" || scene == "resumeCheck"
+            // Shift the rate trace forward as the file advances. The direct
+            // still uses a fixed reference point at 67 percent.
+            let speed = reading ? 92.0 : (pending == 2 ? 39.0 : 46.0)
+            let tick = Double(position) / (speed * 500_000)
             var cursor = position
             var samples = [TransferProgress]()
             for indexInTime in (0...60).reversed() {
@@ -60,7 +64,13 @@ enum Samples {
                 let phase = Double(indexInTime)
                 let slope = min(1, phase / 10) * 11 + phase * 0.19
                 let rate = 15.0 + slope + 6 * sin((phase - 6) / 4.2) + 2 * cos(phase / 1.8) + 2 * sin(phase * 2.33)
-                cursor -= indexInTime == 60 ? 21_300_000 : Int64(rate * 500_000)
+                if resuming {
+                    let t = tick + phase - 60
+                    let motion = 1 + 0.13 * sin(t / 3.5) + 0.06 * cos(t / 1.8) + 0.04 * sin(t * 2.35)
+                    cursor -= Int64(speed * motion * 500_000)
+                } else {
+                    cursor -= indexInTime == 60 ? 21_300_000 : Int64(rate * 500_000)
+                }
                 if cursor < 0 { break }
             }
             for (index, item) in samples.reversed().enumerated() { stats.observe(item, uptime: Double(index) * 0.5) }

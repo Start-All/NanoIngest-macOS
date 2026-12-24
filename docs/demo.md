@@ -1,36 +1,37 @@
-# NanoIngest · 模拟演示
+# NanoIngest · 导入演示
 
-[English](#english) · [中文首页](../README.md)
+[English](#english) · [中文使用指南](../README.md)
 
-示例只使用虚构的相机卷、NAS 目标和三条内存账本记录。截图和动图使用 0.1.2 预览版的 SwiftUI 视图。深蓝色标题栏用于标注演示步骤与模拟数据。
+[第一次设置](media/setup-zh-Hans.png) · [日常概览](media/overview-zh-Hans.png) · [相机直传](media/transfer-zh-Hans.png) · [导入账本](media/ledger-zh-Hans.png)
 
-[快速设置](media/setup-zh-Hans.png) · [传输状态](media/overview-zh-Hans.png) · [查看动画](media/offline-zh-Hans.gif)
+![目标上线后两段文件从 Mac 补传，每段分别写入、校验，结束后回到概览](media/offline-zh-Hans.gif)
 
-| 阶段 | 画面中的变化 |
-| --- | --- |
-| 离线 | 一段素材已导入，另外两段留在本地，待传数为 2。 |
-| 重新挂载 | 示例 NAS 出现在挂载列表。两段视频依次补传，待传数降为 1。 |
-| 结束 | 待传数归零，三条账本记录都显示已导入。实际清卡前仍需核对 NAS 文件。 |
+示例中的相机已经断开。两段文件共 2.35 GB，暂存在 Mac 上。目标上线后，先传输 870 MB 的文件，再传输 1.48 GB 的文件。蓝色圆环表示写入，绿色圆环表示回读校验。每个文件完成后，待传计数才会减少。最后概览显示两份副本都通过了 SHA-256 校验。
 
-在装有完整 Xcode 的 Mac 上，从仓库根目录运行下方命令。输出目录可自选。省略参数时会更新仓库的演示图片。
+这些视图取自 0.2.0 预发布版。设备、目录、权限、文件名、速率和进度都来自[模拟数据](../Tools/Demo/Model.swift)。动图压缩了时间，不能用于衡量传输性能。窗口处于离屏状态，部分系统控件呈非活动颜色。
+
+## 重新生成
+
+在装有完整 Xcode 26 或更高版本的 Mac 上，从仓库根目录运行以下命令。输出到新的临时目录，便于逐张检查。省略输出参数将更新仓库中的演示文件。
 
 ```sh
 export DEVELOPER_DIR=/Applications/Xcode.app/Contents/Developer
-zsh scripts/render-demo.sh "$(mktemp -d)"
+out="$(mktemp -d)"
+zsh scripts/render-demo.sh "$out"
+xcrun swift scripts/check-demo.swift "$out"
+open "$out"
 ```
 
-脚本在临时目录编译独立程序，使用空数据目录，直接渲染应用自身的视图。它不会截取桌面，不会启动设备监听、发现 NAS、发送通知或访问个人素材。示例中的权限结果、文件大小和进度均为模拟值。渲染程序不会打包进正式应用。
+脚本在临时目录构建独立入口，给两种语言各分配一个空数据目录。它只渲染当前进程创建的窗口，不截取桌面，也不启动相机监听、网络发现和通知。演示入口不随应用分发。检查脚本会核对文件、帧、时长和元数据。发布前还要人工检查画面中的文字和路径。
 
 ## English
 
-[Quick Setup](media/setup-en.png) · [Transfer progress](media/overview-en.png) · [Animated replay](media/offline-en.gif) · [English guide](english.md)
+[First setup](media/setup-en.png) · [Overview](media/overview-en.png) · [Direct import](media/transfer-en.png) · [Import Ledger](media/ledger-en.png) · [User guide](english.md)
 
-The 0.1.2 preview renders three fictional ledger entries using the app’s SwiftUI views. A dark blue heading marks the simulated steps. This is an illustration of the workflow. It does not measure copy speed or verify hardware compatibility.
+![Two queued copies resume from the Mac, pass read-back verification and return to Overview](media/offline-en.gif)
 
-| Step | What to look for |
-| --- | --- |
-| Offline | One clip is already imported. Two more wait on the Mac. |
-| Share mounted | ExampleNAS appears in the volume list. The app resumes each clip in turn. |
-| Finished | The queue reaches zero and all three rows show green checks. Verify the actual NAS copies before erasing any camera originals. |
+The camera is already disconnected. Two files totaling 2.35 GB are waiting on the Mac. When the destination comes online, the 870 MB file transfers first, followed by the 1.48 GB file. Blue shows the write phase. Green shows read-back verification. Each file leaves the queue after it finishes. Overview then reports two successful SHA-256 checks.
 
-Run the command above from the repository root on a Mac with full Xcode. Pass an empty output directory to keep the checked-in assets unchanged. The renderer builds a temporary app with an empty data directory and renders only its own view hierarchy. It never starts the normal app delegate, camera monitoring, NAS discovery or notifications. It captures no desktop pixels. Permissions, byte counts, paths and progress come from [fixture data](../Tools/Demo/Model.swift). The renderer stays out of the shipping app.
+The 0.2.0 preview renders its SwiftUI views with [fictional devices, permissions, paths and transfer samples](../Tools/Demo/Model.swift). The animation compresses time and cannot measure performance. Offscreen rendering gives some system controls their inactive appearance.
+
+Use the commands above on a Mac with Xcode 26 or later. Passing a new output directory leaves tracked media untouched. The script builds an isolated entry point with an empty data directory per language. It draws only its own views, captures no desktop pixels and starts no device monitoring, network discovery or notifications. The renderer stays out of the shipping app. The checker verifies files, frames, timing and embedded metadata. Review visible text and paths before publishing.
