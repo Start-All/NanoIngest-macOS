@@ -12,6 +12,8 @@
 
 *Build 15 · 模拟数据* · [日常概览](https://github.com/Start-All/NanoIngest-macOS/blob/0.2.0-preview.3/docs/media/overview-zh-Hans.png) · [首次设置](https://github.com/Start-All/NanoIngest-macOS/blob/0.2.0-preview.3/docs/media/setup-zh-Hans.png) · [导入账本](https://github.com/Start-All/NanoIngest-macOS/blob/0.2.0-preview.3/docs/media/ledger-zh-Hans.png) · [离线补传演示](#概览和队列)
 
+**Build 15 动效演示** · [中文浅色 MP4](https://github.com/Start-All/NanoIngest-macOS/releases/download/0.2.0-preview.3/NanoIngest-Motion-zh-Hans.mp4) · [英文深色 MP4](https://github.com/Start-All/NanoIngest-macOS/releases/download/0.2.0-preview.3/NanoIngest-Motion-en.mp4) · 21 秒，使用模拟数据
+
 ## 选择版本
 
 | 版本 | 界面与授权 | 下载与使用说明 |
@@ -66,7 +68,7 @@ echo '0755153e0c8d0cb5a9380f127e2e6a389404259e290ac44a75978d3a9b746712  NanoInge
 
 ![相机已断开，两段暂存素材在目标恢复后依次补传并通过回读校验，队列归零](https://raw.githubusercontent.com/Start-All/NanoIngest-macOS/0.2.0-preview.3/docs/media/offline-zh-Hans.gif)
 
-示例中两份副本共 2.35 GB，目标恢复后从 Mac 依次补传。设备、文件和速率均为[模拟数据](https://github.com/Start-All/NanoIngest-macOS/blob/0.2.0-preview.3/docs/demo.md)，时间经过压缩。[旧版动效视频](https://github.com/Start-All/NanoIngest-macOS/releases/tag/0.2.0-preview.2)展示 Build 14 的布局。
+示例中两份副本共 2.35 GB，目标恢复后从 Mac 依次补传。设备、文件和速率均为[模拟数据](docs/demo.md)，时间经过压缩。
 
 「工作区」包含概览、待传队列和导入账本。「管理」包含导入规则和存储与网络。「运行日志」已移至菜单栏，关闭日志即可回到原页面。
 
