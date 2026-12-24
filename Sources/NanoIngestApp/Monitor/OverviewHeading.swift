@@ -3,36 +3,35 @@ import NanoIngestCore
 
 struct OverviewHeading: View {
     @Environment(\.compactOverview) private var compact
+    @Environment(\.overviewColumns) private var columns
     @EnvironmentObject private var model: AppModel
     @Environment(\.interfaceMotion) private var motion
     @EnvironmentObject private var state: LibraryState
 
     var body: some View {
-        HStack(spacing: 14) {
-            VStack(alignment: .leading, spacing: 7) {
-                HStack(spacing: 10) {
-                    Text(title)
-                        .font(.system(size: compact ? 26 : 30, weight: .bold))
-                        .lineLimit(1).truncationMode(.middle).help(title)
-                        .accessibilityAddTraits(.isHeader)
-                        .immediateTitle()
-                    if model.showsVerifiedCompletion {
-                        Image(systemName: "checkmark.circle.fill")
-                            .font(.system(size: compact ? 23 : 27, weight: .medium))
-                            .foregroundStyle(.green)
-                            .accessibilityHidden(true)
-                            .transition(completionTransition.animation(motion.selection))
-                    }
-                }
-                .frame(height: compact ? 32 : 37, alignment: .leading)
-                Text(detail).font(.system(size: compact ? 14 : 16))
-                    .foregroundStyle(.secondary)
-                    .lineLimit(2, reservesSpace: true)
-                    .fixedSize(horizontal: false, vertical: true).help(detail)
+        VStack(alignment: .leading, spacing: 7) {
+            HStack(spacing: 10) {
+                Text(title)
+                    .font(.system(size: columns == .single ? 22 : compact ? 26 : 30, weight: .bold))
+                    .lineLimit(1).minimumScaleFactor(0.8).truncationMode(.middle).help(title)
+                    .accessibilityAddTraits(.isHeader)
                     .immediateTitle()
+                if model.showsVerifiedCompletion {
+                    Image(systemName: "checkmark.circle.fill")
+                        .font(.system(size: compact ? 23 : 27, weight: .medium))
+                        .foregroundStyle(.green)
+                        .accessibilityHidden(true)
+                        .transition(completionTransition.animation(motion.selection))
+                }
+                Spacer(minLength: 0)
+                actions.fixedSize()
             }
-            Spacer(minLength: 4)
-            actions.fixedSize()
+            .frame(height: compact ? 32 : 37, alignment: .leading)
+            Text(detail).font(.system(size: compact ? 14 : 16))
+                .foregroundStyle(.secondary)
+                .lineLimit(2, reservesSpace: true)
+                .fixedSize(horizontal: false, vertical: true).help(detail)
+                .immediateTitle()
         }
         // Reserve the two-line explanation and bottom gap even when a
         // short connection message replaces a long scan or permission hint.
@@ -59,7 +58,13 @@ struct OverviewHeading: View {
         } else if model.scanFeedback != nil {
             Button("帮助与权限") { state.sheet = .access }
         } else if model.needsPairing {
-            Button("如何连接相机？") { state.sheet = .access }.buttonStyle(.link)
+            if columns == .single {
+                Button("如何连接相机？", systemImage: "questionmark.circle") { state.sheet = .access }
+                    .labelStyle(.iconOnly).imageScale(.large).buttonStyle(.link)
+                    .help("如何连接相机？")
+            } else {
+                Button("如何连接相机？") { state.sheet = .access }.buttonStyle(.link)
+            }
         } else if model.queueNeedsRule {
             Button("导入规则…") { state.navigate(.rules) }
         } else if model.automaticRules.isEmpty {

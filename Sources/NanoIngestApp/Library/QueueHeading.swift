@@ -45,8 +45,9 @@ struct QueueHeading: View {
             }
         }
         .frame(maxWidth: .infinity, alignment: .leading)
-        .padding(20)
-        .onGeometryChange(for: Bool.self) { $0.size.width < 600 } action: { compact = $0 }
+        .padding(.horizontal, compact ? 16 : 20)
+        .padding(.vertical, compact ? 12 : 20)
+        .onGeometryChange(for: Bool.self) { $0.size.width < 660 } action: { compact = $0 }
         .overlay(alignment: .bottom) { Divider() }
     }
 

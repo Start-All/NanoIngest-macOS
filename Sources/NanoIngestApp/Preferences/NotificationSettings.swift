@@ -31,19 +31,32 @@ struct NotificationSettings: View {
             Toggle("发送 Telegram 通知", isOn: telegram.enabled)
             SecureField("Bot Token", text: credential(\.botToken))
             SecureField("Chat ID", text: credential(\.chatID))
-            HStack {
-                Button("发送测试消息", action: model.testTelegram).disabled(!canTest)
-                Text(model.telegramStatusText).font(.callout).foregroundStyle(.secondary)
-                    .lineLimit(2).help(model.telegramStatusText)
-                Spacer()
-                Button("移除 Token", role: .destructive) { confirmRemove = true }
-                    .disabled(model.configuration.telegram.botToken.isEmpty)
-                    .alert("移除机器人令牌？", isPresented: $confirmRemove) {
-                        Button("取消", role: .cancel) {}
-                        Button("移除 Token", role: .destructive, action: model.clearTelegramToken)
-                    } message: {
-                        Text("这会关闭 Telegram 通知，不会撤销机器人令牌。")
+            let test = Button("发送测试消息", action: model.testTelegram).disabled(!canTest)
+            let remove = Button("移除 Token", role: .destructive) { confirmRemove = true }
+                .disabled(model.configuration.telegram.botToken.isEmpty)
+            let status = Text(model.telegramStatusText).font(.callout).foregroundStyle(.secondary)
+                .fixedSize(horizontal: false, vertical: true)
+            ViewThatFits(in: .horizontal) {
+                HStack {
+                    test
+                    status
+                    Spacer()
+                    remove
+                }
+                VStack(alignment: .leading, spacing: 8) {
+                    HStack {
+                        test
+                        Spacer()
+                        remove
                     }
+                    status
+                }
+            }
+            .alert("移除机器人令牌？", isPresented: $confirmRemove) {
+                Button("取消", role: .cancel) {}
+                Button("移除 Token", role: .destructive, action: model.clearTelegramToken)
+            } message: {
+                Text("这会关闭 Telegram 通知，不会撤销机器人令牌。")
             }
         } header: {
             Text(verbatim: "Telegram")

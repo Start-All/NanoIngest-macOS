@@ -376,6 +376,8 @@
 "导出设置…" = "Export Settings…";
 "将关闭登录项并永久移除所有规则和导入记录。所有素材都将保留，但待传文件不再自动补传，相机中的素材也可能再次导入。" = "This disables launch at login and permanently removes all rules and records. Your media files will remain. Queued transfers will stop and clips on your camera may import again.";
 "工作区" = "WORKSPACE";
+"显示边栏" = "Show Sidebar";
+"隐藏边栏" = "Hide Sidebar";
 "工作方式" = "Transfer mode";
 "已停用" = "Off";
 "已写入副本" = "Files copied";

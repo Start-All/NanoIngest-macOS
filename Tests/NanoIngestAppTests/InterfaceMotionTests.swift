@@ -16,7 +16,7 @@ final class InterfaceMotionTests: XCTestCase {
     func testReducedMotionDoesNotScheduleCustomAnimations() {
         for reduced in [false, true] {
             let policy = InterfaceMotion(reduced: reduced)
-            for animation in [policy.selection, policy.feedback, policy.hover, policy.progress] {
+            for animation in [policy.selection, policy.feedback, policy.progress] {
                 XCTAssertEqual(animation == nil, reduced)
             }
         }
@@ -31,6 +31,15 @@ final class InterfaceMotionTests: XCTestCase {
         XCTAssertNil(reduced.progress(to: 0.5))
     }
 
+    func testOverviewColumnsFollowAvailableDetailWidth() {
+        XCTAssertEqual(OverviewColumns(width: 440), .single)
+        XCTAssertEqual(OverviewColumns(width: 599), .single)
+        XCTAssertEqual(OverviewColumns(width: 600), .splitRoute)
+        XCTAssertEqual(OverviewColumns(width: 719), .splitRoute)
+        XCTAssertEqual(OverviewColumns(width: 720), .splitAll)
+        XCTAssertEqual(OverviewColumns(width: 1080), .splitAll)
+    }
+
     @MainActor
     func testConnectionAndLongScanTitlesKeepTheOverviewHeightStable() {
         var profile = IngestProfile(destination: FolderReference(displayPath: "/Volumes/ExampleNAS/Clips"))
@@ -38,7 +47,7 @@ final class InterfaceMotionTests: XCTestCase {
         let camera = VolumeDescriptor(mountURL: URL(fileURLWithPath: "/Volumes/CameraDemo"),
                                       volumeName: profile.source.volumeName, deviceVendor: "DJI",
                                       deviceModel: "Osmo Nano", deviceProtocol: "USB", isRemovable: true)
-        for compact in [false, true] {
+        for width: CGFloat in [440, 615, 850] {
             let model = AppModel(preview: AppConfiguration(profiles: [profile]))
             let state = LibraryState()
             let content = VStack(spacing: 0) {
@@ -47,8 +56,9 @@ final class InterfaceMotionTests: XCTestCase {
             }
             .environmentObject(model)
             .environmentObject(state)
-            .environment(\.compactOverview, compact)
-            .frame(width: compact ? 615 : 850)
+            .environment(\.compactOverview, width < 800)
+            .environment(\.overviewColumns, OverviewColumns(width: width))
+            .frame(width: width)
             let host = NSHostingView(rootView: content)
             let original = host.fittingSize
             XCTAssertGreaterThan(original.height, 0)

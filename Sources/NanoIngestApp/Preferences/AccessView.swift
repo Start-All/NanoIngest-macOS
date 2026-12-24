@@ -57,7 +57,8 @@ struct AccessView: View {
             }
             .padding(16)
         }
-        .frame(width: 548, height: 534)
+        .frame(minWidth: 440, idealWidth: 548, maxWidth: 680,
+               minHeight: 360, idealHeight: 534, maxHeight: 760)
         .onAppear {
             selection = model.primaryProfile?.id
             model.refreshPermissionStatus()

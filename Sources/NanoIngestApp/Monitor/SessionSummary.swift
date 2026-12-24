@@ -70,6 +70,7 @@ struct SessionSummary: View {
 }
 
 struct AttentionList: View {
+    @Environment(\.overviewColumns) private var columns
     @Environment(\.interfaceMotion) private var motion
     @EnvironmentObject private var model: AppModel
     @EnvironmentObject private var state: LibraryState
@@ -102,8 +103,9 @@ struct AttentionList: View {
                     action("tray", FileCount.queued(count),
                            String(localized: "已暂存在此 Mac · \(amount)")) {
                         Button { state.navigate(.queue) } label: {
-                            Text("查看队列").font(.system(size: 15))
-                                .padding(.horizontal, 6).padding(.vertical, 3)
+                            Text("查看队列").font(columns == .single ? .body : .system(size: 15))
+                                .padding(.horizontal, columns == .single ? 0 : 6)
+                                .padding(.vertical, columns == .single ? 0 : 3)
                         }
                     }
                 }
@@ -134,8 +136,8 @@ struct AttentionList: View {
                 Text(heading).font(.system(size: compact ? 16 : 19, weight: .semibold))
                 Text(text).font(.system(size: compact ? 14 : 16)).foregroundStyle(.secondary).lineLimit(2).help(text)
             }
-            Spacer()
-            buttons().fixedSize().controlSize(.large)
+            Spacer(minLength: 0)
+            buttons().fixedSize().controlSize(columns == .single ? .regular : .large)
         }
         .padding(.vertical, compact ? 9 : 10)
     }

@@ -9,29 +9,25 @@ struct ImportMonitor: View {
     var body: some View {
         GeometryReader { space in
             let compact = space.size.height < 658 || space.size.width < 800
+            let columns = OverviewColumns(width: space.size.width)
             ScrollView {
                 OverviewContent(live: model.showsTransfer)
-                .environment(\.compactOverview, compact)
-                .frame(maxWidth: 1080)
-                .padding(.horizontal, 20)
-                .padding(.vertical, compact ? 16 : 30)
-                .frame(maxWidth: .infinity)
+                    .environment(\.compactOverview, compact)
+                    .environment(\.overviewColumns, columns)
+                    .frame(maxWidth: 1080)
+                    .padding(.horizontal, columns == .single ? 12 : 20)
+                    .padding(.vertical, compact ? 16 : 30)
+                    .frame(maxWidth: .infinity)
             }
         }
         .background(Color(nsColor: .textBackgroundColor))
         .toolbar {
             ToolbarItem(placement: .primaryAction) {
-                Button(action: model.scanNow) {
-                    HStack(spacing: 8) {
-                        Image(systemName: "arrow.clockwise")
-                            .font(.system(size: 16)).accessibilityHidden(true)
-                        Text("立即检查").font(.system(size: 15, weight: .medium))
-                    }
-                    .padding(.horizontal, 7)
-                }
-                .help("立即检查已挂载设备")
-                .keyboardShortcut("r")
-                .disabled(!model.canScan)
+                Button("立即检查", systemImage: "arrow.clockwise", action: model.scanNow)
+                    .labelStyle(.titleAndIcon)
+                    .help("立即检查已挂载设备")
+                    .keyboardShortcut("r")
+                    .disabled(!model.canScan)
             }
             if #available(macOS 26, *) {
                 ToolbarSpacer(.fixed, placement: .primaryAction)
@@ -64,7 +60,27 @@ private struct CompactOverviewKey: EnvironmentKey {
     static let defaultValue = false
 }
 
+/// Use the actual detail pane, not the screen or the current device names.
+/// A short but wide window can still display both columns.
+enum OverviewColumns: EnvironmentKey {
+    case single, splitRoute, splitAll
+    static let defaultValue: Self = .splitAll
+
+    init(width: CGFloat) {
+        // Leave space for two endpoints with their permission labels, then
+        // for a readable filename and status alongside the queue panel.
+        if width < 600 { self = .single }
+        else if width < 720 { self = .splitRoute }
+        else { self = .splitAll }
+    }
+}
+
 extension EnvironmentValues {
+    var overviewColumns: OverviewColumns {
+        get { self[OverviewColumns.self] }
+        set { self[OverviewColumns.self] = newValue }
+    }
+
     var compactOverview: Bool {
         get { self[CompactOverviewKey.self] }
         set { self[CompactOverviewKey.self] = newValue }
@@ -152,12 +168,14 @@ struct SummaryLabel: View {
             .foregroundStyle(color)
             .accessibilityHidden(true)
             Text(title).font(.system(size: compact ? 16 : 18, weight: .medium))
-            Spacer(minLength: 12)
-            Text(value).font(.system(size: compact ? 16 : 18))
-                .foregroundStyle(.primary.opacity(0.85))
-                .monospacedDigit()
-                .multilineTextAlignment(.trailing)
-                .lineLimit(2).truncationMode(.middle)
+            Spacer(minLength: 0)
+            if !value.isEmpty {
+                Text(value).font(.system(size: compact ? 16 : 18))
+                    .foregroundStyle(.primary.opacity(0.85))
+                    .monospacedDigit()
+                    .multilineTextAlignment(.trailing)
+                    .fixedSize(horizontal: false, vertical: true)
+            }
         }
         .frame(minHeight: compact ? 39 : 47)
         .accessibilityElement(children: .combine)

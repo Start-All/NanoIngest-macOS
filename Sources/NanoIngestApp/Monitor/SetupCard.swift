@@ -5,6 +5,7 @@ struct SetupCard: View {
     @EnvironmentObject private var model: AppModel
     @EnvironmentObject private var state: LibraryState
     @Environment(\.compactOverview) private var compact
+    @Environment(\.overviewColumns) private var columns
     let profile: IngestProfile
     let live: Bool
 
@@ -24,9 +25,10 @@ struct SetupCard: View {
     }
 
     private var controls: some View {
-        HStack {
-            Text("来源和目标").font(.system(size: compact ? 18 : 21, weight: .semibold)).accessibilityAddTraits(.isHeader)
-            Spacer()
+        HStack(spacing: 8) {
+            Text("来源和目标").font(.system(size: compact ? 18 : 21, weight: .semibold))
+                .lineLimit(1).minimumScaleFactor(0.85).accessibilityAddTraits(.isHeader)
+            Spacer(minLength: 0)
             Toggle("自动导入", isOn: $model.configuration.importOnConnect)
                 .toggleStyle(.switch)
                 .disabled(!model.canToggleAutomaticImport)
@@ -36,7 +38,7 @@ struct SetupCard: View {
 
     @ViewBuilder private var ruleSummary: some View {
         Divider()
-        HStack(spacing: 14) {
+        HStack(spacing: columns == .single ? 9 : 14) {
             Image(systemName: profile.canDeleteOriginals ? "exclamationmark.triangle" : "checkmark.shield")
                 .font(.system(size: compact ? 22 : 25, weight: .medium))
                 .foregroundStyle(profile.canDeleteOriginals ? Color.orange : .green)
@@ -49,12 +51,13 @@ struct SetupCard: View {
                     .font(.system(size: compact ? 13 : 15)).foregroundStyle(.secondary)
                     .fixedSize(horizontal: false, vertical: true)
             }
-            Spacer()
+            Spacer(minLength: 0)
             Button("编辑规则", systemImage: "slider.horizontal.3") { state.editRule(profile.id) }
-                .controlSize(.large)
+                .controlSize(columns == .single ? .regular : .large)
+                .fixedSize()
         }
         .padding(.vertical, 15)
-        .padding(.horizontal, 21)
+        .padding(.horizontal, columns == .single ? 16 : 21)
         .background(Color(nsColor: .quaternaryLabelColor).opacity(0.23))
     }
 }

@@ -8,12 +8,16 @@ struct DevicePath: View {
     @EnvironmentObject private var state: LibraryState
     let profile: IngestProfile
     @Environment(\.compactOverview) private var compact
+    @Environment(\.overviewColumns) private var columns
     let live: Bool
     private var fromMac: Bool { live && model.activity == .resuming }
     private var toMac: Bool { live && model.currentRoute?.writingToQueue == true }
+    private var stacked: Bool { columns == .single }
 
     var body: some View {
-        HStack(spacing: compact ? 10 : live ? 16 : 14) {
+        let layout = stacked ? AnyLayout(VStackLayout(alignment: .leading, spacing: live ? 6 : 11))
+                             : AnyLayout(HStackLayout(spacing: compact ? 10 : live ? 16 : 14))
+        layout {
             if fromMac {
                 local
             } else if profile.source.authorizationFolder.isConfigured || live {
@@ -24,8 +28,12 @@ struct DevicePath: View {
                 }
             }
             if live {
-                VStack(spacing: 3) {
-                    Image(systemName: "arrow.right").font(.system(size: compact ? 20 : 23, weight: .semibold))
+                let direction = stacked ? AnyLayout(HStackLayout(spacing: 9)) : AnyLayout(VStackLayout(spacing: 3))
+                direction {
+                    Image(systemName: stacked ? "arrow.down" : "arrow.right")
+                        .font(.system(size: stacked ? 15 : compact ? 20 : 23, weight: .semibold))
+                        .frame(width: stacked ? 40 : nil)
+                        .accessibilityHidden(true)
                     Text(fromMac ? String(localized: "补传") : toMac ? String(localized: "暂存") : String(localized: "直传"))
                         .font(.system(size: compact ? 14 : 16))
                 }
@@ -33,6 +41,8 @@ struct DevicePath: View {
                 .frame(minWidth: compact ? 40 : 50)
                 .fixedSize()
                 .accessibilityElement(children: .combine)
+            } else if stacked {
+                Divider()
             } else {
                 Divider().frame(height: 78)
             }
@@ -48,7 +58,7 @@ struct DevicePath: View {
         }
         .frame(minHeight: live ? nil : (compact ? 103 : 146))
         .padding(.horizontal, compact ? 14 : live ? 29 : 18)
-        .padding(.vertical, live ? (compact ? 11 : 18) : 0)
+        .padding(.vertical, stacked ? 14 : live ? (compact ? 11 : 18) : 0)
     }
 
     private var local: some View {
@@ -60,18 +70,21 @@ struct DevicePath: View {
     }
 
     private func choice(_ icon: String, title: String, detail: String, action: @escaping () -> Void) -> some View {
-        VStack(spacing: 9) {
+        let layout = stacked ? AnyLayout(HStackLayout(spacing: 9)) : AnyLayout(VStackLayout(spacing: 9))
+        return layout {
             Image(systemName: icon)
-                .font(.system(size: 35, weight: .medium)).foregroundStyle(.blue)
-                .frame(height: 42).accessibilityHidden(true)
-            Button(action: action) { Text(title) }.controlSize(.large)
-                .buttonStyle(.borderedProminent)
-                .disabled(!model.canChangeFolders)
-            Text(detail).font(.system(size: compact ? 13 : 15)).foregroundStyle(.secondary)
-                .fixedSize(horizontal: false, vertical: true)
+                .font(.system(size: stacked ? 28 : 35, weight: .medium)).foregroundStyle(.blue)
+                .frame(width: stacked ? 40 : nil, height: 42).accessibilityHidden(true)
+            VStack(alignment: stacked ? .leading : .center, spacing: stacked ? 4 : 9) {
+                Button(action: action) { Text(title) }.controlSize(.large)
+                    .buttonStyle(.borderedProminent)
+                    .disabled(!model.canChangeFolders)
+                Text(detail).font(.system(size: compact ? 13 : 15)).foregroundStyle(.secondary)
+                    .fixedSize(horizontal: false, vertical: true)
+            }
         }
-        .frame(maxWidth: .infinity)
-        .padding(.vertical, compact ? 8 : 16)
+        .frame(maxWidth: .infinity, alignment: stacked ? .leading : .center)
+        .padding(.vertical, stacked ? 0 : compact ? 8 : 16)
     }
 }
 
@@ -127,6 +140,7 @@ struct DestinationEndpoint: View {
 
 private struct Endpoint: View {
     @Environment(\.compactOverview) private var compact
+    @Environment(\.overviewColumns) private var columns
     @Environment(\.interfaceMotion) private var motion
     let icon: String
     let name: String
@@ -148,6 +162,8 @@ private struct Endpoint: View {
                     HStack(spacing: compact ? 5 : 8) {
                         Text(name).font(.system(size: compact ? 16 : 19, weight: .semibold))
                             .lineLimit(1).minimumScaleFactor(0.8).truncationMode(.middle)
+                            .help(name)
+                        if columns == .single { Spacer(minLength: 0) }
                         Circle().fill(availability.1).frame(width: 9, height: 9)
                             .animation(motion.feedback, value: status)
                         Text(availability.0).font(.system(size: compact ? 13 : 16)).foregroundStyle(.secondary).fixedSize()
@@ -158,7 +174,7 @@ private struct Endpoint: View {
             }
             // Anchor the icon and both text baselines independently of the
             // localized status width, including the intermediate permission check.
-            .frame(maxWidth: compact ? 250 : 294, alignment: .leading)
+            .frame(maxWidth: columns == .single ? .infinity : compact ? 250 : 294, alignment: .leading)
             .frame(maxWidth: .infinity, alignment: leading ? .leading : .center)
             .contentShape(Rectangle())
         }

@@ -21,6 +21,7 @@ struct RuleSettings: View {
                             .tag(Optional(profile.id))
                     }
                 }
+                .help(rule?.displayName ?? "")
                 if model.isWorking {
                     Label("传输完成后可以修改规则。", systemImage: "lock")
                         .font(.callout).foregroundStyle(.secondary)
@@ -100,13 +101,13 @@ private struct RuleEditor: View {
         }
 
         Section("传输与校验") {
-            Picker("工作方式", selection: $rule.transferMode) {
+            rulePicker(String(localized: "工作方式"), selection: $rule.transferMode) {
                 ForEach(TransferMode.allCases) { mode in Text(mode.displayName).tag(mode) }
             }
-            Picker("完整性校验", selection: $rule.verification) {
+            rulePicker(String(localized: "完整性校验"), selection: $rule.verification) {
                 ForEach(VerificationMode.allCases) { mode in Text(mode.displayName).tag(mode) }
             }
-            Picker("同名文件", selection: $rule.conflictPolicy) {
+            rulePicker(String(localized: "同名文件"), selection: $rule.conflictPolicy) {
                 ForEach(ConflictPolicy.allCases) { mode in Text(mode.displayName).tag(mode) }
             }
             if rule.verification != .sha256 {
@@ -148,6 +149,19 @@ private struct RuleEditor: View {
         }
     }
 
+    private func rulePicker<Value: Hashable, Options: View>(
+        _ title: String, selection: Binding<Value>, @ViewBuilder options: () -> Options
+    ) -> some View {
+        let picker = Picker(title, selection: selection, content: options)
+        return ViewThatFits(in: .horizontal) {
+            picker
+            VStack(alignment: .leading, spacing: 5) {
+                Text(title).accessibilityHidden(true)
+                picker.labelsHidden()
+            }
+        }
+    }
+
     @EnvironmentObject private var state: LibraryState
 }
 
@@ -169,10 +183,11 @@ private struct RuleNaming: View {
             Text("自定义…").tag(4)
         }
         LabeledContent("预览") {
-            Text(TemplateRenderer.previewPath(folderTemplate: rule.folderTemplate,
+            let path = TemplateRenderer.previewPath(folderTemplate: rule.folderTemplate,
                 filenameTemplate: rule.filenameTemplate, date: Date(), sourceFilename: "DJI_0001.MP4",
-                timeZoneIdentifier: rule.timeZoneIdentifier))
-                .font(.callout.monospaced()).lineLimit(2).textSelection(.enabled)
+                timeZoneIdentifier: rule.timeZoneIdentifier)
+            Text(path).font(.callout.monospaced()).lineLimit(2).truncationMode(.middle)
+                .textSelection(.enabled).help(path)
         }
         DisclosureGroup("自定义命名与日期", isExpanded: $expanded) {
             TextField("目录模板", text: $rule.folderTemplate)

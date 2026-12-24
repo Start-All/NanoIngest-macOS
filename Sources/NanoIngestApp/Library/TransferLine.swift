@@ -23,19 +23,21 @@ struct TransferLine: View {
             TransferReadout(sample: progress) { fraction, bytes in
                 VStack(spacing: 6) {
                     HStack {
-                        Text(stage).font(.headline).immediateTitle()
-                        Text(progress.filename).foregroundStyle(.secondary).lineLimit(1).truncationMode(.middle)
-                        Spacer()
+                        Text(stage).font(.headline).immediateTitle().lineLimit(1).layoutPriority(1)
+                        Text(progress.filename).foregroundStyle(.secondary).lineLimit(1)
+                            .truncationMode(.middle).help(progress.filename)
+                        Spacer(minLength: 0)
                         Text(TransferProgress.displayedFraction(fraction), format: .percent.precision(.fractionLength(0))).monospacedDigit()
+                            .fixedSize()
                     }
                     ProgressView(value: fraction)
                         .tint(checking ? .green : .accentColor)
                         .accessibilityValue(progress.displayedFraction.formatted(.percent))
                         .accessibilityLabel(stage)
                     HStack {
-                        Text(progress.profileName).lineLimit(1)
-                        Spacer()
-                        Text("\(FileSize.text(bytes)) / \(total)").monospacedDigit()
+                        Text(progress.profileName).lineLimit(1).help(progress.profileName)
+                        Spacer(minLength: 0)
+                        Text("\(FileSize.text(bytes)) / \(total)").monospacedDigit().fixedSize()
                     }
                     .font(.caption).foregroundStyle(.secondary)
                 }

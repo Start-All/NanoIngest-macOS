@@ -3,12 +3,16 @@ import NanoIngestCore
 
 struct OverviewLibrary: View {
     @Environment(\.compactOverview) private var compact
+    @Environment(\.overviewColumns) private var columns
     @EnvironmentObject private var model: AppModel
     @EnvironmentObject private var state: LibraryState
     @Environment(\.interfaceMotion) private var motion
 
     var body: some View {
-        HStack(alignment: .top, spacing: 18) {
+        let stacked = columns != .splitAll
+        let layout = stacked ? AnyLayout(VStackLayout(spacing: 16))
+                             : AnyLayout(HStackLayout(alignment: .top, spacing: 18))
+        layout {
             VStack(alignment: .leading, spacing: 10) {
                 HStack {
                     Text("最近文件").font(.system(size: compact ? 18 : 21, weight: .semibold)).accessibilityAddTraits(.isHeader)
@@ -35,10 +39,12 @@ struct OverviewLibrary: View {
             }
             .animation(motion.feedback, value: model.library.recent.first?.id)
             .padding(.horizontal, 20).padding(.vertical, 18)
-            .frame(minHeight: 244, maxHeight: .infinity, alignment: .topLeading)
+            .frame(maxWidth: .infinity, minHeight: stacked ? 146 : 244, maxHeight: .infinity, alignment: .topLeading)
             .overviewPanel()
             QueueOverview()
-                .frame(minWidth: 180, idealWidth: compact ? 220 : 280, maxWidth: compact ? 228 : 310, maxHeight: .infinity, alignment: .topLeading)
+                .frame(minWidth: 180, idealWidth: stacked ? nil : compact ? 220 : 280,
+                       maxWidth: stacked ? .infinity : compact ? 228 : 310,
+                       maxHeight: .infinity, alignment: .topLeading)
                 .overviewPanel()
         }
         .fixedSize(horizontal: false, vertical: true)
@@ -47,6 +53,7 @@ struct OverviewLibrary: View {
 
 private struct RecentReceipt: View {
     @Environment(\.compactOverview) private var compact
+    @Environment(\.overviewColumns) private var columns
     @EnvironmentObject private var state: LibraryState
     @EnvironmentObject private var model: AppModel
     let file: ImportLedgerRecord
@@ -58,7 +65,7 @@ private struct RecentReceipt: View {
                 Image(systemName: "doc").foregroundStyle(.secondary).accessibilityHidden(true)
                 Text(file.name).font(.system(size: compact ? 14 : 15)).lineLimit(1).truncationMode(.middle).help(file.name)
                 Spacer(minLength: 0)
-                if !compact {
+                if !compact || columns == .splitRoute {
                     Text(FileSize.text(file.sourceByteCount)).foregroundStyle(.secondary)
                         .font(.system(size: 14)).monospacedDigit().lineLimit(1).fixedSize()
                 }

@@ -4,6 +4,7 @@ import NanoIngestCore
 
 struct SessionHeader: View {
     @Environment(\.compactOverview) private var short
+    @Environment(\.overviewColumns) private var columns
     @Environment(\.interfaceMotion) private var motion
     let sample: TransferProgress
     let rate: TransferRate
@@ -15,10 +16,13 @@ struct SessionHeader: View {
     }
 
     var body: some View {
+        let stacked = columns == .single
         GeometryReader { box in
             let compact = box.size.width < 805
-            let diameter: CGFloat = compact ? 104 : short ? 116 : 142
-            HStack(spacing: compact ? 13 : 17) {
+            let diameter: CGFloat = stacked ? 90 : compact ? 104 : short ? 116 : 142
+            let layout = stacked ? AnyLayout(VStackLayout(alignment: .leading, spacing: 12))
+                                 : AnyLayout(HStackLayout(spacing: compact ? 13 : 17))
+            layout {
                 TransferReadout(sample: sample) { fraction, bytes in
                     HStack(spacing: compact ? 13 : 17) {
                         FileGauge(progress: sample, size: diameter, fraction: fraction)
@@ -45,15 +49,15 @@ struct SessionHeader: View {
                 .animation(motion.progress(to: sample.fraction), value: sample.fraction)
                 .id(rate.stream)
                 .transition(.identity)
-                Divider()
+                if !stacked { Divider() }
                 RatePlot(rate: rate, measuring: !recorded)
                     .id(rate.stream)
                     .transition(.identity)
-                    .frame(width: box.size.width * (compact ? 0.385 : 0.478))
+                    .frame(width: stacked ? box.size.width : box.size.width * (compact ? 0.385 : 0.478))
             }
         }
-        .frame(height: short ? 128 : 158)
-        .padding(.leading, 10)
+        .frame(height: stacked ? 176 : short ? 128 : 158)
+        .padding(.leading, stacked ? 0 : 10)
     }
 }
 
@@ -88,6 +92,7 @@ private struct FileGauge: View {
 
 private struct RatePlot: View {
     @Environment(\.compactOverview) private var short
+    @Environment(\.overviewColumns) private var columns
     @Environment(\.interfaceMotion) private var motion
     let rate: TransferRate
     let measuring: Bool
@@ -99,13 +104,19 @@ private struct RatePlot: View {
         let end = points.last?.uptime ?? 0
         let start = max(end - TransferRate.horizon, min(end - 4, points.first?.uptime ?? end - 4))
         let maxRate = max(1, points.map(\.bytesPerSecond).max() ?? 1)
-        VStack(alignment: .leading, spacing: 5) {
-            Text(checking ? String(localized: "校验速度") : String(localized: "写入速度"))
-                .font(.system(size: 15)).foregroundStyle(.secondary)
-            let speed = measuring ? rate.current : nil
-            Text(speed.map(Self.formatted) ?? "—")
-                .font(.system(size: 28, weight: .bold))
-                .monospacedDigit().lineLimit(1).minimumScaleFactor(0.8)
+        let stacked = columns == .single
+        let layout = stacked ? AnyLayout(HStackLayout(spacing: 12))
+                             : AnyLayout(VStackLayout(alignment: .leading, spacing: 5))
+        layout {
+            VStack(alignment: .leading, spacing: 5) {
+                Text(checking ? String(localized: "校验速度") : String(localized: "写入速度"))
+                    .font(.system(size: 15)).foregroundStyle(.secondary)
+                let speed = measuring ? rate.current : nil
+                Text(speed.map(Self.formatted) ?? "—")
+                    .font(.system(size: stacked ? 23 : 28, weight: .bold))
+                    .monospacedDigit().lineLimit(1).minimumScaleFactor(0.8)
+            }
+            .frame(width: stacked ? 148 : nil, alignment: .leading)
             Chart(points) { point in
                 AreaMark(x: .value("Time", point.uptime), yStart: .value("Base", 0.0),
                          yEnd: .value("Bytes", point.bytesPerSecond))
@@ -126,7 +137,7 @@ private struct RatePlot: View {
                         .foregroundStyle(Color.secondary.opacity(0.24))
                 }
             }
-            .frame(height: short ? 62 : 90)
+            .frame(height: short || stacked ? 62 : 90)
             .animation(motion.progress, value: points.last?.uptime)
             .accessibilityHidden(true)
         }
