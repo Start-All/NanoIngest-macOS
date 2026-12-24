@@ -4,21 +4,25 @@ import NanoIngestCore
 
 final class WorkspaceTests: XCTestCase {
     @MainActor
-    func testMenuBarIconOnlyChangesWhileWorking() {
+    func testMenuBarIconUsesCloudDriveOnlyWhenIdle() {
         let model = AppModel(preview: AppConfiguration())
-        let idleIcon = "externaldrive.badge.icloud"
-        XCTAssertEqual(model.statusSymbol, idleIcon)
+        XCTAssertEqual(model.statusSymbol, "externaldrive.badge.icloud")
 
         model.ledgerRecords = [queuedFile()]
-        XCTAssertEqual(model.statusSymbol, idleIcon)
+        XCTAssertEqual(model.statusSymbol, "tray.full")
+        model.activity = .issue
+        XCTAssertEqual(model.statusSymbol, "exclamationmark.triangle")
         model.isWorking = true
         XCTAssertEqual(model.statusSymbol, "arrow.triangle.2.circlepath")
+
         model.isWorking = false
-        model.activity = .issue
-        XCTAssertEqual(model.statusSymbol, idleIcon)
         model.activity = .idle
         model.configurationIssue = "Invalid settings"
-        XCTAssertEqual(model.statusSymbol, idleIcon)
+        XCTAssertEqual(model.statusSymbol, "exclamationmark.triangle")
+        model.configurationIssue = nil
+        XCTAssertEqual(model.statusSymbol, "tray.full")
+        model.ledgerRecords = []
+        XCTAssertEqual(model.statusSymbol, "externaldrive.badge.icloud")
     }
 
     @MainActor
