@@ -37,6 +37,17 @@ extension AppModel {
 
     var currentRoute: TransferProgress? { progress ?? (showsTransfer ? statistics.rate.lastProgress : nil) }
 
+    /// A checkmark represents successful read-back, never just an empty queue,
+    /// a completed write, or a system eject callback.
+    var showsVerifiedCompletion: Bool {
+        activity == .complete && !isWorking && statistics.finishedAt != nil
+            && statistics.imported > 0 && statistics.verified == statistics.imported
+            && statistics.staged == 0 && statistics.skipped == statistics.matched
+            && statistics.failures == 0 && statistics.cleanupFailures == 0
+            && blockingIssue == nil && scanFeedback == nil && waitingForEject == nil
+            && configuration.importOnConnect && !automaticRules.isEmpty && library.queued.isEmpty
+    }
+
     var blockingIssue: String? { configurationIssue ?? ledgerIssue }
     var automaticRules: [IngestProfile] { configuration.profiles.filter { $0.enabled && $0.isPaired } }
     var canScan: Bool { !isWorking && scanFeedback != .checking && blockingIssue == nil && !automaticRules.isEmpty }

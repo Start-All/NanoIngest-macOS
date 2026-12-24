@@ -1,29 +1,40 @@
 import SwiftUI
 import NanoIngestCore
 
-struct EverydayOverview: View {
+struct OverviewHeading: View {
     @EnvironmentObject private var model: AppModel
-    @Environment(\.compactOverview) private var compact
+    @Environment(\.interfaceMotion) private var motion
     @EnvironmentObject private var state: LibraryState
 
     var body: some View {
-        VStack(alignment: .leading, spacing: compact ? 15 : 24) {
-            HStack(spacing: 20) {
-                VStack(alignment: .leading, spacing: 7) {
-                    Text(title).font(.system(size: 26, weight: .bold)).accessibilityAddTraits(.isHeader)
-                    Text(detail).font(.system(size: 14))
-                        .foregroundStyle(.secondary).lineLimit(3)
-                        .fixedSize(horizontal: false, vertical: true).help(detail)
-                }
-                Spacer(minLength: 4)
-                actions
+        HStack(spacing: 14) {
+            if model.showsVerifiedCompletion {
+                Image(systemName: "checkmark.circle.fill")
+                    .font(.system(size: 32, weight: .medium))
+                    .foregroundStyle(.green)
+                    .accessibilityHidden(true)
+                    .transition(completionTransition)
             }
-            if let profile = model.primaryProfile {
-                SetupCard(profile: profile)
+            VStack(alignment: .leading, spacing: 7) {
+                Text(title).font(.system(size: 26, weight: .bold)).accessibilityAddTraits(.isHeader)
+                    .contentTransition(motion.reduced ? .identity : .opacity)
+                    .animation(motion.feedback, value: title)
+                Text(detail).font(.system(size: 14))
+                    .foregroundStyle(.secondary).lineLimit(3)
+                    .fixedSize(horizontal: false, vertical: true).help(detail)
             }
-            OverviewLibrary()
+            Spacer(minLength: 4)
+            actions
         }
-        .padding(.horizontal, 5)
+        .animation(motion.selection, value: model.showsVerifiedCompletion)
+    }
+
+    private var completionTransition: AnyTransition {
+        if motion.reduced { return .identity }
+        if #available(macOS 26.0, *) {
+            return .asymmetric(insertion: AnyTransition(.symbolEffect(.drawOn)), removal: .opacity)
+        }
+        return .asymmetric(insertion: AnyTransition(.symbolEffect(.appear)), removal: .opacity)
     }
 
     @ViewBuilder private var actions: some View {

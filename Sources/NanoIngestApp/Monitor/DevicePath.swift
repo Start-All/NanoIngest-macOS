@@ -8,26 +8,51 @@ struct DevicePath: View {
     @EnvironmentObject private var state: LibraryState
     let profile: IngestProfile
     @Environment(\.compactOverview) private var compact
-    private var fromMac: Bool { model.activity == .resuming }
-    private var toMac: Bool { model.currentRoute?.writingToQueue == true }
+    @Environment(\.interfaceMotion) private var motion
+    let live: Bool
+    private var fromMac: Bool { live && model.activity == .resuming }
+    private var toMac: Bool { live && model.currentRoute?.writingToQueue == true }
 
     var body: some View {
-        HStack(spacing: 16) {
-            if fromMac { local } else { CameraEndpoint(profile: profile, leading: true) }
-            VStack(spacing: 3) {
-                Image(systemName: "arrow.right").font(.system(size: 21, weight: .semibold))
-                Text(fromMac ? String(localized: "补传") : toMac ? String(localized: "暂存") : String(localized: "直传"))
-                    .font(.system(size: 14))
+        HStack(spacing: live ? 16 : 14) {
+            if fromMac {
+                local
+            } else if profile.source.authorizationFolder.isConfigured || live {
+                CameraEndpoint(profile: profile, leading: live)
+            } else {
+                choice("camera", title: String(localized: "选择相机文件夹"), detail: String(localized: "选择相机上的 DCIM")) {
+                    model.pairSource(for: profile.id)
+                }
             }
-            .foregroundStyle(.secondary)
-            .frame(minWidth: 50)
-            .fixedSize()
-            .accessibilityElement(children: .combine)
-            if toMac { local } else { DestinationEndpoint(profile: profile) }
+            if live {
+                VStack(spacing: 3) {
+                    Image(systemName: "arrow.right").font(.system(size: 21, weight: .semibold))
+                    Text(fromMac ? String(localized: "补传") : toMac ? String(localized: "暂存") : String(localized: "直传"))
+                        .font(.system(size: 14))
+                }
+                .foregroundStyle(.secondary)
+                .frame(minWidth: 50)
+                .fixedSize()
+                .accessibilityElement(children: .combine)
+                .transition(motion.badge)
+            } else {
+                Divider().frame(height: 78)
+            }
+            if toMac {
+                local
+            } else if profile.destination.isConfigured || live {
+                DestinationEndpoint(profile: profile)
+            } else {
+                choice("folder", title: String(localized: "选择目标文件夹"), detail: String(localized: "NAS、外置硬盘或此 Mac")) {
+                    model.chooseDestination(for: profile.id)
+                }
+            }
         }
-        .padding(.horizontal, 25)
-        .padding(.vertical, compact ? 12 : 20)
-        .background(Color(nsColor: .quaternaryLabelColor).opacity(0.34), in: RoundedRectangle(cornerRadius: 12))
+        .frame(minHeight: live ? nil : (compact ? 103 : 146))
+        .padding(.horizontal, live ? 25 : 18)
+        .padding(.vertical, live ? (compact ? 12 : 20) : 0)
+        .animation(motion.feedback, value: profile.isPaired)
+        .animation(motion.feedback, value: toMac)
     }
 
     private var local: some View {
@@ -36,6 +61,21 @@ struct DevicePath: View {
                  status: .granted, help: String(localized: "查看待传文件")) {
             state.navigate(.queue)
         }
+    }
+
+    private func choice(_ icon: String, title: String, detail: String, action: @escaping () -> Void) -> some View {
+        VStack(spacing: 9) {
+            Image(systemName: icon)
+                .font(.system(size: 35, weight: .medium)).foregroundStyle(.blue)
+                .frame(height: 42).accessibilityHidden(true)
+            Button(action: action) { Text(title) }.controlSize(.large)
+                .buttonStyle(.borderedProminent)
+                .disabled(!model.canChangeFolders)
+            Text(detail).font(.callout).foregroundStyle(.secondary)
+                .fixedSize(horizontal: false, vertical: true)
+        }
+        .frame(maxWidth: .infinity)
+        .padding(.vertical, compact ? 8 : 16)
     }
 }
 
@@ -90,6 +130,7 @@ struct DestinationEndpoint: View {
 }
 
 private struct Endpoint: View {
+    @Environment(\.interfaceMotion) private var motion
     let icon: String
     let name: String
     let hint: String
@@ -115,10 +156,12 @@ private struct Endpoint: View {
                         .lineLimit(1).truncationMode(.middle).help(hint)
                 }
             }
+            .geometryGroup()
             .frame(maxWidth: .infinity, alignment: leading ? .leading : .center)
             .contentShape(Rectangle())
         }
         .buttonStyle(.plain).help(help)
+        .animation(motion.feedback, value: status)
         .accessibilityElement(children: .combine)
     }
 

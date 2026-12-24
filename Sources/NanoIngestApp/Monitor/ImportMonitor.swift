@@ -10,13 +10,7 @@ struct ImportMonitor: View {
         GeometryReader { space in
             let compact = space.size.height < 658
             ScrollView {
-                Group {
-                    if model.showsTransfer {
-                        TransferOverview()
-                    } else {
-                        EverydayOverview()
-                    }
-                }
+                OverviewContent(live: model.showsTransfer)
                 .environment(\.compactOverview, compact)
                 .frame(maxWidth: 1080)
                 .padding(.horizontal, 20)
@@ -71,18 +65,38 @@ extension EnvironmentValues {
     }
 }
 
-private struct TransferOverview: View {
+/// The route stays mounted in both layouts. Give its endpoints one continuous
+/// trajectory while the surrounding controls change, including on interruption.
+private struct OverviewContent: View {
     @Environment(\.compactOverview) private var compact
+    @Environment(\.interfaceMotion) private var motion
     @EnvironmentObject private var model: AppModel
+    let live: Bool
+
     var body: some View {
-        VStack(alignment: .leading, spacing: compact ? 16 : 27) {
-            SessionHeader()
-            if let profile = model.primaryProfile {
-                DevicePath(profile: profile)
+        let spacing: CGFloat = live ? (compact ? 16 : 27) : (compact ? 15 : 24)
+        VStack(alignment: .leading, spacing: spacing) {
+            if live {
+                SessionHeader().transition(motion.reveal)
+            } else {
+                OverviewHeading().transition(motion.reveal)
             }
-            SessionSummary()
-            AttentionList()
+            if let profile = model.primaryProfile {
+                SetupCard(profile: profile, live: live)
+                    .zIndex(1)
+            }
+            if live {
+                VStack(alignment: .leading, spacing: spacing) {
+                    SessionSummary()
+                    AttentionList()
+                }
+                .transition(motion.reveal)
+            } else {
+                OverviewLibrary().transition(motion.reveal)
+            }
         }
+        .padding(.horizontal, live ? 0 : 5)
+        .animation(motion.layout, value: live)
     }
 }
 
