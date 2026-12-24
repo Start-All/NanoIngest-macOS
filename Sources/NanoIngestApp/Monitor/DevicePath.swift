@@ -75,8 +75,7 @@ struct DevicePath: View {
                 .font(.system(size: stacked ? 26 : metrics.compact ? 32 : 35, weight: .medium)).foregroundStyle(Color.accentColor)
                 .frame(width: stacked ? 40 : nil, height: 42).accessibilityHidden(true)
             VStack(alignment: stacked ? .leading : .center, spacing: stacked ? 4 : 9) {
-                Button(action: action) { Text(title) }.controlSize(.large)
-                    .buttonStyle(.borderedProminent)
+                Button(title, action: action)
                     .disabled(!model.canChangeFolders)
                 Text(detail).font(metrics.caption).foregroundStyle(.secondary)
                     .fixedSize(horizontal: false, vertical: true)

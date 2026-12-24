@@ -92,7 +92,7 @@ struct RenderImports {
                 if scene != "offline" { precondition(model.statistics.verified == 2 - pending) }
             }
             let sampleLabel = english ? "Sample data" : "模拟数据"
-            let root = SampleContent(scene: scene, sampleLabel: sampleLabel)
+            let root = SampleContent(scene: scene)
                 .environmentObject(model)
                 .environmentObject(state)
                 .environment(\.controlActiveState, .key)
@@ -103,7 +103,6 @@ struct RenderImports {
             let window = SampleWindow(contentViewController: host)
             window.styleMask = [.titled, .closable, .miniaturizable, .resizable, .fullSizeContentView]
             window.toolbarStyle = .unified
-            window.titleVisibility = .hidden
             window.title = state.screen.displayTitle(transferring: model.showsTransfer)
             window.appearance = app.appearance
             let width = Double(env["DEMO_WIDTH"] ?? "") ?? (state.inspector ? 1312 : 1120)
@@ -117,8 +116,7 @@ struct RenderImports {
             defer { window.close() }
             RunLoop.current.run(until: Date(timeIntervalSinceNow: 0.34))
 
-            window.title += " — " + sampleLabel
-            window.subtitle = ""
+            window.subtitle = sampleLabel
             RunLoop.current.run(until: Date(timeIntervalSinceNow: 0.08))
             let surface = window.contentView!.superview!
             surface.layoutSubtreeIfNeeded()

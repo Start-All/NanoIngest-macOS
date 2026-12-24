@@ -71,7 +71,7 @@ private struct RecentReceipt: View {
                         .frame(minWidth: 88, alignment: .trailing)
                         .fixedSize()
                 }
-                .font(.workspaceBody)
+                .font(.system(size: 14))
                 .frame(maxWidth: .infinity, maxHeight: .infinity, alignment: .leading)
                 .contentShape(Rectangle())
             }

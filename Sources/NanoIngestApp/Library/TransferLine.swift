@@ -17,7 +17,7 @@ struct TransferLine: View {
                 .contentTransition(.identity)
                 .symbolRenderingMode(.hierarchical)
                 .foregroundStyle(checking ? Color.green : Color.accentColor)
-                .font(.system(size: 32))
+                .font(.largeTitle)
                 .frame(width: 40, height: 40)
                 .accessibilityHidden(true)
             TransferReadout(sample: progress) { fraction, bytes in
@@ -31,7 +31,6 @@ struct TransferLine: View {
                             .fixedSize()
                     }
                     ProgressView(value: fraction)
-                        .tint(checking ? .green : .accentColor)
                         .accessibilityValue(progress.displayedFraction.formatted(.percent))
                         .accessibilityLabel(stage)
                     HStack {

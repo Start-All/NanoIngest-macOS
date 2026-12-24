@@ -58,7 +58,7 @@ struct OverviewHeading: View {
         } else if model.needsPairing {
             if metrics.columns == .single {
                 Button("如何连接相机？", systemImage: "questionmark.circle") { state.sheet = .access }
-                    .labelStyle(.iconOnly).imageScale(.large).buttonStyle(.link)
+                    .labelStyle(.iconOnly).buttonStyle(.link)
                     .help("如何连接相机？")
             } else {
                 Button("如何连接相机？") { state.sheet = .access }.buttonStyle(.link)

@@ -23,9 +23,9 @@
     <key>CFBundleShortVersionString</key>
     <string>0.2.2</string>
     <key>CFBundleVersion</key>
-    <string>19</string>
+    <string>20</string>
     <key>NanoIngestPrerelease</key>
-    <string>preview.1</string>
+    <string>preview.2</string>
     <key>LSMinimumSystemVersion</key>
     <string>14.0</string>
     <key>LSMultipleInstancesProhibited</key>

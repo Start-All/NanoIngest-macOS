@@ -24,7 +24,6 @@ struct SetupCard: View {
             Spacer(minLength: 0)
             Toggle("自动导入", isOn: $model.configuration.importOnConnect)
                 .toggleStyle(.switch)
-                .font(metrics.caption.weight(.medium))
                 .disabled(!model.canToggleAutomaticImport)
         }
         .padding(.horizontal, metrics.cardInset).padding(.top, metrics.compact ? 15 : 17)

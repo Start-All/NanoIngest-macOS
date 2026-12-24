@@ -63,7 +63,7 @@ private struct GeneralSettings: View {
     private var version: String {
         let info = Bundle.main.infoDictionary ?? [:]
         let version = info["CFBundleShortVersionString"] as? String ?? "0.2.2"
-        let build = info["CFBundleVersion"] as? String ?? "19"
+        let build = info["CFBundleVersion"] as? String ?? "20"
         let prerelease = info["NanoIngestPrerelease"] as? String
         let suffix = prerelease.map { "-\($0)" } ?? ""
         return "NanoIngest \(version)\(suffix) (\(build))"

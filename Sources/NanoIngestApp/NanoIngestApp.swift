@@ -16,7 +16,7 @@ struct NanoIngestApplication: App {
                     .environmentObject(model)
                     .environmentObject(delegate.library)
             }
-            .windowToolbarStyle(.unified(showsTitle: false))
+            .windowToolbarStyle(.unified)
             .windowResizability(.contentMinSize)
             .defaultWindowPlacement { _, context in
                 let size = ImportWindowLayout.initialSize(in: context.defaultDisplay.visibleRect.size)
@@ -88,7 +88,6 @@ final class AppDelegate: NSObject, NSApplicationDelegate {
                 window.styleMask = [.titled, .closable, .miniaturizable, .resizable, .fullSizeContentView]
                 window.title = library.screen.title
                 window.toolbarStyle = .unified
-                window.titleVisibility = .hidden
                 window.isReleasedWhenClosed = false
                 let available = (window.screen ?? NSScreen.main)?.visibleFrame.size
                 window.setContentSize(available.map { ImportWindowLayout.initialSize(in: $0) }

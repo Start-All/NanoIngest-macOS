@@ -22,13 +22,9 @@ struct ImportMonitor: View {
         .toolbar {
             ToolbarItem(placement: .primaryAction) {
                 Button("立即检查", systemImage: "arrow.clockwise", action: model.scanNow)
-                    .labelStyle(.titleAndIcon)
                     .help("立即检查已挂载设备")
                     .keyboardShortcut("r")
                     .disabled(!model.canScan)
-            }
-            if #available(macOS 26, *) {
-                ToolbarSpacer(.fixed, placement: .primaryAction)
             }
             ToolbarItemGroup(placement: .primaryAction) {
                 Button("打开目标文件夹", systemImage: "folder") {
@@ -47,7 +43,6 @@ struct ImportMonitor: View {
                     Button("运行日志", systemImage: "waveform.path.ecg") { state.sheet = .activity }
                     Button("检查访问权限…", systemImage: "checkmark.shield") { state.sheet = .access }
                 }
-                .menuIndicator(.hidden)
                 .help("更多操作")
             }
         }
@@ -215,16 +210,7 @@ struct SectionHeading: View {
                 .accessibilityAddTraits(.isHeader)
             Spacer()
             if let action, let link {
-                Button(action: action) {
-                    HStack(spacing: 4) {
-                        Text(link).font(.system(size: layout.compact ? 14 : inCard ? 15 : 17, weight: .medium))
-                        if !inCard {
-                            Image(systemName: "chevron.forward").font(.caption.weight(.semibold))
-                                .accessibilityHidden(true)
-                        }
-                    }
-                }
-                .buttonStyle(.link).fixedSize()
+                Button(link, action: action).buttonStyle(.link).fixedSize()
             }
         }
     }

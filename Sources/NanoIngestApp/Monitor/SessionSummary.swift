@@ -133,7 +133,7 @@ struct AttentionList: View {
                 Text(text).font(metrics.detail).foregroundStyle(.secondary).lineLimit(2).help(text)
             }
             Spacer(minLength: 0)
-            buttons().controlSize(metrics.compact ? .regular : .large).fixedSize()
+            buttons().fixedSize()
         }
         .padding(.vertical, 10)
     }
