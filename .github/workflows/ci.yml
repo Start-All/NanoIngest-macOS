@@ -43,7 +43,7 @@ jobs:
             -Xswiftc -emit-localized-strings \
             -Xswiftc -emit-localized-strings-path -Xswiftc "$RUNNER_TEMP/catalog"
           xcrun swift scripts/check-localizations.swift "$RUNNER_TEMP/catalog"
-      - name: Build locally signed app and check ZIP privacy
+      - name: Build locally signed app and verify the drag-and-drop DMG
         run: |
           zsh scripts/build-app.sh
-          python3 scripts/check-package.py dist/NanoIngest-*.zip
+          python3 scripts/check-package.py dist/NanoIngest-*.dmg

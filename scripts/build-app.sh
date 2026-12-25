@@ -16,12 +16,12 @@ PROJECT_VERSION="$(/usr/libexec/PlistBuddy \
     -c "Print :CFBundleShortVersionString" \
     "$PROJECT_ROOT/Packaging/Info.plist")"
 if [[ -z "$PROJECT_VERSION" || "$PROJECT_VERSION" == */* ]]; then
-    echo "Invalid bundle version for an archive name." >&2
+    echo "Invalid bundle version for a disk image name." >&2
     exit 1
 fi
-PROJECT_ARCHIVE="$PROJECT_DIST/NanoIngest-$PROJECT_VERSION.zip"
-if [[ -L "$PROJECT_DIST" || -L "$PROJECT_ARCHIVE" || ( -e "$PROJECT_ARCHIVE" && ! -f "$PROJECT_ARCHIVE" ) ]]; then
-    echo "Refusing a linked output directory or a non-regular archive destination." >&2
+PROJECT_IMAGE="$PROJECT_DIST/NanoIngest-$PROJECT_VERSION.dmg"
+if [[ -L "$PROJECT_DIST" || -L "$PROJECT_IMAGE" || ( -e "$PROJECT_IMAGE" && ! -f "$PROJECT_IMAGE" ) ]]; then
+    echo "Refusing a linked output directory or a non-regular disk image destination." >&2
     exit 1
 fi
 
@@ -41,7 +41,6 @@ export SWIFTPM_MODULECACHE_OVERRIDE="$PROJECT_CACHE"
 
 mkdir -p "$PROJECT_BUILD" "$PROJECT_CACHE" "$PROJECT_DIST"
 PROJECT_PACKAGE_ROOT="$(mktemp -d "$TMPDIR/NanoIngest-package.XXXXXXXX")"
-PROJECT_VERIFY_ROOT="$PROJECT_PACKAGE_ROOT/verify"
 PROJECT_APP="$PROJECT_PACKAGE_ROOT/NanoIngest.app"
 
 cd "$PROJECT_ROOT"
@@ -108,36 +107,31 @@ fi
 plutil -lint "$PROJECT_APP/Contents/Info.plist"
 codesign --verify --deep --strict "$PROJECT_APP"
 
-# Keep the last good archive until the new copy passes all checks. A private
-# directory on the destination filesystem allows an atomic final rename.
-PROJECT_CANDIDATE_ROOT="$(mktemp -d "$PROJECT_DIST/.NanoIngest-archive.XXXXXXXX")"
-PROJECT_CANDIDATE="$PROJECT_CANDIDATE_ROOT/NanoIngest-$PROJECT_VERSION.zip"
-# Do not store local user/group IDs, access times or extended attributes.
-(
-    cd "$PROJECT_PACKAGE_ROOT"
-    export TZ=UTC
-    find NanoIngest.app -exec touch -t "$(date -u +%Y%m%d)0000" {} +
-    /usr/bin/zip -X -q -r -y "$PROJECT_CANDIDATE" NanoIngest.app
-)
+# Install packaging tools in a temporary environment, never into the app.
+umask 022
+INSTALLER="$PROJECT_ROOT/Tools/Installer"
+python3 -m venv "$PROJECT_PACKAGE_ROOT/venv"
+PYTHON="$PROJECT_PACKAGE_ROOT/venv/bin/python"
+"$PYTHON" -m pip --disable-pip-version-check install --quiet --only-binary=:all: \
+    --require-hashes -r "$INSTALLER/requirements.txt"
 
-python3 "$PROJECT_ROOT/scripts/check-package.py" "$PROJECT_CANDIDATE"
-ditto -x -k "$PROJECT_CANDIDATE" "$PROJECT_VERIFY_ROOT"
-codesign \
-    --verify \
-    --deep \
-    --strict \
-    "$PROJECT_VERIFY_ROOT/NanoIngest.app"
+# Build on the destination filesystem and only replace a previous image after
+# a read-only remount, signature check and comparison with the signed bundle.
+PROJECT_CANDIDATE_ROOT="$(mktemp -d "$PROJECT_DIST/.NanoIngest-image.XXXXXXXX")"
+PROJECT_CANDIDATE="$PROJECT_CANDIDATE_ROOT/NanoIngest-$PROJECT_VERSION.dmg"
+"$PYTHON" "$INSTALLER/create.py" "$PROJECT_APP" "$PROJECT_CANDIDATE"
+"$PYTHON" "$PROJECT_ROOT/scripts/check-package.py" "$PROJECT_CANDIDATE" --source-app "$PROJECT_APP"
 
-python3 - "$PROJECT_CANDIDATE" "$PROJECT_ARCHIVE" <<'PY'
+python3 - "$PROJECT_CANDIDATE" "$PROJECT_IMAGE" <<'PY'
 import os
 from pathlib import Path
 import sys
 
 candidate, target = map(Path, sys.argv[1:])
-# Unlike mv, replace cannot silently place the ZIP inside a directory.
+# Unlike mv, replace cannot silently place the DMG inside a directory.
 if target.parent.is_symlink() or target.is_symlink() or (target.exists() and not target.is_file()):
-    raise SystemExit("Archive destination changed to a link or non-regular file.")
+    raise SystemExit("Disk image destination changed to a link or non-regular file.")
 os.replace(candidate, target)
 PY
 
-echo "$PROJECT_ARCHIVE"
+echo "$PROJECT_IMAGE"
