@@ -10,13 +10,13 @@
 
 ### Install and try one clip
 
-[Download the stable ZIP](https://github.com/Start-All/NanoIngest-macOS/releases/download/0.1.2/NanoIngest-0.1.2.zip) for **Apple Silicon, macOS 14 or later**. The app is ad hoc signed and has no Apple notarization. macOS may block it. Run this command in the download folder before unzipping. If you do not see `NanoIngest-0.1.2.zip: OK`, stop and check the download.
+[Download the stable DMG](https://github.com/Start-All/NanoIngest-macOS/releases/download/0.1.2/NanoIngest-0.1.2.dmg) for **Apple Silicon, macOS 14 or later**. The app is ad hoc signed and has no Apple notarization. macOS may block it. Run this command in the download folder before opening the disk image. If you do not see `NanoIngest-0.1.2.dmg: OK`, stop and check the download.
 
 ```sh
-echo '62a2aa40eb6e882db815b5e6afde93cdc7d4aec3d1087391097502a7d4d4873c  NanoIngest-0.1.2.zip' | shasum -a 256 -c -
+echo '4e84b6d5b31e750a86efcf4dbb191529a8a3436deb14bb3833d7b055e4d1fce6  NanoIngest-0.1.2.dmg' | shasum -a 256 -c -
 ```
 
-1. **Open the menu bar app.** Move NanoIngest to Applications and launch it. Click the drive icon with a cloud in the menu bar and choose **Open NanoIngest**. Closing the window leaves it running.
+1. **Install NanoIngest.** Open the DMG and drag NanoIngest onto the Applications folder on the right. When the copy finishes, eject the disk image and launch NanoIngest from Applications. Click the drive icon with a cloud in the menu bar and choose **Open NanoIngest**. Closing the window leaves it running.
 2. **Check permissions.** Version 0.1.2 needs **Full Disk Access** to scan cameras, run manual checks and deliver queued clips. It tests access by trying to list a protected folder. If you trust the app, enable it in **System Settings → Privacy & Security → Full Disk Access**, then click **Check Again** in NanoIngest.
 3. **Choose folders before pairing.** In **Simple → Quick Setup**, choose an empty folder under **NAS destination**. You can use a local folder on your Mac or a share mounted in Finder. Select a separate local queue folder. Use **Test Write** for both. Automatic deletion of originals is off by default. Leave it off in **Advanced → Import Rules**.
 4. **Connect the Nano via its Vision Dock.** Choose **File Transfer → Internal Storage** on the camera. When it appears in Finder, click **Select Nano DCIM…** and choose `DCIM`. Pairing scans all matching clips immediately. To test with one clip, make sure only that clip matches the rule.
@@ -90,13 +90,13 @@ Both series use the same settings and ledger folder. Version 0.1.2 ignores the 0
 
 ### 安装与首次导入
 
-[下载正式版 ZIP](https://github.com/Start-All/NanoIngest-macOS/releases/download/0.1.2/NanoIngest-0.1.2.zip)，适用于 **Apple Silicon 和 macOS 14 或更高版本**。应用采用临时签名，未经 Apple 公证，macOS 可能阻止其打开。请在下载目录运行以下命令，确认显示 `NanoIngest-0.1.2.zip: OK` 后再解压。如果校验失败，请停止安装并检查下载文件。
+[下载正式版 DMG](https://github.com/Start-All/NanoIngest-macOS/releases/download/0.1.2/NanoIngest-0.1.2.dmg)，适用于 **Apple Silicon 和 macOS 14 或更高版本**。应用采用临时签名，未经 Apple 公证，macOS 可能阻止其打开。请在下载目录运行以下命令，确认显示 `NanoIngest-0.1.2.dmg: OK` 后再打开磁盘映像。如果校验失败，请停止安装并检查下载文件。
 
 ```sh
-echo '62a2aa40eb6e882db815b5e6afde93cdc7d4aec3d1087391097502a7d4d4873c  NanoIngest-0.1.2.zip' | shasum -a 256 -c -
+echo '4e84b6d5b31e750a86efcf4dbb191529a8a3436deb14bb3833d7b055e4d1fce6  NanoIngest-0.1.2.dmg' | shasum -a 256 -c -
 ```
 
-1. **从菜单栏打开应用。** 将 NanoIngest 移至「应用程序」并启动。点菜单栏里带云朵的硬盘图标，选择「打开 NanoIngest」。关闭窗口后，应用仍在后台运行。
+1. **安装 NanoIngest。** 双击 DMG，把左侧的 NanoIngest 拖到右侧的「应用程序」文件夹。拷贝完成后弹出磁盘映像，再从「应用程序」启动 NanoIngest。点菜单栏里带云朵的硬盘图标，选择「打开 NanoIngest」。关闭窗口后，应用仍在后台运行。
 2. **检查权限。** 0.1.2 的自动导入、手动扫描和补传都需要**完全磁盘访问权限**。应用会尝试列出受保护目录的内容来检查权限。确认信任应用后，在「系统设置 → 隐私与安全性 → 完全磁盘访问权限」中启用，再回到应用点「重新检查」。
 3. **先选文件夹，再配对。** 在「简单 → 快速设置」的「NAS 目标」下选择一个空文件夹。这里也可以选择 Mac 本地目录。使用 NAS 时，先在访达挂载共享。再选一个独立的本地待传文件夹，分别点「测试写入」。「高级 → 导入规则」中的自动删除原件选项默认关闭，建议保持关闭。
 4. **通过 Vision Dock 连接相机。** 在相机上选择「文件传输 → 内置存储」。访达显示设备后，点「连接并选择 Nano 的 DCIM…」并选中 `DCIM`。配对后会立即扫描所有符合规则的素材。如果只想试一段，请先确认只有这段视频符合规则。

@@ -23,14 +23,14 @@
 
 **从 0.2.0 升级**时，0.2.1 可读取原有设置和待传记录。若无法读取设置，0.2.1 会暂停自动导入并保留原文件。
 
-从 [0.2.1 发布页](https://github.com/Start-All/NanoIngest-macOS/releases/tag/0.2.1)下载 `NanoIngest-0.2.1.zip`。按下方命令核对安装包后解压，将 NanoIngest 移到「应用程序」。启动后在「设置 → 通用」确认版本为 `0.2.1 (24)`。
+下载 [NanoIngest 0.2.1 实验版](https://github.com/Start-All/NanoIngest-macOS/releases/download/0.2.1/NanoIngest-0.2.1.dmg)，按下方命令校验。双击 DMG，把左侧的 NanoIngest 拖到右侧的「应用程序」文件夹。拷贝完成后弹出磁盘映像，再从「应用程序」启动 NanoIngest，在「设置 → 通用」确认版本为 `0.2.1 (24)`。
 
 ### 核对 Build 24 安装包的 SHA-256
 
-下方校验值适用于蓝色 N 形箭头图标的新安装包。`0.2.1` 标签中保留了旧图标和旧包的校验值。保留原文件名，在 ZIP 所在目录运行以下命令。校验成功会显示 `NanoIngest-0.2.1.zip: OK`。如果校验失败，请停止安装并从[发布页](https://github.com/Start-All/NanoIngest-macOS/releases/tag/0.2.1)重新下载。
+保留原文件名，在下载目录运行以下命令。校验成功会显示 `NanoIngest-0.2.1.dmg: OK`。如果校验失败，请停止安装并从[发布页](https://github.com/Start-All/NanoIngest-macOS/releases/tag/0.2.1)重新下载。
 
 ```sh
-echo '5f9edd4b227ae22c4da5f2ef544cc744c00105a5767030303ea0e124ba27df1f  NanoIngest-0.2.1.zip' | shasum -a 256 -c -
+echo '834d69c3936ad517d33c6c8b078740e8b256129f9cd8a71b1426efc595fb0a91  NanoIngest-0.2.1.dmg' | shasum -a 256 -c -
 ```
 
 ## 第一次导入
@@ -137,9 +137,9 @@ export DEVELOPER_DIR=/Applications/Xcode.app/Contents/Developer
 xcrun swift test
 xcrun swift run NanoIngestSelfTest
 zsh scripts/build-app.sh
-python3 scripts/check-package.py dist/NanoIngest-0.2.1.zip
+python3 scripts/check-package.py dist/NanoIngest-0.2.1.dmg
 ```
 
-Build 24 在本地通过了 171 项单元测试、14 项自测、双语资源检查和打包检查。自动化测试未覆盖实体相机、真实 SMB 共享、Telegram 实际送达或 macOS 14 真机。自行构建的 ZIP 摘要可能与发布附件不同。
+Build 24 在本地通过了 171 项单元测试、14 项自测、双语资源检查和打包检查。自动化测试未覆盖实体相机、真实 SMB 共享、Telegram 实际送达或 macOS 14 真机。自行构建的 DMG 摘要可能与发布附件不同。
 
 由 [@Start-All](https://github.com/Start-All) 维护。欢迎通过[贡献指南](../CONTRIBUTING.md#简体中文)参与开发。[实现说明](architecture.md#简体中文)介绍文件校验、队列恢复和原件清理。源码采用 [MIT 许可证](../LICENSE)。

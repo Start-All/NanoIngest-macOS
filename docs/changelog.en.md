@@ -4,13 +4,15 @@
 
 **[0.1.2 is the latest stable release](https://github.com/Start-All/NanoIngest-macOS/releases/tag/0.1.2).** Use it for everyday imports. Versions 0.2.0 and 0.2.1 are experimental prereleases. If you run into problems with either, [switch back to 0.1.2 after separating your data](stable.md#switching-from-02).
 
+**Installer update** · Versions 0.1.1, 0.1.2, 0.2.0 and 0.2.1 now ship as disk images. Open the DMG and drag NanoIngest to Applications. Each DMG contains the original signed app. Use the checksum on its release page.
+
 ## 0.1.2 stable · Build 12
 
 [Download and release notes](https://github.com/Start-All/NanoIngest-macOS/releases/tag/0.1.2) · [0.1.2 guide](stable.md#english) · [Compare with 0.1.1](https://github.com/Start-All/NanoIngest-macOS/compare/0.1.1...0.1.2)
 
 - NanoIngest follows your macOS language preference for English or Simplified Chinese. Menus, import rules, the ledger, errors, notifications and permission prompts are localized.
 - The settings export dialog warns that backups can contain Telegram credentials, chat IDs, paths and folder bookmarks. Settings and ledger formats are unchanged from 0.1.1.
-- The source and app bundle include the MIT license. Automated checks cover the macOS build, self-tests, translations, package contents and ZIP metadata.
+- The source and app bundle include the MIT license. Automated checks cover the macOS build, self-tests, translations, package contents and metadata.
 
 Automatic import in 0.1.2 requires Full Disk Access. Use Quick Setup to select the camera folder, destination and local queue.
 
@@ -24,7 +26,7 @@ Automatic import in 0.1.2 requires Full Disk Access. Use Quick Setup to select t
 - The native macOS appearance is on by default. Turn off **Use native macOS style** in **Settings → General** for the pale blue sidebar and larger headings from 0.2.0.
 - The window resizes down to 680 × 470 points. The sidebar adapts to the available width and remembers when you hide it manually. The search field stays in place when switching between Transfer Queue and Import Ledger.
 
-**App icon update** · The 0.2.1 ZIP was re-signed with the blue N-arrow icon. The executable code, menu bar icon and build number are unchanged. Use the [updated checksum on the release page](https://github.com/Start-All/NanoIngest-macOS/releases/tag/0.2.1).
+**App icon update** · The 0.2.1 app was re-signed with the blue N-arrow icon. The executable code, menu bar icon and build number are unchanged. Use the [updated checksum on the release page](https://github.com/Start-All/NanoIngest-macOS/releases/tag/0.2.1).
 
 Build 24 passed 171 unit tests and 14 self-tests. It reads settings saved by 0.2.0 but does not migrate 0.1.x settings.
 
@@ -36,7 +38,7 @@ Build 24 passed 171 unit tests and 14 self-tests. It reads settings saved by 0.2
 - Auto Import checks access to the folders you select. Manual scans and queue delivery remain available when automatic camera checks are off.
 - Queued files under enabled rules resume when the destination returns, even with the camera disconnected. Replacements, queue deliveries and direct copies followed by automatic deletion of originals require SHA-256 read-back.
 
-**App icon update** · The 0.2.0 ZIP was re-signed with the blue N-arrow icon. The executable code, menu bar icon and build number are unchanged. Use the [updated checksum on the release page](https://github.com/Start-All/NanoIngest-macOS/releases/tag/0.2.0).
+**App icon update** · The 0.2.0 app was re-signed with the blue N-arrow icon. The executable code, menu bar icon and build number are unchanged. Use the [updated checksum on the release page](https://github.com/Start-All/NanoIngest-macOS/releases/tag/0.2.0).
 
 Build 17 passed 151 unit tests and 14 self-tests.
 
@@ -86,4 +88,4 @@ In Build 10, independent network requests could finish in reverse order. [Build 
 
 ## Verification scope
 
-The historical test counts come from temporary files and simulated inputs on Apple Silicon with Xcode 27.3 and Swift 6.4.4. Cases repeat across builds. No physical camera, live SMB share or Telegram account was used for those tests. The rebuilt 0.1.1 passed archive integrity and local signature checks after extraction. See [release checks](contributing.en.md#release-checks).
+The historical test counts come from temporary files and simulated inputs on Apple Silicon with Xcode 27.3 and Swift 6.4.4. Cases repeat across builds. No physical camera, live SMB share or Telegram account was used for those tests. The rebuilt 0.1.1 passed disk image and app signature checks. See [release checks](contributing.en.md#release-checks).

@@ -60,10 +60,12 @@ xcrun swift build --product NanoIngest \
   -Xswiftc -emit-localized-strings-path -Xswiftc "$catalog"
 xcrun swift scripts/check-localizations.swift "$catalog"
 zsh scripts/build-app.sh
-python3 scripts/check-package.py dist/NanoIngest-0.2.1.zip
+python3 scripts/check-package.py dist/NanoIngest-0.2.1.dmg
 ```
 
-Build 24 包含 171 项 XCTest 单元测试和 14 项自测。测试进程失败时会返回非零退出码。打包脚本读取 [Info.plist](Packaging/Info.plist) 中的版本，生成图标，检查 ZIP 条目、资源与主程序权限，解压后再次验签。所有检查通过后才替换上一次构建的 ZIP。签名前脚本会移除调试符号并拦截常见的本地构建路径。默认采用临时签名。已安装 Developer ID Application 证书时，可通过环境变量 `NANOINGEST_SIGNING_IDENTITY` 指定签名身份。是否完成公证需要单独核实。
+Build 24 包含 171 项 XCTest 单元测试和 14 项自测。测试失败时进程会返回非零退出码。请使用带 `venv` 和 pip 的 Python 3.9 或更高版本。打包脚本在临时环境中安装[固定版本的工具](Tools/Installer/requirements.txt)，首次构建需要访问 PyPI 或使用本地缓存。
+
+脚本读取 [Info.plist](Packaging/Info.plist) 中的版本，生成图标，打包双语资源和许可证，移除本地构建路径并签名。随后以只读方式挂载 DMG，检查访达布局和「应用程序」快捷方式，重新验签并逐一比对应用文件。全部通过后才替换上次构建的磁盘映像。默认采用临时签名。已安装 Developer ID Application 证书时，可通过 `NANOINGEST_SIGNING_IDENTITY` 指定签名身份。公证状态需要单独核实。
 
 [GitHub Actions](.github/workflows/ci.yml) 会检查 `main` 和 `preview/**` 的推送，以及面向 `main` 的拉取请求。新增界面文字请用 `String(localized:)`，同步更新 [英文](Packaging/en.lproj) 和 [简体中文](Packaging/zh-Hans.lproj) 资源。保留格式参数。查看[模拟演示生成方法](docs/demo.md#简体中文)可以检查文字排版。编译器导出的 `.stringsdata` 可能带有本地源码路径，请勿上传。
 
@@ -71,7 +73,7 @@ Build 24 包含 171 项 XCTest 单元测试和 14 项自测。测试进程失败
 
 暂存准备提交的文件后，在仓库根目录运行 `python3 scripts/check-privacy.py`。如需检查仓库外的发布草稿，将环境变量 `NOTES` 设为文件路径，再加上参数 `--notes "$NOTES"`。可以重复使用该参数，逐份检查草稿或日志。脚本只在本地读取 Git 暂存区和指定的文件，未暂存的内容不在检查范围内。
 
-检查项包括非示例 SMB 主机、内网地址、本机路径、设备标识、凭据和过时的项目链接。发现可疑文本时，脚本只输出 Git 对象短编号、行号和风险类型。将 `BLOB` 设为提示的编号，运行 `git ls-files --stage | grep "$BLOB"` 可在本机定位文件。请勿公开这条命令的输出。脚本还会核对 `docs/media` 中演示图片的文件格式、元数据和结尾，拒绝非预期的二进制文件。仍需人工查看画面，并使用 `scripts/check-package.py` 单独检查 ZIP。CI 在上传后复查，请在推送前先运行本地检查。
+检查项包括非示例 SMB 主机、内网地址、本机路径、设备标识、凭据和过时的项目链接。发现可疑文本时，脚本只输出 Git 对象短编号、行号和风险类型。将 `BLOB` 设为提示的编号，运行 `git ls-files --stage | grep "$BLOB"` 可在本机定位文件。请勿公开这条命令的输出。脚本还会核对 `docs/media` 中演示图片的文件格式、元数据和结尾，拒绝非预期的二进制文件。仍需人工查看画面，并使用 `scripts/check-package.py` 单独检查 DMG。CI 在上传后复查，请在推送前先运行本地检查。
 
 ### 实机复核清单
 
@@ -88,6 +90,6 @@ Build 24 包含 171 项 XCTest 单元测试和 14 项自测。测试进程失败
 
 1. 核对版本、构建号和目标提交。在 [开发历程](CHANGELOG.md#简体中文) 记录用户能观察到的改变、已知限制以及有无配置迁移。
 2. 运行自测和受影响的实机场景。归档前检查源码、文档和附件中是否含有私人配置、凭据或设备信息。
-3. 对最终要上传的 ZIP 运行 `shasum -a 256`。在发布说明中注明适用系统、架构、签名与公证状态，区分实测结果和待验证项。
-4. 发布后核对标签指向和附件摘要。0.1.2 标记为 Latest，0.2.0、0.2.1 和历史还原版本均标记为 Pre-release。0.2.0 和 0.2.1 的安装包已更换应用图标并重新签名。核对时以各自发布页的 SHA-256 为准，原标签中的校验值对应旧包。
-5. 早期 1.x 快照的压缩命令会保留本机用户和组编号。请勿直接分发这些历史脚本生成的 ZIP。
+3. 对最终要上传的 DMG 运行 `shasum -a 256`。在发布说明中注明适用系统、架构、签名与公证状态，区分实测结果和待验证项。
+4. 发布后核对标签指向，重新下载 DMG，比对发布页的 SHA-256，并测试将应用拖到「应用程序」文件夹。0.1.2 标记为 Latest，0.2.0、0.2.1 和历史还原版本均标记为 Pre-release。
+5. 早期 1.x 快照的压缩命令会保留本机用户和组编号。请勿直接分发这些历史脚本生成的安装包。

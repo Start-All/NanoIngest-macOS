@@ -85,4 +85,4 @@ The native `MenuBarExtra` keeps a stable text-only menu layout. The main window 
 
 All 14 built-in tests passed for the reconstructed build. Coverage includes safe templates, MP4 dates, configuration decoding, default eject settings, volume events, Bonjour, verified transfers, deduplication, matching with no candidates, ledger reset, source errors and offline recovery. See the [test scope](changelog.en.md#verification-scope) for hardware limitations.
 
-The Apple Silicon build has an ad hoc signature. The extracted app must pass `codesign --verify --deep --strict`. Developer ID signing and Apple notarization remain separate distribution steps.
+The Apple Silicon build has an ad hoc signature. The app on the mounted disk image must pass `codesign --verify --deep --strict`. Developer ID signing and Apple notarization remain separate distribution steps.

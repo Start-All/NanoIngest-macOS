@@ -236,6 +236,6 @@ NanoIngest 自身的临时对象和界面任务积压，不改变文件完整性
 Bonjour、事务直传、重复连接去重、无候选媒体时的规则精确匹配、账本重置、
 来源异常、NAS 离线暂存和恢复补传。
 
-Release 应用为 Apple Silicon `arm64`，使用临时签名。交付压缩包解包后需通过
+Release 应用为 Apple Silicon `arm64`，使用临时签名。挂载磁盘映像后，应用需通过
 `codesign --verify --deep --strict`。长期分发仍建议使用 Developer ID Application
 签名并完成 Apple 公证。

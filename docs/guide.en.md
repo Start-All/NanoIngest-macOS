@@ -23,14 +23,14 @@ The download requires an Apple Silicon Mac with macOS 14 or later. The app uses 
 
 **Upgrading from 0.2.0?** Version 0.2.1 reads settings and queue records from 0.2.0. If settings are unreadable, 0.2.1 pauses automatic import and preserves the file.
 
-Download `NanoIngest-0.2.1.zip` from the [0.2.1 release](https://github.com/Start-All/NanoIngest-macOS/releases/tag/0.2.1). Use the command below to verify the ZIP, then unzip it and move NanoIngest to Applications. Launch it and confirm `0.2.1 (24)` under **Settings → General**.
+Download [NanoIngest 0.2.1 for testing](https://github.com/Start-All/NanoIngest-macOS/releases/download/0.2.1/NanoIngest-0.2.1.dmg) and verify the disk image below. Open the DMG and drag NanoIngest onto the Applications folder on the right. When the copy finishes, eject the image. Launch NanoIngest from Applications and confirm `0.2.1 (24)` under **Settings → General**.
 
-### Verify the Build 24 ZIP with SHA-256
+### Verify the Build 24 DMG with SHA-256
 
-This checksum covers the ZIP with the blue N-arrow icon. The `0.2.1` tag still contains the original icon and its earlier ZIP checksum. Run this command in the folder containing the ZIP under its original name. Expect `NanoIngest-0.2.1.zip: OK`. If verification fails, stop and download the file again from the [release page](https://github.com/Start-All/NanoIngest-macOS/releases/tag/0.2.1).
+Run this command in the download folder with the original filename. Expect `NanoIngest-0.2.1.dmg: OK`. If verification fails, stop and download the file again from the [release page](https://github.com/Start-All/NanoIngest-macOS/releases/tag/0.2.1).
 
 ```sh
-echo '5f9edd4b227ae22c4da5f2ef544cc744c00105a5767030303ea0e124ba27df1f  NanoIngest-0.2.1.zip' | shasum -a 256 -c -
+echo '834d69c3936ad517d33c6c8b078740e8b256129f9cd8a71b1426efc595fb0a91  NanoIngest-0.2.1.dmg' | shasum -a 256 -c -
 ```
 
 ## First import
@@ -137,9 +137,9 @@ export DEVELOPER_DIR=/Applications/Xcode.app/Contents/Developer
 xcrun swift test
 xcrun swift run NanoIngestSelfTest
 zsh scripts/build-app.sh
-python3 scripts/check-package.py dist/NanoIngest-0.2.1.zip
+python3 scripts/check-package.py dist/NanoIngest-0.2.1.dmg
 ```
 
-Local checks for Build 24 passed 171 unit tests, 14 self-tests, localization checks and package checks. These tests did not cover physical cameras, live SMB shares, Telegram delivery or a Mac running macOS 14. Locally built ZIPs may have different digests from the published asset.
+Local checks for Build 24 passed 171 unit tests, 14 self-tests, localization checks and package checks. These tests did not cover physical cameras, live SMB shares, Telegram delivery or a Mac running macOS 14. Locally built disk images may have different digests from the published asset.
 
 Maintained by [@Start-All](https://github.com/Start-All). See [Contributing](contributing.en.md) and [How imports and recovery work](architecture.md#english). Released under the [MIT license](../LICENSE).

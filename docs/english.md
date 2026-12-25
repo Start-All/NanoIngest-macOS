@@ -4,7 +4,7 @@
 
 ## Download
 
-[Download 0.1.2 stable (ZIP)](https://github.com/Start-All/NanoIngest-macOS/releases/download/0.1.2/NanoIngest-0.1.2.zip) · [Verify and install](stable.md#install-and-try-one-clip) · [Release notes](https://github.com/Start-All/NanoIngest-macOS/releases/tag/0.1.2)
+[Download 0.1.2 stable (DMG)](https://github.com/Start-All/NanoIngest-macOS/releases/download/0.1.2/NanoIngest-0.1.2.dmg) · [Verify and install](stable.md#install-and-try-one-clip) · [Release notes](https://github.com/Start-All/NanoIngest-macOS/releases/tag/0.1.2)
 
 If you have used experimental 0.2.0 or 0.2.1, [separate your data before returning to 0.1.2](stable.md#switching-from-02).
 

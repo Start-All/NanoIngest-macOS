@@ -12,8 +12,8 @@
 <a name="下载"></a>
 
 <p align="center">
-  <a href="https://github.com/Start-All/NanoIngest-macOS/releases/download/0.1.2/NanoIngest-0.1.2.zip"><img src="docs/artwork/download-en.svg" width="244" alt="Download NanoIngest 0.1.2 for macOS (ZIP)"></a><br>
-  <sub><a href="https://github.com/Start-All/NanoIngest-macOS/releases/tag/0.1.2"><strong>0.1.2 Stable</strong></a> &nbsp; · &nbsp; Apple silicon &nbsp; · &nbsp; macOS 14+ &nbsp; · &nbsp; ZIP</sub>
+  <a href="https://github.com/Start-All/NanoIngest-macOS/releases/download/0.1.2/NanoIngest-0.1.2.dmg"><img src="docs/artwork/download-en.svg" width="244" alt="Download NanoIngest 0.1.2 for macOS (DMG)"></a><br>
+  <sub><a href="https://github.com/Start-All/NanoIngest-macOS/releases/tag/0.1.2"><strong>0.1.2 Stable</strong></a> &nbsp; · &nbsp; Apple silicon &nbsp; · &nbsp; macOS 14+ &nbsp; · &nbsp; DMG</sub>
 </p>
 
 <p align="center">
